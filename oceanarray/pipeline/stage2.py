@@ -30,7 +30,7 @@ from oceanarray import mooring as _mooring
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
-from oceanarray.logger import format_time, with_stage_handlers
+from oceanarray.logger import StageLog, format_time
 from oceanarray.mooring.instruments import (
     clock_seconds,
     instrument_entries,
@@ -697,21 +697,6 @@ class Stage2Processor:
                 pass
         return path.name
 
-    def _setup_logging(self, mooring_name: str, output_path: Path) -> None:
-        """Set up logging for the processing run using global config."""
-        from oceanarray.logger import attach_stage_handlers, setup_stage_logging
-
-        self.log_file = setup_stage_logging(mooring_name, "stage2", output_path)
-        self._log_handlers = attach_stage_handlers(self.log_file)
-
-    def _log_print(self, *args: Any, **kwargs: Any) -> None:
-        """Print to both console and log file."""
-        print(*args, **kwargs)
-        if self.log_file:
-            with self.log_file.open("a", encoding="utf-8") as f:
-                print(*args, **kwargs, file=f)
-
-    @with_stage_handlers
     def process_mooring(
         self,
         mooring_name: str,
@@ -744,33 +729,34 @@ class Stage2Processor:
             )
 
         # Set up logging
-        self._setup_logging(mooring_name, proc_dir)
-        self._log_print(f"Starting Stage 2 processing for mooring: {mooring_name}")
+        with StageLog(mooring_name, "stage2", proc_dir) as log:
+            self.log_file = log.file
+            log(f"Starting Stage 2 processing for mooring: {mooring_name}")
 
-        # Load configuration
-        mooring_path = proc_dir / f"{mooring_name}.mooring.yaml"
-        if not mooring_path.exists():
-            raise MooringError(
-                f"{mooring_name}: mooring YAML not found: {mooring_path}"
+            # Load configuration
+            mooring_path = proc_dir / f"{mooring_name}.mooring.yaml"
+            if not mooring_path.exists():
+                raise MooringError(
+                    f"{mooring_name}: mooring YAML not found: {mooring_path}"
+                )
+
+            try:
+                mooring_dict = _mooring.load(mooring_path)
+            except Exception as e:  # noqa: BLE001  — intentional broad catch at I/O boundary
+                log(f"ERROR: Failed to load configuration: {e}")
+                return False
+
+            run = _stage2_files(
+                mooring_dict,
+                proc_dir,
+                serials=serials,
+                force=force,
+                log=log,
+                rel=self._rel,
             )
-
-        try:
-            mooring_dict = _mooring.load(mooring_path)
-        except Exception as e:  # noqa: BLE001  — intentional broad catch at I/O boundary
-            self._log_print(f"ERROR: Failed to load configuration: {e}")
-            return False
-
-        run = _stage2_files(
-            mooring_dict,
-            proc_dir,
-            serials=serials,
-            force=force,
-            log=self._log_print,
-            rel=self._rel,
-        )
-        # Partial success is still success: the instruments that processed are
-        # written and the log names the ones that failed.
-        return run.matched > len(run.failed)
+            # Partial success is still success: the instruments that processed are
+            # written and the log names the ones that failed.
+            return run.matched > len(run.failed)
 
 
 def _stage2_files(

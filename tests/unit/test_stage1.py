@@ -30,13 +30,10 @@ class TestMooringProcessor:
         """Create a MooringProcessor instance for testing."""
         import logging
 
-        from oceanarray.logger import detach_handlers
-
         p = MooringProcessor(raw_dir=str(temp_dir), proc_dir=str(temp_dir))
         yield p
-        # Close the stage log and any FileHandlers added to library loggers by
-        # _setup_logging so Windows can delete the temp directory at teardown.
-        detach_handlers(getattr(p, "_log_handlers", []))
+        # Close any FileHandlers left on library loggers so Windows can delete the
+        # temp directory at teardown.
         for name in ("seasenselib", "pycnv"):
             log = logging.getLogger(name)
             for h in list(log.handlers):
@@ -94,33 +91,6 @@ class TestMooringProcessor:
             assert file_type in processor.SUPPORTED_FILE_TYPES
 
         assert len(processor.SUPPORTED_FILE_TYPES) >= 5
-
-    def test_setup_logging(self, processor, temp_dir):
-        """Test logging setup."""
-        mooring_name = "test_mooring"
-        output_path = temp_dir / "output"
-        output_path.mkdir()
-
-        processor._setup_logging(mooring_name, output_path)
-
-        assert processor.log_file is not None
-        assert processor.log_file.parent == output_path / "processing_logs"
-        assert mooring_name in processor.log_file.name
-        assert "stage1.log" in processor.log_file.name
-
-    def test_log_print(self, processor, temp_dir):
-        """Test log printing functionality."""
-        output_path = temp_dir / "output"
-        output_path.mkdir()
-        processor._setup_logging("test", output_path)
-
-        test_message = "Test log message"
-        processor._log_print(test_message)
-
-        # Check that log file was created and contains message
-        assert processor.log_file.exists()
-        log_content = processor.log_file.read_text()
-        assert test_message in log_content
 
     def test_find_file_tag(self):
         """Test finding file tags."""

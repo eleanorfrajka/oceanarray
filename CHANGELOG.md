@@ -23,6 +23,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Changed
 
+- Importing oceanarray no longer sets the `oceanarray` logger to DEBUG; it lowers the level only while its own console or stage log is attached, then restores yours (#181).
 - `run`, `process`, `report` and `export` take `(mooring_path, paths)`, every folder from the `oa.Paths`, and `mooring.load`/`check` take `mooring_path`, with the CLI unchanged.
 - `check_people_block`, `check_source_block` and their key lists moved from `pipeline.attribution` to `oceanarray.mooring.blocks`; every name moved without an old path is on the 0.7.0 migration page.
 - Deprecations removed in 0.8.0 have their own table and constant (`_deprecated.RENAMED_NEXT`, `REMOVED_IN_NEXT`); no warning writes a release number out.
@@ -48,6 +49,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Deprecated
 
+- `logger.with_stage_handlers` warns until 0.8.0; use `StageLog` as a `with` block (#181).
 - Internal names that only oceanarray uses start with `_` (old names warn until 0.8.0): `pipeline.attribution`, `cli.cmd_*` and 25 helpers and classes (#180).
 - `export`, `concat_moorings` and `grid_site` take `force=` like the other verbs; `overwrite=` warns until 0.8.0 and stays on the writers (#180).
 - Eight functions take `latitude=`/`longitude=` (as `gsw`); `lat=`/`lon=` warn until 0.8.0 (#180).

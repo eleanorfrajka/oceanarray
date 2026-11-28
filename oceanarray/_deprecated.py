@@ -69,6 +69,7 @@ DICT_GIVEN = "a mooring dict in place of a mooring_path"
 #: renamed keyword is written ``<function>(<old keyword>=)``; a file location or
 #: a call form is described in words.
 RENAMED_NEXT: dict[str, str] = {
+    "oceanarray.logger.with_stage_handlers": "oceanarray.logger.StageLog",
     "oceanarray.cli.cmd_animate": "the oceanarray animate command",
     "oceanarray.cli.cmd_concat": "the oceanarray concat command",
     "oceanarray.cli.cmd_export": "the oceanarray export command",

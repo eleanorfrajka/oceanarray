@@ -18,8 +18,9 @@ def test_configure_console_is_idempotent():
     logger.configure_console(logging.WARNING)
     assert len(consoles()) == 1
     assert consoles()[0].level == logging.WARNING
-    logger.log.removeHandler(consoles()[0])
+    logger.detach_handlers(consoles())
     assert consoles() == []
+    assert logger.log.level == logging.NOTSET
 
 
 def test_attach_stage_handlers_writes_the_stage_log(tmp_path):

@@ -20,7 +20,7 @@ from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import UnitsError
 from oceanarray.exceptions import MooringError, StageError
 from oceanarray.history import append_history
-from oceanarray.logger import with_stage_handlers
+from oceanarray.logger import StageLog
 from oceanarray.mooring import catalog
 from oceanarray.mooring.instruments import (
     extract_inline_instruments,
@@ -849,21 +849,6 @@ class MooringProcessor:
         self._proc_dir = Path(proc_dir).expanduser()
         self.log_file = None
 
-    def _setup_logging(self, mooring_name: str, output_path: Path) -> None:
-        """Set up the stage log, and send the readers' library logs to it only."""
-        from oceanarray.logger import attach_stage_handlers, setup_stage_logging
-
-        self.log_file = setup_stage_logging(mooring_name, "stage1", output_path)
-        self._log_handlers = attach_stage_handlers(self.log_file)
-        _attach_reader_logs(self.log_file)
-
-    def _log_print(self, *args: Any, **kwargs: Any) -> None:
-        """Print to both console and log file."""
-        print(*args, **kwargs)
-        if self.log_file:
-            with self.log_file.open("a", encoding="utf-8") as f:
-                print(*args, **kwargs, file=f)
-
     def _rel(self, path: Path) -> str:
         """Return a short display path relative to proc_dir or raw_dir."""
         roots = [r for r in (self._proc_dir, self._raw_dir) if r]
@@ -874,7 +859,6 @@ class MooringProcessor:
                 continue
         return path.name
 
-    @with_stage_handlers
     def process_mooring(
         self,
         mooring_name: str,
@@ -901,36 +885,40 @@ class MooringProcessor:
             output_path = Path(output_path) / mooring_name
         output_path.mkdir(parents=True, exist_ok=True)
 
-        self._setup_logging(mooring_name, output_path)
-        self._log_print(f"Processing mooring: {mooring_name}")
+        with StageLog(mooring_name, "stage1", output_path) as log:
+            self.log_file = log.file
+            log(f"Processing mooring: {mooring_name}")
 
-        mooring_path = output_path / f"{mooring_name}.mooring.yaml"
-        if not mooring_path.exists():
-            self._log_print(f"ERROR: Configuration file not found: {mooring_path}")
-            return False
-        try:
-            mooring_dict = _mooring.load(mooring_path)
-        except (OSError, KeyError, ValueError) as e:
-            self._log_print(f"ERROR: Failed to load configuration: {e}")
-            return False
+            mooring_path = output_path / f"{mooring_name}.mooring.yaml"
+            if not mooring_path.exists():
+                log(f"ERROR: Configuration file not found: {mooring_path}")
+                return False
+            try:
+                mooring_dict = _mooring.load(mooring_path)
+            except (OSError, KeyError, ValueError) as e:
+                log(f"ERROR: Failed to load configuration: {e}")
+                return False
 
-        try:
-            run = _stage1_files(
-                mooring_dict,
-                output_path,
-                self._raw_dir,
-                folder=mooring_name,
-                serials=serials,
-                force=force,
-                log=self._log_print,
-                rel=self._rel,
-            )
-        except (MooringError, StageError) as e:
-            self._log_print(f"ERROR: {e}")
-            return False
-        # Partial success is still success: instruments that processed are written
-        # and the record summary reports which succeeded and which failed.
-        return run.matched > len(run.failed)
+            readers = _attach_reader_logs(log.file)
+            try:
+                run = _stage1_files(
+                    mooring_dict,
+                    output_path,
+                    self._raw_dir,
+                    folder=mooring_name,
+                    serials=serials,
+                    force=force,
+                    log=log,
+                    rel=self._rel,
+                )
+            except (MooringError, StageError) as e:
+                log(f"ERROR: {e}")
+                return False
+            finally:
+                _detach_reader_logs(readers)
+            # Partial success is still success: instruments that processed are written
+            # and the record summary reports which succeeded and which failed.
+            return run.matched > len(run.failed)
 
 
 _ReaderLogState = tuple[logging.Logger, int, bool, logging.Handler | None]

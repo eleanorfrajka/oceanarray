@@ -493,6 +493,8 @@ public replacement: they are internal helpers. ``oceanarray.cli`` keeps only
      - ``oceanarray.mooring.check``
    * - ``oceanarray.config.validation.check_serials``
      - ``oceanarray.mooring.check``
+   * - ``oceanarray.logger.with_stage_handlers``
+     - ``oceanarray.logger.StageLog``
    * - ``oceanarray.cli.cmd_animate``
      - ``the oceanarray animate command``
    * - ``oceanarray.cli.cmd_concat``

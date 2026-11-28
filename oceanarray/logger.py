@@ -12,14 +12,15 @@ from typing import Any
 
 import pandas as pd
 
+from oceanarray import _deprecated
 from oceanarray._deprecated import REMOVED_IN
 
 #: The package logger. Modules log through ``logging.getLogger(__name__)`` (e.g.
 #: ``oceanarray.pipeline.stack``); those loggers propagate here, where the stage
 #: handlers and the console live. A :class:`~logging.NullHandler` keeps library
-#: use silent until a caller (or the CLI) configures logging.
+#: use silent until a caller (or the CLI) configures logging. Its level is lowered
+#: only while a handler of its own is attached (:func:`_attach`), then put back.
 log = logging.getLogger("oceanarray")
-log.setLevel(logging.DEBUG)  # capture everything; handlers filter later
 log.addHandler(logging.NullHandler())
 
 #: Level of the console handler a processing stage attaches (``oceanarray -v``: DEBUG).
@@ -90,11 +91,11 @@ def _forward_to_callback(log_fn: Callable[[str], None] | None) -> Iterator[None]
         yield
         return
     handler = _CallbackHandler(log_fn)
-    log.addHandler(handler)
+    _attach(handler)
     try:
         yield
     finally:
-        log.removeHandler(handler)
+        _detach(handler)
 
 
 @contextlib.contextmanager
@@ -192,12 +193,12 @@ def configure_console(level: int | None = None) -> logging.Handler:
     for handler in [
         h for h in log.handlers if getattr(h, "_oceanarray_console", False)
     ]:
-        log.removeHandler(handler)
+        _detach(handler)
     console = logging.StreamHandler(sys.stderr)
     console.setLevel(CONSOLE_LEVEL if level is None else level)
     console.setFormatter(logging.Formatter("%(levelname)-7s %(name)s: %(message)s"))
     console._oceanarray_console = True  # type: ignore[attr-defined]  # tag for replacement
-    log.addHandler(console)
+    _attach(console)
     return console
 
 
@@ -224,15 +225,35 @@ def attach_stage_handlers(log_file: Path | None) -> list[logging.Handler]:
     file_handler = logging.FileHandler(log_file, encoding="utf-8")
     file_handler.setLevel(logging.DEBUG)
     file_handler.setFormatter(logging.Formatter("%(message)s"))
-    log.addHandler(file_handler)
+    _attach(file_handler)
     return [file_handler]
 
 
 def detach_handlers(handlers: list[logging.Handler]) -> None:
-    """Remove and close handlers attached by :func:`attach_stage_handlers`."""
+    """Remove and close handlers attached by this module, restoring the package level."""
     for handler in handlers:
-        log.removeHandler(handler)
+        _detach(handler)
         handler.close()
+
+
+#: The package logger's level before each of its own handlers was attached.
+_LEVEL_BEFORE: dict[int, int] = {}
+
+
+def _attach(handler: logging.Handler) -> None:
+    """Add *handler* and lower the package level to reach it (NOTSET counts as DEBUG)."""
+    _LEVEL_BEFORE[id(handler)] = log.level
+    need = handler.level or logging.DEBUG
+    if log.level == logging.NOTSET or log.level > need:
+        log.setLevel(need)
+    log.addHandler(handler)
+
+
+def _detach(handler: logging.Handler) -> None:
+    """Remove *handler* and put back the package level from before it was attached."""
+    log.removeHandler(handler)
+    if id(handler) in _LEVEL_BEFORE:
+        log.setLevel(_LEVEL_BEFORE.pop(id(handler)))
 
 
 class StageLog:
@@ -280,7 +301,12 @@ class StageLog:
 
 
 def with_stage_handlers(method: Callable) -> Callable:
-    """Detach a stage's log handlers (``self._log_handlers``) when *method* returns."""
+    """Detach a stage's log handlers (``self._log_handlers``) when *method* returns.
+
+    .. deprecated:: 0.7.0
+        Removed in 0.8.0; use :class:`StageLog` as a ``with`` block.
+    """
+    _deprecated.warn("oceanarray.logger.with_stage_handlers")
 
     @functools.wraps(method)
     def wrapper(self: Any, *args: Any, **kwargs: Any) -> Any:

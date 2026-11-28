@@ -320,8 +320,9 @@ and one caption counts entries from it.
 - Each module logs through ``logging.getLogger(__name__)``. Configuring logging
   belongs to whoever runs the code: the CLI sets up the console once
   (``logger.configure_console``, stderr), and a Python user does the same or uses
-  their own setup. Library code never sets levels or adds console handlers.
-  Results go to stdout.
+  their own setup. Library code adds no console handler of its own, and sets the
+  package logger's level only while its own stage log or console is attached,
+  putting the previous level back when it is detached. Results go to stdout.
 - Stages 1–3 also write their own log file with full DEBUG detail, next to their
   output, whether they are run from the CLI or from Python.
 - ``warnings.warn`` only with ``DeprecationWarning``, for deprecated names.
@@ -1218,11 +1219,10 @@ that makes the change.
      - Settings passed in
      - Passed as an argument (section 3.10)
      - planned
-   * - Import-time side effects: ``OCEANARRAY_RAISE_ON_PLOT_ERROR`` read at
-       import; the package logger level set at import
+   * - Import-time side effect: ``OCEANARRAY_RAISE_ON_PLOT_ERROR`` read at
+       import
      - No side effects at import
-     - The switch read at render time (3.13); the level set when a log file or
-       console is attached (3.4)
+     - The switch read at render time (3.13)
      - 0.7.0
    * - Docstrings longer than the code
      - Proportionate docstrings

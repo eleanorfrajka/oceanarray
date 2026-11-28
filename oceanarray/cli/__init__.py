@@ -178,9 +178,11 @@ def main() -> None:
         else logging.INFO
     )
     logging.captureWarnings(True)
-    logger.configure_console(logger.CONSOLE_LEVEL)
+    console = logger.configure_console(logger.CONSOLE_LEVEL)
     try:
         sys.exit(args.func(args))
     except paths.LegacyLayoutError as e:
         print(f"ERROR: {e}", file=sys.stderr)
         sys.exit(1)
+    finally:
+        logger.detach_handlers([console])

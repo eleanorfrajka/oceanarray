@@ -58,12 +58,7 @@ class TestStage2Processor:
     @pytest.fixture
     def processor(self, temp_dir):
         """Create a Stage2Processor instance for testing."""
-        from oceanarray.logger import detach_handlers
-
-        p = Stage2Processor(proc_dir=str(temp_dir))
-        yield p
-        # Close the stage log so Windows can delete the temp directory.
-        detach_handlers(getattr(p, "_log_handlers", []))
+        return Stage2Processor(proc_dir=str(temp_dir))
 
     @pytest.fixture
     def sample_yaml_data(self):
@@ -113,19 +108,6 @@ class TestStage2Processor:
         processor = Stage2Processor(proc_dir=str(temp_dir))
         assert processor._proc_dir == temp_dir
         assert processor.log_file is None
-
-    def test_setup_logging(self, processor, temp_dir):
-        """Test logging setup."""
-        mooring_name = "test_mooring"
-        output_path = temp_dir / "output"
-        output_path.mkdir()
-
-        processor._setup_logging(mooring_name, output_path)
-
-        assert processor.log_file is not None
-        assert processor.log_file.parent == output_path / "processing_logs"
-        assert mooring_name in processor.log_file.name
-        assert "stage2.log" in processor.log_file.name
 
     def test_read_yaml_time_valid(self):
         """Test reading valid time from YAML."""

@@ -95,22 +95,24 @@ def test_old_plot_flag_spellings_still_parse(capsys):
 
 
 def test_verbose_lowers_the_stage_console_level(monkeypatch):
-    """-v sets the command's console handler to DEBUG."""
+    """-v sets the command's console to DEBUG, and the command detaches it on return."""
     from oceanarray import logger
     from oceanarray.cli import main
 
+    seen = []
+    real = logger.configure_console
     monkeypatch.setattr(logger, "CONSOLE_LEVEL", logging.INFO)
+    monkeypatch.setattr(
+        logger,
+        "configure_console",
+        lambda level=None: seen.append(real(level)) or seen[-1],
+    )
     monkeypatch.setattr("sys.argv", ["oceanarray", "-v", "list"])
     with pytest.raises(SystemExit):
         main()
-    consoles = [
-        h for h in logger.log.handlers if getattr(h, "_oceanarray_console", False)
-    ]
-    try:
-        assert consoles and consoles[0].level == logging.DEBUG
-    finally:
-        for handler in consoles:
-            logger.log.removeHandler(handler)
+    assert seen and seen[0].level == logging.DEBUG
+    assert seen[0] not in logger.log.handlers
+    assert logger.log.level == logging.NOTSET
 
 
 def test_init_writes_the_stack_and_grid_blocks_commented(tmp_path):
