@@ -82,13 +82,9 @@ def _source_flags(ds: xr.Dataset, var: str) -> list[np.ndarray]:
     return out
 
 
+# Flags are ours or the originator's; a bad nearest sample is missing (9), not filled.
 def _source_pressure(src: dict[str, Any], target_time: np.ndarray) -> np.ndarray:
-    """Return a source's pressure on *target_time*, never from an unusable sample.
-
-    The source's samples flagged 4 or 9 (ours or the originator's) are left out; a
-    target time whose nearest source sample is such a sample is NaN (missing, 9),
-    not filled from the samples around it.
-    """
+    """Return a source's pressure on *target_time*, NaN where the nearest sample is flagged 4 or 9."""
     ds = src["ds"]
     var = src["pressure_var"]
     values = np.asarray(ds[var].values, dtype=np.float64).copy()
@@ -144,8 +140,7 @@ def interp_pressure_for_hab(
     hab_t : float
         Target height above bottom (m).
     sorted_sources : list of dict
-        Pressure sources sorted by HAB, each with ``ds``, ``hab``, ``pressure_var``,
-        ``instrument`` and ``serial``.
+        Sources sorted by HAB (``ds``, ``hab``, ``pressure_var``, ``instrument``, ``serial``).
     target_time : numpy.ndarray
         Target datetime64 times.
     serial : str
@@ -153,7 +148,7 @@ def interp_pressure_for_hab(
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
     used : list of dict, optional
-        Receives the sources the interpolation drew on.
+        Receives the sources used.
 
     Returns
     -------
@@ -241,7 +236,10 @@ def interpolate_pressure(
     pressure_bad_flag: bool,
     log_fn: Any | None = None,
 ) -> tuple[xr.Dataset, str]:
-    """Interpolate pressure from *sources* onto the target; return (ds, method).
+    """Interpolate pressure from *sources* onto the target, per HAB segment; return (ds, method).
+
+    ``hab`` is as deployed; each ``hab_segments`` ``(time, hab)`` holds from that time on, so an
+    instrument that slid is done per segment.
 
     Parameters
     ----------
@@ -254,19 +252,13 @@ def interpolate_pressure(
     target_time : numpy.ndarray
         ``ds["time"].values``.
     pressure_bad_flag : bool
-        Keep the original pressure as ``pressure_orig`` / ``pressure_orig_qc``.
+        Keep the original as ``pressure_orig`` / ``pressure_orig_qc``.
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
 
     Returns
     -------
     tuple of (xarray.Dataset, str)
-
-    Notes
-    -----
-    ``hab`` is the as-deployed HAB; each ``hab_segments`` entry ``(time, hab)`` holds from
-    that time on (``T >= time``), as ``hab_segments: from:`` in the mooring YAML, so an
-    instrument that slid is interpolated per segment.
     """
     with logger.deprecated_log_fn(log_fn):
         return _interpolate_pressure(
@@ -397,11 +389,10 @@ def compute_adcp_bin_pressure(
     Parameters
     ----------
     ds : xarray.Dataset
-        Stage-3 ADCP dataset with ``pressure(time)`` (dbar, at the head), ``range(N_BINS)``
-        (m, from the transducer face) and orientation in ``orientation_yaml`` or
-        ``orientation_instrument``.
+        Stage-3 ADCP dataset with head ``pressure`` (dbar), ``range`` (m from the transducer
+        face) and ``orientation_yaml`` or ``orientation_instrument``.
     latitude : float
-        Latitude (decimal degrees north), for ``gsw.p_from_z``.
+        Latitude (°N), for ``gsw.p_from_z``.
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional
@@ -410,10 +401,7 @@ def compute_adcp_bin_pressure(
     Returns
     -------
     xarray.Dataset
-        *ds* with ``bin_pressure``; its ``tilt_correction`` is ``"applied"``,
-        ``"none (firmware bin mapping)"``, ``"none (firmware config unknown)"`` or
-        ``"none (pitch/roll unavailable)"``. Unchanged without ``pressure`` or ``range``,
-        or with an originator ``bin_pressure``.
+        With ``bin_pressure``; unchanged without ``pressure``/``range`` or with an originator's.
 
     Raises
     ------
@@ -422,15 +410,14 @@ def compute_adcp_bin_pressure(
 
     Notes
     -----
-    Offset per bin is ``gsw.p_from_z(-range_eff, lat)``, added for ``"down"`` and
-    subtracted for ``"up"``. ``range_eff = range * cos(θ)``, with θ =
-    ``arccos(cos(P_true) cos(roll))`` and ``P_true = arctan(tan(tilt1) cos(roll))``
-    (RDI Coordinate Transformation manual §4.2, Eq. 8): the beam-mean, first-order
-    correction. It is applied only when the firmware config is known and is not earth
-    coordinates with bin mapping (which already place the bins); NaN pitch/roll gives NaN
-    ``bin_pressure``.
-    ``p_from_z`` is measured from the sea surface, not from the head: ~2–3 dbar at 300 m
-    range from a 500 m transducer.
+    Offset per bin is ``gsw.p_from_z(-range_eff, lat)``, added ``"down"``, subtracted ``"up"``;
+    ``range_eff = range cos θ``, ``θ = arccos(cos P_true cos roll)``,
+    ``P_true = arctan(tan tilt1 cos roll)`` (RDI Coordinate Transformation manual §4.2,
+    Eq. 8). Applied only with a known firmware config that is not earth coordinates with
+    bin mapping; NaN pitch/roll gives NaN. ``tilt_correction`` is ``"applied"``,
+    ``"none (firmware bin mapping)"``, ``"none (firmware config unknown)"`` or
+    ``"none (pitch/roll unavailable)"``. ``p_from_z`` counts from the surface: ~2–3 dbar
+    at 300 m range from a 500 m head.
     """
     latitude = _deprecated.resolve_keyword(
         "oceanarray.pipeline.pressure.compute_adcp_bin_pressure(lat=)",

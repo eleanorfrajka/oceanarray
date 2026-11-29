@@ -64,38 +64,26 @@ def grid(  # noqa: C901
 ) -> xr.Dataset:
     """Interpolate a mooring stack, or a site stack, onto a regular pressure grid.
 
-    Pure function: no file I/O. At each time step every variable is interpolated
-    linearly in pressure from the instruments with valid pressure and values onto
-    ``pmin:dp:pmax`` dbar, with no extrapolation. The stack keeps every value; the
-    values its rule hides (``stack_mask_flags``, default 4) are left out first, a
-    value when its ``<var>_qc`` or ``<var>_qc_originator_mapped`` is in the rule
-    (the velocity group also by ``velocity_flag`` and the ADCP seabed, percent-good
-    and error-velocity flags). *mask_flags* may add flags for the grid, never drop
-    one the stack hides.
+    Pure function, no file I/O: linear in pressure at each time step, no extrapolation.
+    Hidden values are left out first: a value whose ``<var>_qc`` or
+    ``<var>_qc_originator_mapped`` is in the rule (``stack_mask_flags``, default 4); the
+    velocity group also by ``velocity_flag`` and the ADCP seabed, percent-good and
+    error-velocity flags.
 
-    A site stack (:func:`oceanarray.pipeline.concat.concat` output) is gridded one
-    mooring per profile: at each step only the levels of the deployment
-    ``deployment_index`` names; the overlap block is not gridded, and turnarounds
-    stay empty. Its grid also carries ``deployment_index`` and the ``DEPLOYMENT``
-    record.
+    A site stack is gridded one mooring per profile (the deployment ``deployment_index``
+    names); the overlap block is not gridded, turnarounds stay empty, and the grid carries
+    ``deployment_index`` and the ``DEPLOYMENT`` record.
 
     Parameters
     ----------
     ds_stack : xarray.Dataset
-        The stack, as :func:`oceanarray.pipeline.stack.stack` returns it, or a site
-        stack.
+        A mooring stack (:func:`oceanarray.pipeline.stack.stack`) or a site stack.
     pmin, pmax, dp : float or None, optional
-        The pressure grid, in dbar; default ``parameters.GRID_PMIN_DBAR``,
-        ``GRID_PMAX_DBAR`` and ``GRID_DP_DBAR``. Recorded as ``pmin_dbar``,
-        ``pmax_dbar`` and ``dp_dbar``.
+        The pressure grid [dbar]; default ``GRID_PMIN_DBAR``, ``GRID_PMAX_DBAR``, ``GRID_DP_DBAR``.
     mask_flags : iterable of int, or Mapping of str to iterable of int, optional
-        The grid's own rule (see
-        :func:`oceanarray.mask_rules.resolve_mask_flags`), which must hide at
-        least what the stack's does; default the stack's rule. Recorded as
-        ``grid_mask_flags``.
+        The grid's rule (``grid_mask_flags``), at least the stack's; default the stack's.
     slope_angle : float, optional
-        Deprecated and ignored: the Grid cat report chooses the rotation
-        (``rotate_to=``). Removed in 0.7.0.
+        Deprecated and ignored; removed in 0.7.0.
 
     Returns
     -------
@@ -105,9 +93,9 @@ def grid(  # noqa: C901
     Raises
     ------
     oceanarray.exceptions.MooringError
-        If the stack has no ``pressure`` variable.
+        The stack has no ``pressure``.
     ValueError
-        If *mask_flags* is invalid or drops a flag the stack's rule hides.
+        *mask_flags* is invalid or drops a flag the stack hides.
     """
     if mask_rules.STACK_ATTR not in ds_stack.attrs:
         # A stack written before the rule was recorded (its values are already
@@ -331,9 +319,7 @@ def grid_stale_reason(
 ) -> str | None:
     """Return why the grid at *grid_path* must be rebuilt, or None when it is current.
 
-    The grid is current when it was built from the stack now on disk (same SHA-256),
-    with the same pressure levels and ``mask_flags``, by the same oceanarray release
-    (the commit is ignored).
+    Current means built from the stack on disk (same SHA-256), same levels and ``mask_flags``, same release.
 
     Parameters
     ----------
@@ -342,15 +328,14 @@ def grid_stale_reason(
     stack_path : pathlib.Path
         The stack it would be built from.
     pmin, pmax, dp : float
-        The pressure levels the new grid would use, in dbar.
+        The new pressure levels [dbar].
     mask_flags : Mapping, optional
-        The grid's own rule (see :func:`oceanarray.mask_rules.resolve_mask_flags`), or None for the
-        stack's.
+        The grid's rule, or None for the stack's.
 
     Returns
     -------
     str or None
-        The first reason found, in words, or None.
+        The first reason found, or None.
     """
     if not grid_path.exists():
         return "no grid yet"
@@ -392,12 +377,7 @@ def _grid_file(
     stack_path: Path | None = None,
     force: bool = True,
 ) -> Path:
-    """Grid *ds_stack* and write ``<name>_grid.nc``; return its path.
-
-    With *stack_path*, the grid records the stack's file name and SHA-256; with
-    ``force=False`` too, an existing grid that is still current
-    (:func:`grid_stale_reason`) is kept.
-    """
+    """Grid *ds_stack* and write ``<name>_grid.nc``, keeping a current one unless *force*; return its path."""
     out_path = paths.product_file(
         mooring_dir, mooring_name=mooring["name"], product="grid"
     )
@@ -427,21 +407,20 @@ def _grid_file(
 def site_levels(ds: xr.Dataset, dp: float) -> tuple[float, float]:
     """Return the default pressure range of a site grid: its instruments' span, to whole *dp*.
 
+    The low and high percentiles (``SITE_GRID_PERCENTILES``, 5 and 95) of the shallowest and
+    deepest depths' pressure, so an instrument riding off its usual depth stays on the grid.
+
     Parameters
     ----------
     ds : xarray.Dataset
         A site stack.
     dp : float
-        The grid spacing, in dbar.
+        The grid spacing [dbar].
 
     Returns
     -------
     tuple of float
-        ``(pmin, pmax)``: a low percentile of the shallowest depth's pressure and a
-        high percentile of the deepest depth's (``parameters.SITE_GRID_PERCENTILES``,
-        5 and 95), so the times an instrument rides above or below its usual
-        depth stay on the grid; rounded outward to a multiple of *dp*, ``pmin``
-        not below 0.
+        ``(pmin, pmax)``, rounded outward, ``pmin`` ≥ 0.
 
     Raises
     ------
@@ -514,15 +493,13 @@ def grid_site(
     stackcat : str or Path
         The site stack, ``<site>_stackcat.nc``.
     pmin, pmax : float, optional
-        The pressure range, in dbar. Default: :func:`site_levels`. The
-        deployments' own ``grid:`` settings are not used; a deployment whose
-        settings differ from the site grid's is named in a warning.
+        Pressure range [dbar]; default :func:`site_levels` (deployments' ``grid:`` ignored, with a warning).
     dp : float, optional
-        The grid spacing, in dbar; default ``parameters.GRID_DP_DBAR``.
+        Grid spacing [dbar]; default ``GRID_DP_DBAR``.
     mask_flags : iterable of int, or Mapping of str to iterable of int, optional
         As for :func:`grid`.
     slope_angle : float, optional
-        Deprecated and ignored, as for :func:`grid`.
+        Deprecated and ignored.
     force : bool, optional
         Replace an existing site grid.
     overwrite : bool, optional
@@ -536,8 +513,7 @@ def grid_site(
     Raises
     ------
     oceanarray.exceptions.MooringError
-        The file is not a site stack, the output exists without *force*, or a
-        setting is invalid.
+        Not a site stack, the output exists without *force*, or a bad setting.
     """
     force = bool(
         _deprecated.resolve_keyword(
@@ -602,19 +578,12 @@ class MooringGridder:
         *,
         proc_dir: str,
     ) -> None:
-        """Interpolate a mooring stack onto a regular pressure grid.
-
-        Reads ``{mooring}_stack.nc`` (produced by :class:`MooringStacker`) and
-        interpolates all scalar variables onto a uniform pressure axis defined by
-        ``p_start``, ``p_end``, and ``dp`` (in dbar).  Writes
-        ``{mooring}_grid.nc`` in the mooring proc directory.
+        """Set the cruise-level processed directory (``/{mooring}/`` is appended).
 
         Parameters
         ----------
         proc_dir : str
-            Cruise-level processed output directory. The pipeline appends
-            ``/{mooring}/`` internally (see :meth:`oceanarray.Paths.mooring_dir`).
-
+            Cruise-level processed output directory.
         """
         from oceanarray import _deprecated
 
@@ -642,15 +611,7 @@ class MooringGridder:
         dp: float | None = None,
         force: bool = False,
     ) -> bool:
-        """Interpolate the stacked mooring dataset onto a regular pressure grid.
-
-        Reads ``{mooring}_stack.nc``, interpolates all variables onto a pressure
-        axis from *p_start* to *p_end* in steps of *dp* dbar (each defaults to
-        ``GRID_PMIN_DBAR``, ``GRID_PMAX_DBAR``, ``GRID_DP_DBAR`` in
-        :mod:`oceanarray.config.parameters`), and writes ``{mooring}_grid.nc``.
-
-        Returns True on success, False on error.
-        """
+        """Grid ``{mooring}_stack.nc`` from *p_start* to *p_end* every *dp* dbar into ``{mooring}_grid.nc``; True on success."""
         proc_dir = self._resolve_proc_dir(mooring_name)
         merge_path = paths.product_file(
             proc_dir, mooring_name=mooring_name, product="stack"

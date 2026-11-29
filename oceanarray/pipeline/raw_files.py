@@ -1,11 +1,7 @@
 """Find and read one instrument's raw file, as stage 1 does.
 
-A mooring YAML names each instrument's raw file (``filename``, ``file_type``,
-``header_file``); when it does not, the file is found from the instrument type and
-serial by the recovery-file naming conventions. The raw read also takes what only the
-raw file holds: the calibration coefficients in an SBE header and the Nortek
-pressure calibration and transformation matrix. Everything after the read is stage 1's
-transform (:func:`oceanarray.pipeline.stage1.stage1`).
+The file is named in the mooring YAML or found by recovery-file naming; the read also takes
+what only the raw file holds (SBE calibration coefficients, Nortek pressure cal and matrix).
 """
 
 import logging
@@ -38,21 +34,19 @@ class RawFile:
     Attributes
     ----------
     entry : dict
-        The mooring YAML entry, with ``filename``, ``file_type`` and ``header_file``
-        filled in when they were found by naming convention.
+        The entry, with ``filename``, ``file_type`` and ``header_file`` filled in.
     path : pathlib.Path
         The raw data file.
     header : pathlib.Path or None
-        The Nortek header file, when the instrument has one.
+        The Nortek header file, if any.
     file_type : str
         The reader format.
     instrument_dir : str
-        The instrument subdirectory (``"aquadopp"`` for the deprecated ``"nortek"``).
+        The instrument subdirectory (``"aquadopp"`` for ``"nortek"``).
     tag : str
-        The ``adcp-matlab`` per-file tag carried into the output filename, else ``""``.
+        The ``adcp-matlab`` per-file tag for the output name, else ``""``.
     paths : tuple of pathlib.Path
-        Every file a wildcard ``filename`` matches (RODB per-bin ADCP files), sorted;
-        ``path`` is the first.
+        Every file a wildcard ``filename`` matches, sorted; ``path`` is the first.
     """
 
     entry: dict
@@ -81,34 +75,16 @@ def guess_instrument_filename(  # noqa: C901
     raw_mooring_dir: Path | None,
     input_dir: Path | None,
 ) -> tuple | None:
-    """Try standard recovery-file naming conventions to locate a raw data file.
+    """Find a raw file by recovery-file naming; return ``(filename, file_type, header_or_None)`` or None.
 
-    Used when ``filename`` is absent or ``null`` in the mooring YAML.
-    Searches ``{raw_mooring_dir}/{instrument}/`` then ``{raw_mooring_dir}/``.
+    Searches ``{raw_mooring_dir}/{instrument}/`` then ``{raw_mooring_dir}/``, logging the paths tried on a miss.
+    Names are ``{serial}_recovery.<ext>``, the serial stripped of a trailing ``*`` or annotation:
 
-    Returns ``(filename, file_type, header_filename_or_None)`` when a
-    candidate is found on disk, or ``None`` if no match is found (in which
-    case a diagnostic message listing the paths tried is emitted via
-    the package logger).
-
-    Naming conventions applied (all use the ``{serial}_recovery.<ext>``
-    pattern except ADCP):
-
-    * ``microcat`` serial < 6000  → ``.asc`` / ``sbe-ascii`` (older SBE 37)
-    * ``microcat`` serial ≥ 6000  → ``.hex`` / ``sbe-hex`` (newer SBE 37)
-    * ``rbrsolo`` / ``rbrduet`` / ``seapoint`` → ``.rsk`` / ``rbr-rsk``
-    * ``aquadopp`` / ``nortek`` serial < 400000 → ``.dat`` / ``nortek-ascii``
-      + ``.hdr`` header file.  ``nortek`` is accepted but deprecated; a
-      warning is logged recommending ``aquadopp`` instead.
-    * ``aquadopp`` / ``nortek`` serial ≥ 400000 → globs for
-      ``converted_raw/A{serial}*/Average Velocity DF3.csv`` under the
-      instrument directory, returns ``nortek-csv`` with the corresponding
-      ``String Data.csv`` as the header path.
-    * ``ADCP`` → tries ``{serial}_{mooring_name}_recovery.000`` then
-      ``{serial}_{mooring_prefix}_recovery.000`` / ``rdi-raw``
-
-    A trailing ``*`` or other non-alphanumeric annotation in the serial
-    field is stripped before building the candidate filename.
+    * ``microcat``: serial < 6000 ``.asc`` (``sbe-ascii``), else ``.hex`` (``sbe-hex``)
+    * ``rbrsolo``, ``rbrduet``, ``seapoint``: ``.rsk`` (``rbr-rsk``)
+    * ``aquadopp`` (``nortek`` deprecated): serial < 400000 ``.dat`` + ``.hdr`` (``nortek-ascii``),
+      else ``converted_raw/A{serial}*/Average Velocity DF3.csv`` + ``String Data.csv`` (``nortek-csv``)
+    * ``ADCP``: ``{serial}_{mooring_name}_recovery.000``, then ``{serial}_{mooring_prefix}_recovery.000`` (``rdi-raw``)
     """
     instr_type = str(instrument_config.get("instrument", "")).lower()
     raw_serial = str(instrument_config.get("serial", "")).split(",")[0].strip()
@@ -267,11 +243,11 @@ def resolve_raw_file(  # noqa: C901
 ) -> RawFile:
     """Find one instrument's raw file (and Nortek header) from its mooring YAML entry.
 
-    The file is ``<raw_dir>/<name>/<instrument>/<filename>``. A missing ``filename``
-    is found by naming convention (:func:`guess_instrument_filename`). An Aquadopp
-    file not in ``aquadopp/`` is looked for in the legacy ``nortek/`` folder. An
-    absolute ``directory:`` in the mooring YAML (deprecated) replaces the raw root,
-    with the old ``<directory>/<instrument>/<name>/<filename>`` layout.
+    ``<raw_dir>/<name>/<instrument>/<filename>``, with a missing ``filename`` guessed by convention.
+
+    An Aquadopp file not in ``aquadopp/`` is looked for in the legacy ``nortek/`` folder; an
+    absolute ``directory:`` (deprecated) replaces the raw root, as
+    ``<directory>/<instrument>/<name>/<filename>``.
 
     Parameters
     ----------
@@ -282,8 +258,7 @@ def resolve_raw_file(  # noqa: C901
     raw_dir : str or pathlib.Path or None
         The cruise-level raw-data root; None only with an absolute ``directory:``.
     folder : str or None, optional
-        The mooring's folder name under *raw_dir* (and under an absolute
-        ``directory:``); defaults to the mooring YAML's ``name``.
+        The mooring's folder under *raw_dir*; default the YAML's ``name``.
     mooring : dict, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
@@ -295,7 +270,7 @@ def resolve_raw_file(  # noqa: C901
     Raises
     ------
     oceanarray.exceptions.MooringError
-        If the entry names no file and none is found by convention.
+        No file named and none found by convention.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.pipeline.raw_files.resolve_raw_file(mooring=)",
@@ -397,12 +372,7 @@ def _is_pattern(filename: str) -> bool:
 
 
 def read_raw_file(raw: RawFile) -> xr.Dataset:  # noqa: C901
-    """Read one raw file and the metadata only its header holds.
-
-    Adds the Nortek pressure calibration and transformation matrix as
-    ``nortek_pressure_cal_*`` / ``nortek_T_*`` attributes (and
-    ``nortek_pointing_down``), and the SBE calibration coefficients as
-    ``SENSOR_*`` variables, and records ``source_file`` and ``file_type``.
+    """Read one raw file and the metadata only its header holds (Nortek ``nortek_*`` attrs, SBE ``SENSOR_*``).
 
     Parameters
     ----------

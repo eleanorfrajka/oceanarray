@@ -1,8 +1,7 @@
-"""Join one site's deployment stacks end to end in time: the pure :func:`concat` and its file verb.
+"""Join one site's deployment stacks end to end in time: :func:`concat` and its file verb.
 
-The site stack stores its time series by *depth* (``time, N_DEPTHS``). Depth
-indices are reassigned whenever a deployment is added or the depth-matching rule changes,
-so nothing may read a depth index as a depth: a depth's value is ``nominal_depth``.
+Time series are stored by depth (``time, N_DEPTHS``); depth indices are renumbered when a
+deployment or the depth-matching rule changes, so a depth's value is ``nominal_depth``.
 """
 
 from __future__ import annotations
@@ -83,26 +82,7 @@ def _depth_rule(
 
 
 def _check_time_steps(stacks: Sequence[xr.Dataset], names: Sequence[str]) -> int:
-    """Return the shared ``dt_seconds``; refuse differing steps or an axis off whole steps.
-
-    Parameters
-    ----------
-    stacks : sequence of xarray.Dataset
-        The deployment stacks.
-    names : sequence of str
-        Their deployment names, for the error messages.
-
-    Returns
-    -------
-    int
-        The time step in seconds.
-
-    Raises
-    ------
-    MooringError
-        A stack without ``dt_seconds``, two different steps, or a time axis that
-        does not start on a whole multiple of the step or skips a step.
-    """
+    """Return the shared ``dt_seconds``; raise MooringError for differing steps or an axis off whole steps."""
     steps = {n: ds.attrs.get("dt_seconds") for n, ds in zip(names, stacks, strict=True)}
     if any(v is None for v in steps.values()) or len(set(steps.values())) > 1:
         listed = ", ".join(f"{n}: {v}" for n, v in steps.items())
@@ -128,15 +108,7 @@ def _check_time_steps(stacks: Sequence[xr.Dataset], names: Sequence[str]) -> int
 
 
 def _check_people_cleaned(stacks: Sequence[xr.Dataset], names: Sequence[str]) -> None:
-    """Refuse a stack whose stage files' people were not cleaned at stage 1.
-
-    Raises
-    ------
-    MooringError
-        A stack written by an oceanarray older than
-        ``CLEANED_SINCE``, or built from
-        stage files whose stage 1 did not clean people (``people_not_cleaned``).
-    """
+    """Raise MooringError for a stack whose stage files' people were not cleaned at stage 1."""
     stale = [
         n
         for n, ds in zip(names, stacks, strict=True)
@@ -165,11 +137,7 @@ def _level_depth(ds: xr.Dataset) -> np.ndarray:
 
 
 def _family(instrument_type: str, serial: str = "") -> str:
-    """Return a level's depth family; an unlisted type is its own family.
-
-    An ADCP head (``<serial>_hd``: pressure and temperature, no velocity) is a
-    family of its own, ``adcp_head``, so it never shares a depth with a bin.
-    """
+    """Return a level's depth family; an unlisted type is its own, and an ADCP head (``_hd``) is ``adcp_head``."""
     itype = str(instrument_type).lower()
     family = params.INSTRUMENT_FAMILIES.get(itype, itype)
     if family == "adcp" and str(serial).endswith("_hd"):
@@ -178,11 +146,7 @@ def _family(instrument_type: str, serial: str = "") -> str:
 
 
 def _tolerances(levels: list[dict], tolerance: float) -> np.ndarray:
-    """Return each level's depth tolerance (m): half the bin size for ADCP bins.
-
-    An ADCP's bin size is the spacing of its bins (the median step of their
-    ``hab``); an ADCP with fewer than two bins, and an ADCP head, keep *tolerance*.
-    """
+    """Return each level's depth tolerance (m): half the bin spacing for ADCP bins, else *tolerance*."""
     out = np.full(len(levels), float(tolerance))
     groups: dict[tuple[int, str], list[int]] = {}
     for i, lev in enumerate(levels):
@@ -199,34 +163,12 @@ def _tolerances(levels: list[dict], tolerance: float) -> np.ndarray:
     return out
 
 
+# Deployments in time order; a level joins the nearest depth of its family whose center is
+# within the tolerance and holds no level of its deployment yet, else opens a new depth.
 def _assign_depths(
     levels: list[dict], reference: str, tolerance: float
 ) -> tuple[np.ndarray, list[dict]]:
-    """Give every level a depth: same family, within the tolerance, one level per deployment.
-
-    Deployments are taken in time order; a level joins the nearest depth of its
-    family whose center (the mean of its members so far) is within the tolerance
-    and that has no level of the same deployment yet, else it opens a new depth.
-    The tolerance is *tolerance*, or half the bin size for ADCP levels (the larger
-    of the level's and the depth's when they differ). A level without a reference
-    value (no water depth for a depth reference) has a depth of its own.
-
-    Parameters
-    ----------
-    levels : list of dict
-        One dict per level, in deployment order: ``deployment``, ``serial``,
-        ``instrument_type``, ``depth``, ``hab``.
-    reference : {"depth", "hab"}
-        Which key the tolerance is measured on.
-    tolerance : float
-        The largest distance (m) from a depth's center that still joins it.
-
-    Returns
-    -------
-    tuple of (numpy.ndarray, list of dict)
-        Each level's depth index, and each depth's ``family``, ``center``,
-        ``tolerance``, ``values`` and ``deployments``.
-    """
+    """Give every level a depth index and return ``(index, depth table)``."""
     depth_groups: list[dict] = []
     tolerances = _tolerances(levels, tolerance)
     out = np.full(len(levels), -1, dtype=np.int32)
@@ -339,18 +281,7 @@ def _place(
     n_depths: int,
     overlap: str,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray, np.ndarray]:
-    """Decide which level fills each step of each depth, and which steps are overlap.
-
-    A level occupies its deployment's steps in its depth. Where two levels occupy
-    the same step of one depth (two deployments in the water at once), the one the
-    overlap rule picks fills it and the other's step goes to the overlap block.
-
-    Returns
-    -------
-    tuple of numpy.ndarray
-        ``level_index`` (time, N_DEPTHS; -1 empty), then the overlap block's rows
-        (time index), depth indices and levels, sorted by time and depth.
-    """
+    """Return which level fills each step of each depth, and the overlap block's rows, depths and levels."""
     level_index = np.full((n_time, n_depths), -1, dtype=np.int32)
     ov_rows, ov_depths, ov_levels = [], [], []
     for lvl in range(level_depth_index.size):
@@ -442,56 +373,41 @@ def concat(  # noqa: C901
 ) -> xr.Dataset:
     """Join one site's deployment stacks end to end on one time axis, by depth.
 
-    Every level of every deployment (ADCP bins included) gets a *depth*: same
-    instrument family, within the depth tolerance, at most one level per
-    deployment. The time series are stored on ``(time, N_DEPTHS)``, with
-    ``level_index`` naming the level behind each value; a depth is empty outside its
-    levels' deployments, and nothing is interpolated or filled across a
-    turnaround. Where two deployments are in the water at once, the overlap rule
-    picks the level that fills a depth's step and the other's values go to the
-    overlap block (``N_OVERLAP``), so nothing is lost.
-
-    Depth indices are not stable: adding a deployment or changing the depth-matching rule
-    renumbers them. A depth's value is ``nominal_depth`` (or
-    ``depth_match_value``), never its number.
+    Each level gets a depth (same family, within the tolerance, one level per deployment),
+    stored on ``(time, N_DEPTHS)`` with ``level_index`` naming the level behind each value;
+    nothing is interpolated or filled across a turnaround. Where two deployments overlap, the
+    overlap rule picks the value and the other goes to the overlap block (``N_OVERLAP``).
+    Depth indices renumber when a deployment or the matching rule changes: use
+    ``nominal_depth`` (or ``depth_match_value``).
 
     Parameters
     ----------
     stacks : sequence of xarray.Dataset
-        Two or more deployment stacks (``oceanarray.stack`` output), in any order;
-        they are put in time order. They may be lazily opened: each variable of
-        each stack is read once, so the peak memory is about the result plus one
-        variable of one stack.
+        Two or more deployment stacks, in any order; each variable is read once, so peak
+        memory is about the result plus one variable of one stack.
     name : str
-        The site's name, used for the file stem and ``site_name``.
+        The site's name, for the file stem and ``site_name``.
     overlap : {"newer", "older"}, optional
-        Which deployment's level fills a depth's step where two are in the water
-        (also ``deployment_index``); the other's values go to the overlap block.
+        Which deployment fills a step where two are in the water.
     sources : sequence of (str, str), optional
         ``(file path, sha256)`` of each stack, in the order of *stacks*.
     mooring_dicts : sequence of Mapping, optional
-        Each deployment's loaded mooring YAML, in the order of *stacks*: its
-        cruises and ships go into the ``DEPLOYMENT`` record.
+        Each deployment's mooring YAML, for the ``DEPLOYMENT`` record.
     mask_flags : iterable of int, or Mapping, optional
-        The Stack cat's rule (``stack_mask_flags``). By default the deployments'
-        rule, which must then be the same for all of them; each deployment's own is
-        kept in ``deployment_stack_mask_flags``.
+        The Stack cat's rule; by default the deployments' rule, which must then match; each
+        deployment's own is kept in ``deployment_stack_mask_flags``.
     descriptions : sequence of Mapping, optional
         Deprecated name of *mooring_dicts*; removed in 0.8.0.
 
     Returns
     -------
     xarray.Dataset
-        Time series on ``(time, N_DEPTHS)`` with ``level_index``; the level table on
-        ``N_LEVELS``; the depth table on ``N_DEPTHS``; the ``DEPLOYMENT`` record and the
-        overlap block on ``N_OVERLAP``.
+        Time series on ``(time, N_DEPTHS)``, the level, depth and deployment tables, and the overlap block.
 
     Raises
     ------
     MooringError
-        Fewer than two stacks, differing ``dt_seconds`` or depth-matching rules,
-        differing ``mask_flags`` rules with none given, or a time axis not on whole
-        steps.
+        Fewer than two stacks, differing steps or depth rules, or differing masks with none given.
     """
     mooring_dicts = _deprecated.resolve_keyword(
         "oceanarray.pipeline.concat.concat(descriptions=)", mooring_dicts, descriptions
@@ -1035,7 +951,7 @@ def cell_deployment(ds: xr.Dataset) -> np.ndarray:
     Returns
     -------
     numpy.ndarray of int
-        ``deployment`` of the level ``level_index`` names, -1 where the depth is empty.
+        ``deployment`` of the level behind each value, -1 where the depth is empty.
     """
     level = ds["level_index"].values.astype(np.int64)
     deployment = ds["deployment"].values.astype(np.int64)
@@ -1043,7 +959,7 @@ def cell_deployment(ds: xr.Dataset) -> np.ndarray:
 
 
 def depth_types(ds: xr.Dataset) -> list[str]:
-    """Return each depth's instrument type: the most common among its levels.
+    """Return each depth's instrument type: the most common among its levels (``""`` for none).
 
     Parameters
     ----------
@@ -1067,11 +983,9 @@ def depth_types(ds: xr.Dataset) -> list[str]:
 
 
 def own_levels(ds: xr.Dataset) -> np.ndarray:
-    """Return, on ``(time, N_DEPTHS)``, where a site stack's value is from the deployment that counts.
+    """Return, on ``(time, N_DEPTHS)``, True where a value is from the deployment ``deployment_index`` names.
 
-    At each step only the levels of the deployment ``deployment_index`` names are
-    kept, so a profile is never made of two moorings; a turnaround (index -1)
-    keeps nothing.
+    A profile is never made of two moorings; a turnaround (index -1) keeps nothing.
 
     Parameters
     ----------
@@ -1088,13 +1002,10 @@ def own_levels(ds: xr.Dataset) -> np.ndarray:
 
 
 def adcp_bins(ds: xr.Dataset) -> dict[tuple[int, str], list[int]]:
-    """Return the three ADCP bins a per-depth figure of a site stack shows, by ADCP.
+    """Return the nearest, farthest and middle bins of each ADCP a per-depth figure shows.
 
-    For each ADCP of each deployment, from its bins below the surface with east
-    velocity for at least
-    :data:`~oceanarray.config.parameters.SPECTRAL_MIN_FILLED` of their own steps
-    (all its bins with any, when none has that much): the bin nearest the
-    instrument, the farthest, and the one midway between.
+    Only bins below the surface with east velocity for at least
+    :data:`~oceanarray.config.parameters.SPECTRAL_MIN_FILLED` of their steps (all bins with any, if none has).
 
     Parameters
     ----------
@@ -1104,7 +1015,7 @@ def adcp_bins(ds: xr.Dataset) -> dict[tuple[int, str], list[int]]:
     Returns
     -------
     dict of (int, str) to list of int
-        ``(deployment, ADCP serial)`` → depth indices, nearest the instrument first.
+        ``(deployment, ADCP serial)`` → depth indices, nearest first.
     """
     if "east_velocity" not in ds:
         return {}
@@ -1143,7 +1054,7 @@ def shown_depths(ds: xr.Dataset, *, bins: str = "all") -> np.ndarray:
     ds : xarray.Dataset
         A site stack.
     bins : {"all", "three"}, optional
-        Every ADCP bin below the surface, or only the three :func:`adcp_bins` picks.
+        Every ADCP bin below the surface, or the three :func:`adcp_bins` picks.
 
     Returns
     -------
@@ -1161,7 +1072,7 @@ def shown_depths(ds: xr.Dataset, *, bins: str = "all") -> np.ndarray:
 
 
 def select_depths(ds: xr.Dataset, keep: np.ndarray) -> xr.Dataset:
-    """Return a site stack with only the depths *keep* marks, and their levels.
+    """Return a site stack with only the depths *keep* marks, renumbered with their levels.
 
     Parameters
     ----------
@@ -1173,7 +1084,7 @@ def select_depths(ds: xr.Dataset, keep: np.ndarray) -> xr.Dataset:
     Returns
     -------
     xarray.Dataset
-        The depths, their levels and their overlap values, renumbered.
+        The kept depths, their levels and overlap values, renumbered.
     """
     keep = np.asarray(keep, bool)
     if keep.all():
@@ -1207,26 +1118,7 @@ _CHUNK_SECONDS = 365 * 86400
 
 
 def _chunks(ds: xr.Dataset) -> dict[str, int]:
-    """Return the site stack's chunk lengths: about one year along time, whole along the rest.
-
-    A reader asking for one year, or one depth over the whole record, then
-    decompresses about a year of the file at a time rather than all of it.
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        A site stack (:func:`concat` output), with its ``dt_seconds`` attribute.
-
-    Returns
-    -------
-    dict of str to int
-        ``{"time": steps per chunk}``, for :func:`oceanarray.writers.write`.
-
-    Raises
-    ------
-    MooringError
-        *ds* has no ``dt_seconds``.
-    """
+    """Return chunk lengths of about one year along time, whole along the rest, so a reader decompresses a year at a time."""
     if "dt_seconds" not in ds.attrs:
         raise MooringError("the site stack has no dt_seconds attribute.")
     dt = max(int(ds.attrs["dt_seconds"]), 1)
@@ -1249,10 +1141,9 @@ def concat_moorings(
     Parameters
     ----------
     mooring_paths : sequence of str or Path
-        Each mooring's ``*.mooring.yaml``; its stack is read from the YAML's folder
-        (``<name>_stack.nc``).
+        Each mooring's ``*.mooring.yaml``; its stack is read from the YAML's folder.
     name : str
-        The site's name: the output is ``<out_dir>/<name>_stackcat.nc``.
+        The site's name; the output is ``<out_dir>/<name>_stackcat.nc``.
     out_dir : str or Path, optional
         Where to write; default ``<parent of the first mooring's folder>/<name>``.
     force : bool, optional
@@ -1260,8 +1151,7 @@ def concat_moorings(
     dry_run : bool, optional
         Check and report, write nothing.
     mask_flags : iterable of int, or Mapping, optional
-        The site's rule, needed when the deployments' rules differ (see
-        :func:`concat`).
+        The site's rule, needed when the deployments' rules differ.
     descriptions : sequence of str or Path, optional
         Deprecated name of *mooring_paths*; removed in 0.8.0.
     overwrite : bool, optional
@@ -1275,9 +1165,7 @@ def concat_moorings(
     Raises
     ------
     MooringError
-        A stack is missing, the output exists without *force*, a stack was
-        written by an oceanarray that did not clean people at stage 1 (rerun
-        from stage 1), or :func:`concat` refuses.
+        A missing stack, an existing output without *force*, uncleaned people, or :func:`concat` refusing.
     """
     mooring_paths = _deprecated.resolve_keyword(
         "oceanarray.pipeline.concat.concat_moorings(descriptions=)",

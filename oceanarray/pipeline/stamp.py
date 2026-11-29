@@ -1,12 +1,7 @@
 """Mark stage files written before the ``processing_stage`` marker existed.
 
-Stage files now carry a ``processing_stage`` attribute; a file written before it
-existed is read with a WARNING and its stage inferred from the filename. ``stamp``
-writes the marker into such a file, declaring the stage its name already states, so
-later reads are quiet. Only the two global attributes ``processing_stage`` and
-``history`` are touched; the data, coordinates and encodings are left as they are.
-It never relabels a file: a stage that contradicts the filename, or a marker already
-present with another value, is refused.
+Such a file is read with a WARNING; ``stamp`` writes the stage its name states (only
+``processing_stage`` and ``history``), and never relabels a file.
 """
 
 from pathlib import Path
@@ -37,20 +32,19 @@ def stamp_file(path: str | Path, stage: int) -> bool:
     path : str or pathlib.Path
         A stage file, ``<name>_<serial>_stage<N>.nc``.
     stage : int
-        The stage to declare; must equal the ``N`` in the filename.
+        The stage; must equal the ``N`` in the filename.
 
     Returns
     -------
     bool
-        True if the marker was written, False if the file already carried it.
+        True if written, False if already there.
 
     Raises
     ------
     oceanarray.exceptions.StageError
-        If the filename is not a stage file, names a different stage, or the file
-        already carries a different ``processing_stage``.
+        Not a stage file, a different stage, or a different marker already present.
     FileNotFoundError
-        If *path* does not exist.
+        *path* does not exist.
     """
     path = Path(path)
     if not path.is_file():

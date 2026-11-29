@@ -1,19 +1,12 @@
 """Read every instrument of one mooring into a dict of datasets.
 
-:func:`read_mooring` reads each raw file (or opens each stage file) of the
-instruments a mooring YAML lists, and stamps each dataset with the
-mooring YAML's facts: the per-instrument entry (serial, instrument, hab, …) and the per-mooring header
-(name, position, deployment window, water depth). These attributes are the
-contract every pure stage function and product relies on, so they travel with
-the data rather than being re-read from the YAML at each step.
-
-A mooring's **identity** is its ``name:`` field (every file is named
-``<name>_<serial>_stage<N>.nc``); its **location** is where the caller points
-(*mooring_dir* for stage files, *raw_dir* for raw). A directory whose basename
-differs from ``name`` is tolerated — the files are still named from ``name`` —
-and the validator warns about it.
+Each dataset is stamped with its mooring YAML entry and header, the contract every stage
+relies on; identity is the YAML ``name:`` (files ``<name>_<serial>_stage<N>.nc``).
 """
 
+# The attributes travel with the data so no step re-reads the YAML. Location is where the
+# caller points (mooring_dir for stage files, raw_dir for raw); a directory whose basename
+# differs from name is tolerated, files are still named from name, and the validator warns.
 import logging
 from collections.abc import Iterable, Mapping
 from pathlib import Path
@@ -92,16 +85,14 @@ def header_attrs(
     mooring_dict : Mapping
         The loaded mooring YAML.
     warn : bool, optional
-        Warn when the position or deployment window is missing (default True).
+        Warn when the position or deployment window is missing.
     cfg : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
     Returns
     -------
     dict of str to Any
-        ``mooring_name``, ``location_source``, the deployment window (ISO 8601)
-        and, when given, ``latitude`` / ``longitude`` (decimal degrees),
-        ``waterdepth`` and ``density_reference``.
+        Name, ``location_source``, window (ISO 8601) and, when given, position, depth, density reference.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.pipeline.read_mooring.header_attrs(cfg=)",
@@ -173,46 +164,37 @@ def read_mooring(  # noqa: C901
     Parameters
     ----------
     mooring : Mapping or str or pathlib.Path
-        A loaded mooring YAML, a ``*.mooring.yaml`` path, or a directory
-        holding exactly one such file.
+        A loaded mooring YAML, a ``*.mooring.yaml``, or a directory holding one.
     stage : int or None, optional
-        ``None`` finds and reads each raw file (from *raw_dir*) as stage 1 does —
-        a missing ``filename`` found by naming convention, the Nortek header, the
-        raw header's calibration metadata — and returns it unmarked, ready for
-        :func:`oceanarray.pipeline.stage1.stage1`; entries marked ``skip`` are left
-        out. ``1``, ``2`` or ``3`` opens the stage file (from *mooring_dir*) and
-        checks its ``processing_stage`` marker. The mooring YAML's facts are
-        stamped on every path.
+        ``None``: each raw file (from *raw_dir*), unmarked, as stage 1 reads it: a missing
+        ``filename`` found by convention, the Nortek header, the header's calibration metadata;
+        ``skip`` entries left out. ``1``–``3``: the stage file (from *mooring_dir*), its
+        ``processing_stage`` checked. The mooring YAML's facts are stamped on every path.
     serials : iterable of str or None, optional
-        If given, read only the instruments whose (cleaned) serial is listed.
+        Read only these (cleaned) serials.
     allow_missing : bool, optional
-        When True, an instrument with no file at the requested stage is skipped
-        with a WARNING instead of raising (the CLI ``--allow-mixed-stages`` flag).
+        Skip an instrument with no file, with a WARNING, instead of raising
+        (CLI ``--allow-mixed-stages``).
     mooring_dir : str or pathlib.Path or None, optional
-        The mooring's own directory, holding the per-instrument subdirectories.
-        Required for ``stage`` 2 or 3 when *mooring* is a dict; derived from the
-        path otherwise.
+        The mooring's directory; needed for a stage when *mooring* is a dict, else from the path.
     raw_dir : str or pathlib.Path or None, optional
-        Cruise-level raw-data root; required for ``stage=None``.
+        Cruise-level raw-data root; needed for ``stage=None``.
 
     Returns
     -------
     dict of str to xarray.Dataset
-        One dataset per instrument, keyed by cleaned serial, in the order the
-        mooring YAML lists them.
+        One dataset per instrument, in the mooring YAML's order.
 
     Raises
     ------
     oceanarray.exceptions.MooringError
-        If a dict is given with a stage but no *mooring_dir*, or the mooring YAML
-        has no ``name``.
+        A dict with a stage but no *mooring_dir*, or no ``name``.
     ValueError
-        If *raw_dir* is not given for ``stage=None``.
+        No *raw_dir* for ``stage=None``.
     FileNotFoundError
-        If an instrument's file for the chosen *stage* is absent and
-        *allow_missing* is False.
+        A file is absent and *allow_missing* is False.
     oceanarray.exceptions.StageError
-        If an opened stage file carries the wrong ``processing_stage`` marker.
+        A stage file has the wrong ``processing_stage``.
     """
     mooring_dict, mooring_dir = _resolve_description(mooring, mooring_dir, stage)
     if stage is None and raw_dir is None:
@@ -280,27 +262,7 @@ def _join_raw(
     *,
     mooring: Mapping[str, Any] | None = None,
 ) -> xr.Dataset:
-    """Join one instrument's raw dataset with its mooring YAML, as ``read_mooring`` does.
-
-    For a caller that has already found and read the raw file (the stage-1 class,
-    which needs the file's path before reading to decide whether to skip it).
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        The raw dataset, from :func:`oceanarray.pipeline.raw_files.read_raw_file`.
-    entry : dict
-        The instrument's mooring YAML entry.
-    mooring_dict : Mapping
-        The loaded mooring YAML.
-    mooring : Mapping, optional
-        Deprecated name of *mooring_dict*; removed in 0.8.0.
-
-    Returns
-    -------
-    xarray.Dataset
-        A copy carrying the stamping-contract attributes, unmarked.
-    """
+    """Stamp an already-read raw dataset with its mooring YAML, as ``read_mooring`` does; return a copy."""
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.pipeline.read_mooring.join_raw(mooring=)",
         mooring_dict,

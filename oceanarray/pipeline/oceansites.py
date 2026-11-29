@@ -1,12 +1,7 @@
 """Converting stage-3 datasets and grids to OceanSITES 1.4 datasets.
 
-:func:`to_oceansites` returns one instrument's stage-3 dataset as an OceanSITES
-deployment data file (OceanSITES Data Format Reference Manual 1.4, §4.1) and a
-mooring's grid as a gridded file (§4.2): variables on ``(TIME, DEPTH)``,
-``<PARAM>_QC`` flags from reference table 2, a data mode per variable (reference
-table 4) and the global attributes of §2.2.  It writes nothing; the
-:func:`oceanarray.export` verb finds a mooring's files, converts them and writes
-each under :func:`oceansites_filename`.
+:func:`to_oceansites` makes a deployment file (manual §4.1) or a gridded file (§4.2) and
+writes nothing; :func:`oceanarray.export` writes each under :func:`oceansites_filename`.
 """
 
 from __future__ import annotations
@@ -92,17 +87,14 @@ def _iso_duration(seconds: float) -> str:
 
 
 def type_code(ds: xr.Dataset) -> str:
-    """Return the instrument-type field of the file name for a stage-3 dataset.
+    """Return the instrument-type field of the file name: ``CM``, ``CTDO``, ``CTD``, ``CT``, ``O``, ``T`` or ``ADCP``.
 
-    ``CM`` current meter; ``CTDO`` conductivity, temperature, pressure and
-    oxygen; ``CTD`` conductivity, temperature and pressure (measured, or
-    interpolated from neighbouring instruments); ``CT`` no pressure at all;
-    ``O`` oxygen only; ``T`` temperature only; ``ADCP`` a profiler with bins.
+    Interpolated pressure still counts as ``CTD``; ``CT`` has no pressure at all.
 
     Raises
     ------
     OceanSitesError
-        For a set of variables none of the codes describes.
+        No code describes the variables.
     """
     names = set(ds.data_vars)
     if params.ADCP_BIN_DIM in ds.dims:
@@ -137,11 +129,7 @@ def _nominal_depth(ds: xr.Dataset) -> float:
 
 
 def _bin_depths(ds: xr.Dataset, head: float) -> np.ndarray:
-    """Return an ADCP's nominal bin depths: transducer depth ± ``range``, by orientation.
-
-    The orientation is never assumed: without ``orientation_yaml`` or
-    ``orientation_instrument`` the export refuses.
-    """
+    """Return an ADCP's nominal bin depths (transducer depth ± ``range``), refusing without an orientation."""
     orientation = ds.attrs.get("orientation_yaml") or ds.attrs.get(
         "orientation_instrument"
     )
@@ -176,13 +164,7 @@ def _caldip_applied(ds: xr.Dataset) -> bool:
 
 
 def _data_modes(ds: xr.Dataset, entry: Mapping, names: list[str]) -> dict[str, str]:
-    """Return the data mode of each variable in *names*.
-
-    The mode comes from the instrument entry's ``data_mode`` (one letter for all
-    its variables, or a mapping from variable name to letter), recorded after a
-    manual review; the default is ``P``.  ``D`` is refused unless the stage-3
-    file records the calibration-dip correction.
-    """
+    """Return each variable's data mode from the entry's ``data_mode`` (default ``P``; ``D`` needs a caldip correction)."""
     given = entry.get("data_mode", "P")
     modes = {
         n: (given.get(n, "P") if isinstance(given, Mapping) else given) for n in names
@@ -201,13 +183,7 @@ def _data_modes(ds: xr.Dataset, entry: Mapping, names: list[str]) -> dict[str, s
 
 
 def _sensor_attrs(ds: xr.Dataset, name: str, start: str, end: str) -> dict[str, str]:
-    """Return the ``sensor_*`` attributes (manual §2.5) for variable *name*.
-
-    Read from the instrument's sensor record (the ``SENSOR_*`` variable the data
-    variable's ``sensor`` attribute names): model, maker, serial and the calibration
-    date of the sensor that measured *name* (else the record's latest). The model is
-    ``UNK`` when nothing states it.
-    """
+    """Return the ``sensor_*`` attributes (manual §2.5) of *name* from its sensor record (model ``UNK`` if unstated)."""
     # Its own record, or the file's one record for a variable derived at stage 3.
     record = sensors._record_of(ds, name)
     if not record:
@@ -247,13 +223,9 @@ def _as_levels(da: xr.DataArray) -> np.ndarray:
     return values[:, None] if values.ndim == 1 else values
 
 
+# OceanSITES has one flag per value, so ours and the originator's mapped flags are combined.
 def _flags(ds: xr.Dataset, name: str, values: np.ndarray) -> np.ndarray:
-    """Return the ``(time, level)`` flags of *name*: its stage-3 flags, 9 where missing.
-
-    OceanSITES has one flag per value, so the worse of ours and the originator's
-    (translated to our table) is written; likewise an ADCP's seabed flag, kept
-    apart from the velocity flags in stage 3 (``seabed_qc``).
-    """
+    """Return the ``(time, level)`` flags of *name*: the worse of ours and the originator's (and seabed), 9 where missing."""
     if f"{name}_qc" in ds:
         flags = np.broadcast_to(_as_levels(ds[f"{name}_qc"]), values.shape).astype(
             "int8"
@@ -482,11 +454,7 @@ def _globals(
 
 
 def _people(ds: xr.Dataset, file_id: str) -> dict[str, str]:
-    """Return the people a stage-3 or grid file names, as stage 1 cleaned them.
-
-    Read strictly (no cleaning here); a file whose stage 1 predates people
-    cleaning names nobody in the export, with a warning.
-    """
+    """Return the people a stage-3 or grid file names, read strictly (none, with a warning, if stage 1 is older)."""
     if not attribution.cleaned_at_stage1(ds.attrs):
         logger.warning(
             "%s: the source file's people were not cleaned at stage 1; left out "
@@ -498,11 +466,7 @@ def _people(ds: xr.Dataset, file_id: str) -> dict[str, str]:
 
 
 def _terms(ds: xr.Dataset) -> dict[str, str]:
-    """Return how to cite the data and the license it is under (``citation``, ``license``, ``references``).
-
-    A product's own values; a stage-3 file, which has none, gives its source's
-    (the package's product citation).
-    """
+    """Return ``citation``, ``license`` and ``references``: the product's own, or for a stage-3 file its source's."""
     own = {
         k: str(ds.attrs[k])
         for k in ("citation", "license", "references")
@@ -530,27 +494,23 @@ def to_oceansites(
 ) -> xr.Dataset:
     """Return a stage-3 or grid dataset as an OceanSITES 1.4 file.
 
-    A stage-3 dataset (one instrument, a ``time`` dimension) becomes a deployment
-    data file (manual §4.1); a grid (``time`` × ``pressure``) becomes a gridded
-    file (§4.2, content type ``GRD``).
+    A stage-3 dataset becomes a deployment file (§4.1); a grid a gridded file (§4.2, ``GRD``).
+
+    ``deployment_code`` defaults to YYYYMM of ``deployment_time``; without ``site_code`` the
+    attribute is left out. A deployment file carries ``<PARAM>_QC`` and a data mode per variable.
 
     Parameters
     ----------
     ds : xarray.Dataset
         A stage-3 dataset for one instrument, or a mooring's grid.
     mooring_dict : Mapping
-        The loaded mooring YAML; supplies ``platform_code``,
-        ``deployment_code`` (default: ``YYYYMM`` of ``deployment_time``), the
-        position, the ships and cruises, and each variable's data mode.
+        The loaded mooring YAML (codes, position, ships, cruises, data modes).
     array_dict : Mapping or None, optional
-        The parsed ``*.array.yaml``; ``site_code`` and ``project`` are taken from it
-        when present.  Without ``site_code`` the attribute is left out.
+        The parsed ``*.array.yaml`` (``site_code``, ``project``).
     stack : xarray.Dataset or None, optional
-        For a grid: the stack it was made from, whose instruments are listed in
-        ``history`` as the grid's source files (§4.2.1).
+        For a grid: its stack, whose instruments ``history`` lists (§4.2.1).
     source_file : str or None, optional
-        Name of the input file, recorded in ``history``; defaults to the file the
-        dataset was opened from.
+        Input file name for ``history``; default the file opened.
     mooring : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
     array : Mapping, optional
@@ -559,16 +519,12 @@ def to_oceansites(
     Returns
     -------
     xarray.Dataset
-        Dimensions ``TIME``, ``DEPTH``, ``LATITUDE``, ``LONGITUDE``; each
-        parameter on ``(TIME, DEPTH)``; ``id`` is the file name without ``.nc``.
-        A deployment file carries ``<PARAM>_QC`` and a data mode per variable.
+        Parameters on ``(TIME, DEPTH)``; ``id`` is the file name without ``.nc``.
 
     Raises
     ------
     OceanSitesError
-        If ``platform_code`` is missing or holds ``_``, the deployment code is
-        not ``YYYYMM``, a data mode is invalid or unearned, or the instrument has
-        no type code.
+        Bad ``platform_code`` or deployment code, a bad or unearned data mode, or no type code.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.pipeline.oceansites.to_oceansites(mooring=)",

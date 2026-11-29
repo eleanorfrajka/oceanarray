@@ -1,8 +1,6 @@
 """Deprecated: the clock modules moved to :mod:`oceanarray.analysis.clock`.
 
-Importing this package warns once and maps ``oceanarray.pipeline.clock.offsets`` and
-``oceanarray.pipeline.clock.deployment`` to the moved modules, so existing imports
-keep working until the removal release.
+Importing this warns once and maps ``offsets`` and ``deployment`` to the moved modules.
 """
 
 import sys

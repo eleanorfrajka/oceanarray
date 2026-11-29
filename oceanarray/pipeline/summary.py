@@ -1,10 +1,7 @@
 """Collect one mooring run's warnings into a summary (console list + JSON file).
 
-A :class:`_RunSummary` is a logging handler attached to the ``oceanarray`` logger for
-the length of a run. It counts each distinct WARNING-and-above message so the run can
-end with a deduplicated "check these" list — each warning once, with how many times it
-fired — and write the same as ``processing_logs/<name>_summary.json`` so a multi-mooring
-script can combine runs later without parsing log text.
+Each distinct warning is listed once with its count and written to
+``processing_logs/<name>_summary.json``, so scripts can combine runs without parsing logs.
 """
 
 from __future__ import annotations
@@ -19,15 +16,10 @@ from oceanarray import _deprecated
 log = logging.getLogger(__name__)
 
 
+# Attach with addHandler for the run, then call finish(); a warning that names a serial
+# stays a distinct entry.
 class _RunSummary(logging.Handler):
-    """Buffer the WARNING-and-above records emitted during one mooring's run.
-
-    Attach to the ``oceanarray`` logger with :meth:`logging.Logger.addHandler` for
-    the length of the run, then :meth:`finish` to log the deduplicated list and write
-    the JSON. Each distinct ``(level, message)`` is counted, so an identical warning
-    repeated (e.g. the same config gap across instruments) is listed once with its
-    count; a warning that embeds an instrument serial stays a distinct entry.
-    """
+    """Logging handler counting each distinct ``(level, message)`` at WARNING and above during one run."""
 
     def __init__(self) -> None:
         """Start with no records; handle WARNING and above."""
@@ -79,21 +71,7 @@ class _RunSummary(logging.Handler):
         )
 
     def finish(self, name: str, mooring_dir: Path) -> Path:
-        """Log the check-these list and write ``<name>_summary.json``; return its path.
-
-        Parameters
-        ----------
-        name : str
-            The mooring name.
-        mooring_dir : pathlib.Path
-            The mooring's processing directory; the JSON goes under its
-            ``processing_logs/``.
-
-        Returns
-        -------
-        pathlib.Path
-            The JSON summary file written.
-        """
+        """Log the check-these list and write ``processing_logs/<name>_summary.json``; return its path."""
         self.log_check_these(name)
         path = Path(mooring_dir) / "processing_logs" / f"{name}_summary.json"
         self.write_json(path, name)

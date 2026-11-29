@@ -1,18 +1,7 @@
 """The pipeline: the verbs' bodies (stages, stack, grid, process, run) and what they compose.
 
-:func:`process` runs stages 1–3 for one mooring from its mooring YAML. The
-:data:`STAGES` tuple orders and dispatches all five stages for the form
-``process(name, stage, proc_dir=…)``, deprecated and removed in 0.7.0.
-
-Example usage::
-
-    import oceanarray
-
-    paths = oceanarray.Paths.standard("/data/OSNAP")
-    mooring_path = paths.mooring_path("dsG3_1_2026")
-    oceanarray.process(mooring_path, paths)                           # stages 1-3
-    oceanarray.process(mooring_path, paths, stages=3, serials=["2941"])  # stage 3, one instrument
-
+:func:`process` runs stages 1–3 for one mooring from its mooring YAML; :data:`STAGES`
+dispatches the deprecated ``process(name, stage, proc_dir=…)`` form (removed in 0.7.0).
 """
 
 from __future__ import annotations
@@ -50,21 +39,13 @@ class Stage:
     Parameters
     ----------
     name : str
-        Canonical stage name used on the CLI and in log messages.  For the
-        numbered stages this matches the output filename suffix
-        (``*_stage3.nc``); ``stack`` and ``grid`` write ``stack.nc`` and
-        ``grid.nc``.
+        Canonical name, on the CLI and in logs (numbered stages: the file suffix).
     number : int or None
-        Position for the numbered stages; ``None`` for ``stack`` and ``grid``.
-        This is what makes ``stage=1`` resolvable and ``stage=4`` a
-        ``ValueError`` rather than a silent wrong dispatch.
+        Position of a numbered stage; ``None`` for ``stack`` and ``grid``.
     scope : Scope
-        Whether the stage runs once per instrument (``"instrument"``) or once
-        per mooring (``"mooring"``).  Drives which staleness sources the re-run
-        rule consults.
+        Per ``"instrument"`` or per ``"mooring"``, which sets the staleness sources.
     run : Callable
-        Normalised entry point: ``run(mooring, proc_dir, *, force, **kw) -> bool``.
-
+        ``run(mooring, proc_dir, *, force, **kw) -> bool``.
     """
 
     name: str
@@ -190,22 +171,17 @@ def resolve_stage(stage: int | str) -> Stage:
     Parameters
     ----------
     stage : int or str
-        ``1``, ``2``, or ``3``; or a canonical name — ``"stage1"``,
-        ``"stage2"``, ``"stage3"``, ``"stack"``, ``"grid"``.  Names are
-        matched case-insensitively.  Integer ``4`` is deliberately an error:
-        ``stack`` and ``grid`` have no number so there is no valid integer
-        shorthand for them.
+        ``1``–``3``, or ``"stage1"``–``"stage3"``, ``"stack"``, ``"grid"`` (any case); ``4`` is an error.
 
     Returns
     -------
     Stage
-        The matching :class:`Stage` entry from :data:`STAGES`.
+        The matching entry from :data:`STAGES`.
 
     Raises
     ------
     ValueError
-        If *stage* matches no entry.  The message lists every valid value.
-
+        *stage* matches nothing; the message lists every valid value.
     """
     for s in STAGES:
         # Guard bool before int: True == 1 and False == 0 in Python, so without
@@ -342,10 +318,9 @@ def process(
     mooring_path : str or os.PathLike
         The ``*.mooring.yaml``.
     paths : oceanarray.Paths
-        Where the files are: the stage files in ``paths.mooring_dir(name)``, the raw
-        files (stage 1) in ``paths.raw_mooring_dir(name)``, the caldip results
-        (stage 3; recorded as ``caldip_applied``, not yet applied) in
-        ``paths.caldip_dir``.
+        Stage files in ``paths.mooring_dir(name)``, raw files (stage 1) in
+        ``paths.raw_mooring_dir(name)``, caldip results (stage 3; recorded as
+        ``caldip_applied``, not yet applied) in ``paths.caldip_dir``.
     stages : int or "all" or iterable of int, optional
         Stages to run, always in order 1, 2, 3.
     serials : iterable of str or None, optional
@@ -353,16 +328,15 @@ def process(
     force : bool, optional
         Rewrite existing stage files (stage 1: those newer than their raw file).
     keep_going : bool or None, optional
-        None or True: a failed instrument is logged and left out, later stages run on the
-        rest, and every stage-3 file is ``data_mode = "P"``. False: raise once a stage has
-        written what worked, and stop.
+        None/True: a failed instrument is logged and left out, later stages run on the
+        rest, every stage-3 file is ``data_mode = "P"``. False: raise once the stage has
+        written what worked.
     mooring : str or os.PathLike or Mapping, optional
         Deprecated name of *mooring_path*; removed in 0.8.0.
     mooring_dir, raw_dir, caldip_dir : os.PathLike, optional
-        Deprecated folders, used when *paths* is not given; removed in 0.8.0.
+        Deprecated folders, used without *paths*; removed in 0.8.0.
     stage, proc_dir, **legacy_kw
-        The pre-0.6.0 form ``process(name, stage, proc_dir=...)``: deprecated, removed in
-        0.7.0; use :func:`oceanarray.run`.
+        The pre-0.6.0 form, removed in 0.7.0; use :func:`oceanarray.run`.
 
     Returns
     -------
@@ -372,22 +346,17 @@ def process(
     Raises
     ------
     oceanarray.exceptions.MooringError
-        Invalid mooring YAML, a folder missing from *paths*, no instrument matched, or
-        (with ``keep_going=False``) any failed instrument.
+        Bad mooring YAML, a missing folder, no instrument matched, or a failure without *keep_going*.
     ValueError
         *stages* names anything but 1, 2 and 3.
     TypeError
-        *paths* is not an :class:`oceanarray.Paths` (or a pre-0.6.0 stage), or comes
-        with the pre-0.6.0 keywords.
+        *paths* is not a Paths, or comes with the pre-0.6.0 keywords.
 
     Examples
     --------
-    Not run as tests: they need a mooring YAML and its files on disk.
-
     >>> import oceanarray as oa
     >>> paths = oa.Paths.standard("/data/OSNAP")  # doctest: +SKIP
     >>> oa.process(paths.mooring_path("M2_2016"), paths)  # doctest: +SKIP
-    >>> oa.process(mooring_path, paths, stages=3, serials=["2941"], force=True)  # doctest: +SKIP
     """
     if paths is not None and not isinstance(paths, Paths):
         if not _is_legacy_stage(paths):
@@ -476,30 +445,21 @@ def resolve_mooring(
     Parameters
     ----------
     mooring : str, os.PathLike or Mapping
-        The ``*.mooring.yaml`` path, the folder holding it, or an already-loaded
-        mooring YAML (then *mooring_dir* is required).
+        The ``*.mooring.yaml``, its folder, or a loaded mooring YAML (needs *mooring_dir*).
     mooring_dir : os.PathLike or None
-        The mooring's processed folder; needed with a dict, optional with a path.
+        The mooring's processed folder.
     caller : str, optional
-        Name used in error messages (the verb that asked).
+        The verb, for error messages.
 
     Returns
     -------
     tuple of (dict, pathlib.Path)
-        The mooring YAML (checked by :func:`oceanarray.mooring.load`) and the folder its
-        stage files live in.
+        The mooring YAML (checked by :func:`oceanarray.mooring.load`) and the folder of its stage files.
 
     Raises
     ------
     oceanarray.exceptions.MooringError
-        When a dict comes without *mooring_dir*, the mooring YAML fails the checks, or
-        the folder does not exist.
-
-    Examples
-    --------
-    Not run as tests: they need a mooring folder on disk.
-
-    >>> mooring_dict, folder = resolve_mooring("proc/dune2_1_2026/dune2_1_2026.mooring.yaml", None)  # doctest: +SKIP
+        A dict without *mooring_dir*, a failed check, or a missing folder.
     """
     from oceanarray import mooring as _mooring
     from oceanarray.pipeline.read_mooring import _resolve_description
@@ -544,24 +504,22 @@ def resolve_verb_call(  # noqa: C901
 ) -> tuple[dict, Path, Paths, bool]:
     """Return a verb's mooring YAML, its path, its Paths and whether a dict was given: the verbs' shared step.
 
-    An old form of the call warns once, for the first it uses: a renamed keyword, a
-    mooring dict or folder in place of *mooring_path*, an old folder keyword, no *paths*.
+    An old form of the call warns once, for the first it uses.
 
     Parameters
     ----------
     verb : str
-        The verb's name, used in messages and deprecation keys.
+        The verb's name, for messages and deprecation keys.
     mooring_path : str, os.PathLike or Mapping
         The verb's *mooring_path*.
     paths : oceanarray.Paths or None
         The verb's *paths*.
     old : Mapping of str to os.PathLike or None
-        The verb's old folder keywords, by name (``mooring_dir`` among them).
+        The verb's old folder keywords, by name.
     to_paths : callable, optional
-        ``to_paths(mooring_name, mooring_dir)``, the Paths of a call without *paths*;
-        default :meth:`~oceanarray.Paths.from_mooring_dir` with the keywords of *old*.
+        ``to_paths(mooring_name, mooring_dir)``; default :meth:`~oceanarray.Paths.from_mooring_dir`.
     renamed : iterable of str, optional
-        Deprecation keys of the renamed keywords the call used.
+        Deprecation keys of renamed keywords used.
 
     Returns
     -------
@@ -570,9 +528,9 @@ def resolve_verb_call(  # noqa: C901
     Raises
     ------
     TypeError
-        *paths* is not a Paths, or is given with an old folder keyword.
+        *paths* is not a Paths, or comes with an old folder keyword.
     oceanarray.exceptions.MooringError
-        The mooring YAML cannot be used, or the mooring's folder does not exist.
+        The mooring YAML cannot be used, or its folder does not exist.
     """
     from oceanarray import mooring as _mooring
 

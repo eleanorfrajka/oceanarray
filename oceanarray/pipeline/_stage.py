@@ -1,11 +1,7 @@
 """The processing-stage marker that records and enforces stage order.
 
-Each stage file carries a ``processing_stage`` attribute naming the stage that
-produced it; :func:`stamp` writes it, :func:`require` refuses a dataset that is at
-the wrong stage for the next step. A file written before the marker existed is
-tolerated for one release: read back, a missing marker is a WARNING and the
-dataset is taken at the stage the caller expected, so existing proc trees keep
-working.
+:func:`stamp` writes ``processing_stage``; :func:`require` refuses a dataset at the wrong
+stage. A file with no marker is, for one release, a WARNING and taken as expected.
 """
 
 import logging
@@ -50,7 +46,7 @@ OLD_IDENTITY_NAMES: dict[str, str] = {
 
 
 def normalize_identity_names(ds: xr.Dataset) -> xr.Dataset:
-    """Return ``ds`` with the identity scalars under their names since 0.6.1.
+    """Return *ds* with ``InstrDepth`` → ``instrument_depth`` and ``serial_number`` → ``instrument_serial`` (since 0.6.1).
 
     Parameters
     ----------
@@ -60,9 +56,7 @@ def normalize_identity_names(ds: xr.Dataset) -> xr.Dataset:
     Returns
     -------
     xarray.Dataset
-        ``InstrDepth`` renamed ``instrument_depth`` and ``serial_number`` renamed
-        ``instrument_serial`` (as text), with :data:`IDENTITY_ATTRS`; ``ds`` itself
-        when it has neither old name.
+        With :data:`IDENTITY_ATTRS`; *ds* itself when it has neither old name.
     """
     renames = {
         old: new
@@ -82,13 +76,10 @@ def normalize_identity_names(ds: xr.Dataset) -> xr.Dataset:
 def nominal_depths(ds: xr.Dataset) -> np.ndarray | None:
     """Return a product's nominal depths (m): ``instrument_depth``, else water depth minus hab.
 
-    A Stack cat's depths are its own (``nominal_depth`` on ``N_DEPTHS``). A stack gives
-    one value per level; a stage file a 0-d array.
-
     Parameters
     ----------
     ds : xarray.Dataset
-        A stage file, a stack on ``N_LEVELS``, or a Stack cat.
+        A stage file (0-d), a stack (per level), or a Stack cat (its ``nominal_depth``).
 
     Returns
     -------
@@ -118,7 +109,7 @@ def nominal_depths(ds: xr.Dataset) -> np.ndarray | None:
 def identity_variables(
     entry: Mapping, waterdepth: float | None
 ) -> dict[str, xr.Variable]:
-    """Return an instrument's ``instrument_serial`` and ``instrument_depth`` scalars.
+    """Return an instrument's ``instrument_serial`` and ``instrument_depth`` scalars, where known.
 
     Parameters
     ----------
@@ -130,10 +121,7 @@ def identity_variables(
     Returns
     -------
     dict of str to xarray.Variable
-        ``instrument_serial`` (text) when the entry has a serial, and
-        ``instrument_depth`` (m) when
-        :func:`oceanarray.mooring.instruments.resolve_nominal_depth` gives one, with its
-        source in ``depth_source``.
+        The depth carries its ``depth_source``.
     """
     out = {}
     if entry.get("serial") is not None:
@@ -149,19 +137,16 @@ def identity_variables(
 
 
 def iso_time(value: object) -> str:
-    """Return an instant as ISO 8601 UTC to the second, ``YYYY-MM-DDThh:mm:ssZ``.
-
-    The OceanSITES 1.4 form (manual §2.2) for time attributes.
+    """Return an instant as ISO 8601 UTC to the second, ``YYYY-MM-DDThh:mm:ssZ`` (OceanSITES §2.2).
 
     Parameters
     ----------
     value : object
-        A time :class:`pandas.Timestamp` accepts (string, datetime, datetime64).
+        Anything :class:`pandas.Timestamp` accepts.
 
     Returns
     -------
     str
-        The time, truncated to whole seconds.
     """
     ts = pd.Timestamp(value)
     if ts.tzinfo is not None:
@@ -178,14 +163,13 @@ class StageRun:
     written : list of pathlib.Path
         The stage files written.
     files : list of pathlib.Path
-        Every stage file the instruments asked for now have, written or kept
-        because it was already there, in the mooring YAML's order.
+        Every requested stage file now present, written or kept, in YAML order.
     failed : list of str
-        One message per instrument that failed, naming it.
+        One message per failed instrument.
     failed_serials : list of str
         The (cleaned) serials of those instruments.
     matched : int
-        The instruments the stage was asked to process (skipped ones included).
+        Instruments asked for, skipped ones included.
     """
 
     written: list[Path] = field(default_factory=list)
@@ -210,10 +194,7 @@ def stamp(
     source: str | None = None,
     inferred: bool = False,
 ) -> xr.Dataset:
-    """Return a copy of *ds* marked as the output of *stage*.
-
-    Sets the ``processing_stage`` marker, appends a ``history`` line, and records
-    ``source_file`` when *source* is given (an existing ``source_file`` is kept).
+    """Return a copy of *ds* marked as the output of *stage*, with a ``history`` line.
 
     Parameters
     ----------
@@ -222,16 +203,13 @@ def stamp(
     stage : int
         The stage that produced *ds* (1, 2 or 3).
     source : str or None, optional
-        The source filename to record as ``source_file``.
+        Recorded as ``source_file`` unless one exists.
     inferred : bool, optional
-        When True, the stage was not earned by processing but read off an
-        unmarked file's name; the ``history`` line says so, keeping the
-        provenance honest.
+        The stage was read off an unmarked file's name; the history says so.
 
     Returns
     -------
     xarray.Dataset
-        A copy of *ds* carrying the marker, history line and (optional) source.
     """
     out = ds.copy()
     out.attrs[STAGE_ATTR] = int(stage)
@@ -255,22 +233,19 @@ def require(
 ) -> None:
     """Raise :class:`StageError` unless every dataset is at *stage* before *next_stage*.
 
-    A dataset with no ``processing_stage`` marker (written before the marker
-    existed) is a WARNING and is tolerated at *stage*, for one release.
-
     Parameters
     ----------
     datasets : Mapping of str to xarray.Dataset, or sequence of xarray.Dataset
-        The datasets about to enter stage *next_stage*.
+        The datasets about to enter *next_stage*.
     stage : int
-        The stage the datasets must already be at.
+        The stage they must be at.
     next_stage : int
-        The stage about to run, named in the error and the warning.
+        The stage about to run, for messages.
 
     Raises
     ------
     StageError
-        If any dataset carries a marker other than *stage*, naming the stage to run.
+        A marker other than *stage*.
     """
     items = datasets.items() if isinstance(datasets, Mapping) else enumerate(datasets)
     for key, ds in items:

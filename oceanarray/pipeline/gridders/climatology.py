@@ -18,28 +18,25 @@ def downsample_to_sparse(
     full_pressures: np.ndarray,
     sparse_pressures: np.ndarray,
 ) -> tuple[np.ndarray, np.ndarray]:
-    """Downsample full T/S profiles to sparse pressure levels.
+    """Downsample full T/S profiles to sparse pressure levels (NaN outside *full_pressures*).
 
     Parameters
     ----------
     temp_profiles : np.ndarray
-        Full temperature profiles, shape (n_profiles, n_pressures_full).
+        Temperature, ``(n_profiles, n_pressures_full)``.
     salt_profiles : np.ndarray
-        Full salinity profiles, shape (n_profiles, n_pressures_full).
+        Salinity, same shape.
     full_pressures : np.ndarray
-        Full pressure levels corresponding to temp_profiles and salt_profiles, shape (n_pressures_full,).
+        Their pressure levels, ``(n_pressures_full,)``.
     sparse_pressures : np.ndarray
-        Target sparse pressure levels to sample, shape (n_pressures_sparse,).
+        Target levels, ``(n_pressures_sparse,)``.
 
     Returns
     -------
     temp_sparse : np.ndarray
-        Sparse temperature profiles, shape ``(n_profiles, n_pressures_sparse)``.
-        NaN where the target pressure is outside ``full_pressures``.
+        ``(n_profiles, n_pressures_sparse)``.
     salt_sparse : np.ndarray
-        Sparse salinity profiles, same shape.  NaN at the same out-of-range
-        levels.
-
+        Same shape.
     """
     n_profiles = temp_profiles.shape[0]
     all_temp = []
@@ -72,38 +69,28 @@ def process_dataset(
     lonlim: tuple[float, float] = (-77.0, -76.5),
     pgrid: np.ndarray = None,
 ) -> tuple[xr.Dataset, xr.Dataset]:
-    """Filter and process a hydrographic dataset for use in training.
+    """Return hydrographic profiles in a region on standard and sparse pressure grids, with potential density.
 
-    This function selects a region of interest, extracts and downsamples profiles of
-    temperature and salinity onto both standard and sparse pressure grids. It also computes
-    potential density anomaly for both resolutions.
+    The standard levels are *pgrid*; the reference grids are verticalnn's
+    ``config.STANDARD_PRESSURES`` and ``config.SPARSE_PRESSURES``.
 
     Parameters
     ----------
     ds : xr.Dataset
-        Input dataset containing hydrographic data including CT, SA, PRES, and metadata.
+        Profiles with CT, SA, PRES and metadata.
     latlim : tuple of float, optional
-        Latitude limits for filtering, by default (26.0, 27.0).
+        Latitude limits.
     lonlim : tuple of float, optional
-        Longitude limits for filtering, by default (-77.0, -76.5).
+        Longitude limits.
     pgrid : np.ndarray, optional
-        Target pressure levels (dbar) for vertical interpolation.  When None,
-        a 20 dbar grid is constructed automatically from 0 to the maximum
-        observed pressure.
+        Target levels (dbar); None: every 20 dbar from 0 to the deepest.
 
     Returns
     -------
     ds_standard : xr.Dataset
-        Dataset downsampled to standard pressure levels.
+        On standard pressure levels.
     ds_sparse : xr.Dataset
-        Dataset downsampled to sparse pressure levels.
-
-    See Also
-    --------
-    verticalnn.data_utils.downsample_to_sparse : Used to interpolate to target pressure levels.
-    verticalnn.config.STANDARD_PRESSURES : Standard pressure grid.
-    verticalnn.config.SPARSE_PRESSURES : Sparse pressure grid.
-
+        On sparse pressure levels.
     """
     from oceanarray.pipeline.gridders.climatology import (
         downsample_to_sparse as _downsample,

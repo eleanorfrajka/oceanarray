@@ -24,20 +24,11 @@ def xyz_to_enu(
     roll_deg: np.ndarray,
     declination_deg: float = 0.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Vectorised XYZ → ENU rotation per Nortek Support reference script.
+    """Rotate Nortek XYZ velocities to ENU as ``R = H @ P`` (Nortek Support reference script); return (east, north, up).
 
-    R = H @ P where (with hdg = heading - 90 + declination)::
-
-        H = [[cos(hdg), sin(hdg), 0], [-sin(hdg), cos(hdg), 0], [0, 0, 1]]
-        P = [[cos(p), -sin(p)*sin(r), -cos(r)*sin(p)],
-             [0,       cos(r),        -sin(r)],
-             [sin(p),  sin(r)*cos(p),  cos(p)*cos(r)]]
-
-    The -90 offset accounts for the Nortek Aquadopp instrument frame where
-    heading=90° aligns X→East, Y→North (standard geography at zero tilt).
-    Magnetic declination is added to convert magnetic heading to true north.
-
-    Returns (east, north, up) arrays of the same shape as the inputs.
+    ``hdg = heading - 90 + declination`` (heading 90° puts X east, Y north at zero tilt);
+    ``H = [[cos hdg, sin hdg, 0], [-sin hdg, cos hdg, 0], [0, 0, 1]]``,
+    ``P = [[cos p, -sin p sin r, -cos r sin p], [0, cos r, -sin r], [sin p, sin r cos p, cos p cos r]]``.
     """
     h = np.radians(heading_deg - 90.0 + declination_deg)
     p = np.radians(pitch_deg)
@@ -74,24 +65,24 @@ def apply_beam_to_enu(
 ) -> xr.Dataset:
     """Rotate BEAM or XYZ Nortek velocities to geographic ENU, in place, with magnetic declination.
 
-    Adds ``east/north/up_velocity``, ``current_speed`` and ``current_direction`` and sets
-    ``coordinate_system = "ENU"``; no-op for ENU input; refuses (no rotation) for ``"UNK"``.
-    Needs ``heading``, ``pitch``, ``roll``. Rotates vectors only: bins keep their nominal
-    range (the depth tilt correction is
-    :func:`oceanarray.pipeline.pressure.compute_adcp_bin_pressure`).
+    Vectors only, bins keep their range; no-op for ENU, refused for ``"UNK"``; needs heading, pitch, roll.
+
+    Adds ``east_velocity``, ``north_velocity``, ``up_velocity``, ``current_speed``,
+    ``current_direction`` and ``coordinate_system = "ENU"``; the depth tilt correction is
+    :func:`~oceanarray.pipeline.pressure.compute_adcp_bin_pressure`'s.
 
     Parameters
     ----------
     ds : xarray.Dataset
         Dataset to rotate (also returned).
     entry : dict
-        The instrument's YAML entry (its ``serial`` names the messages).
+        The instrument's YAML entry (its ``serial`` names messages).
     latitude : float
-        Deployment latitude, for the magnetic declination.
+        Deployment latitude, for the declination.
     longitude : float
-        Deployment longitude, for the magnetic declination.
+        Deployment longitude, for the declination.
     latlon_source : str, optional
-        Where lat/lon came from (an unknown position is detected and recorded).
+        Where lat/lon came from (an unknown position is recorded).
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional
@@ -292,22 +283,22 @@ def apply_declination_to_enu(
     lat: float | None = None,
     lon: float | None = None,
 ) -> xr.Dataset:
-    """Rotate ENU velocities from magnetic to true north, in place.
+    """Rotate ENU velocities from magnetic to true north, in place, unless already applied.
 
-    ``u_true = u cos D + v sin D``, ``v_true = -u sin D + v cos D`` (D positive east). No-op
-    without east/north velocity, or when ``magnetic_declination`` or
-    ``originator_magnetic_declination`` shows it was applied.
+    ``u_true = u cos D + v sin D``, ``v_true = -u sin D + v cos D`` (D positive east); a no-op
+    without east/north velocity or when ``magnetic_declination`` /
+    ``originator_magnetic_declination`` shows it done.
 
     Parameters
     ----------
     ds : xarray.Dataset
         Dataset to rotate (also returned).
     latitude : float
-        Deployment latitude, for the magnetic declination.
+        Deployment latitude, for the declination.
     longitude : float
-        Deployment longitude, for the magnetic declination.
+        Deployment longitude, for the declination.
     latlon_source : str, optional
-        Where lat/lon came from (an unknown position is detected and recorded).
+        Where lat/lon came from (an unknown position is recorded).
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional

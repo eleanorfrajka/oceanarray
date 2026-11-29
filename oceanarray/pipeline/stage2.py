@@ -1,19 +1,12 @@
 """Stage 2: correct instrument clocks and trim each record to the deployment.
 
 The correction is seconds **added** to instrument time (positive: the clock was slow).
-Three cases, from the mooring entry:
-
-- ``clock_offset`` only — a uniform constant shift throughout the record.
-- a recovery correction only — a linear ramp from 0 at deployment to that correction
-  at recovery, from ``computer_clock_at_recovery`` / ``instrument_clock_at_recovery``
-  (computer − instrument), or from ``clock_drift_seconds``.
-- both — the ramp runs from ``clock_offset`` at deployment to the recovery correction.
-
-A pair read as ``unknown`` (or empty) gives no drift. The recovery correction is
-resolved by :func:`oceanarray.mooring.instruments.resolve_clock_correction`. A corrected file
-keeps ``time_orig`` and its history says what was applied; a file with no correction
-says why (no offset or reading, readings that agree, or time as delivered by the
-originator). The record is then trimmed to ``deployment_time`` … ``recovery_time``.
+``clock_offset`` alone is a constant shift; a recovery correction alone (from
+``computer_clock_at_recovery`` − ``instrument_clock_at_recovery``, or
+``clock_drift_seconds``) ramps from 0 at deployment; both ramp from the offset to the
+recovery value. A pair read as ``unknown`` (or empty) gives no drift. A corrected file
+keeps ``time_orig`` and its history says what was applied (or why nothing was). The record
+is then trimmed to ``deployment_time`` … ``recovery_time``.
 """
 
 import logging
@@ -56,25 +49,19 @@ def detect_deployment_window(
 ) -> tuple[np.datetime64 | None, np.datetime64 | None, str]:
     """Estimate the in-water window from a stage-1 pressure record, in the raw instrument clock.
 
+    Threshold: the 1st percentile of pressure in the middle 50 % of records, less 10 dbar.
+    Start: the sample after the last shallower one in the first 25 %; end: the one before
+    the first shallower in the last 25 %. Under 10 records gives ``"no_pressure"``.
+
     Parameters
     ----------
     ds : xarray.Dataset
-        Stage-1 dataset with ``time`` (instrument clock) and ``pressure`` (dbar).
+        Stage-1 dataset with ``time`` and ``pressure`` (dbar).
 
     Returns
     -------
     tuple of (numpy.datetime64 or None, numpy.datetime64 or None, str)
-        ``(start, end, "pressure_pmin10dbar")``, or ``(None, None, "no_pressure")``
-        without pressure, with under 10 records, or with no valid window. Add the YAML
-        ``clock_offset`` for UTC.
-
-    Notes
-    -----
-    Threshold = 1st percentile of pressure in the middle 50 % of the records, minus
-    10 dbar: the middle excludes bench periods at either end, and a low percentile is not
-    biased by knockdown (which inflates ``pmax``). The start is the sample after the last
-    one shallower than the threshold in the first 25 %; the end is the sample before the
-    first one shallower in the last 25 % (else the last sample).
+        ``(start, end, "pressure_pmin10dbar")``, or ``(None, None, "no_pressure")``; add ``clock_offset`` for UTC.
     """
     time = ds["time"].values
     n = len(time)
@@ -386,6 +373,9 @@ def _gap_text(seconds: float) -> str:
     return f"{days:.0f} d"
 
 
+# A record starting well after deployment or ending well before recovery is usually an
+# instrument that failed early; imported (originator-trimmed) records are checked too.
+# NaT in the planned window skips the check.
 def _warn_short_record(
     serial: str,
     instrument_type: str,
@@ -394,26 +384,7 @@ def _warn_short_record(
     start: np.datetime64,
     end: np.datetime64,
 ) -> None:
-    """Warn when the trimmed record misses more than 5 % of the planned window.
-
-    The planned window is the mooring YAML's ``deployment_time`` → ``recovery_time``
-    span. A record that begins well after deployment or ends well before recovery
-    is usually an instrument that failed early, not a processing error, so it earns
-    a WARNING naming the end, the gap, and where the window came from. Applies to
-    imported (originator-trimmed) records too — that is how an instrument that
-    stopped mid-deployment shows up.
-
-    Parameters
-    ----------
-    serial : str
-        The instrument serial, for the message.
-    instrument_type : str
-        The instrument type, for the message.
-    deploy_time, recover_time : numpy.datetime64
-        The planned window from the YAML; ``NaT`` (unset) skips the check.
-    start, end : numpy.datetime64
-        The first and last time of the trimmed record.
-    """
+    """Warn when the trimmed record misses more than 5 % of the planned window."""
     if not (np.isfinite(deploy_time) and np.isfinite(recover_time)):
         return
     window_s = (recover_time - deploy_time) / np.timedelta64(1, "s")
@@ -616,10 +587,7 @@ def stage2(
 ) -> dict[str, xr.Dataset]:
     """Apply clock corrections and deployment trimming to a mooring's stage-1 datasets.
 
-    Pure function over datasets: no file I/O.  *datasets* is keyed by serial (as
-    :func:`read_mooring` returns); *mooring_dict* is the loaded mooring YAML.  Returns the
-    stage-2 datasets, each marked ``processing_stage = 2`` and holding the
-    values its file will hold, so each equals its file read back.
+    Pure function, no file I/O; each result equals its stage-2 file read back.
 
     Parameters
     ----------
@@ -638,8 +606,7 @@ def stage2(
     Raises
     ------
     oceanarray.exceptions.MooringError
-        If a stage-1 dataset holds records with no time (written before the
-        readers dropped them); re-run stage 1.
+        A stage-1 dataset holds records with no time; re-run stage 1.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.stage2(mooring=)", mooring_dict, mooring, required="mooring_dict"
@@ -668,19 +635,12 @@ class Stage2Processor:
     """
 
     def __init__(self, *, proc_dir: str) -> None:
-        """Apply clock-drift correction and trim records to the deployment window.
-
-        Reads stage1 CF-NetCDF files, corrects instrument clock offsets using a
-        linear drift model (offset at deployment and recovery specified in the YAML),
-        and trims each record to the deployment start/end times.  Writes
-        ``{mooring}_{serial}_stage2.nc`` alongside the stage1 file.
+        """Set the cruise-level processed directory (``/{mooring}/`` is appended).
 
         Parameters
         ----------
         proc_dir : str
-            Cruise-level processed output directory. The pipeline appends
-            ``/{mooring}/`` internally (see :meth:`oceanarray.Paths.mooring_dir`).
-
+            Cruise-level processed output directory.
         """
         from oceanarray import _deprecated
 
@@ -704,18 +664,23 @@ class Stage2Processor:
         serials: list[str] | None = None,
         force: bool = False,
     ) -> bool:
-        """Process Stage 2 for a single mooring.
+        """Process stage 2 for one mooring.
 
-        Args:
-            mooring_name: Name of the mooring to process
-            output_path: Optional custom output path
-            serials: Optional list of serial numbers to process; if None, process all.
-            force: Re-process even if Stage 2 output already exists.
+        Parameters
+        ----------
+        mooring_name : str
+            The mooring to process.
+        output_path : str or None, optional
+            Custom output path.
+        serials : list of str or None, optional
+            Only these serials; None for all.
+        force : bool, optional
+            Re-process existing output.
 
         Returns
         -------
-            bool: True if processing completed successfully
-
+        bool
+            True on success.
         """
         # Set up paths — {proc_dir}/{mooring}/
         if output_path is None:

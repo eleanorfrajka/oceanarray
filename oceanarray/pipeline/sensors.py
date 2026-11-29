@@ -1,24 +1,12 @@
 """Sensor records: one OG1-style ``SENSOR_<type>_<serial>`` variable per instrument.
 
-Each instrument is described by one dimensionless variable, as the OG1 glider
-format does: ``sensor_type`` (from :data:`SENSOR_TYPES`), ``sensor_maker``,
-``sensor_model``, ``sensor_serial_number`` and ``sensor_calibration_date``, and
-every data variable names its record in a ``sensor`` attribute. An instrument
-whose sensors were calibrated on different dates (a MicroCAT's temperature,
-conductivity and pressure) keeps one record: ``sensor_calibration_date`` is the
-latest, ``sensor_calibration_dates`` lists each (``"temperature: 2018-04-12;
-conductivity: 2018-04-10"``), and each sensor's coefficients are a
-``<sensor>_calibration_coefficients`` attribute. Files that join deployments
-(the Stack cat) end each record name with the deployment code (``_201806``), so
-an instrument recalibrated between deployments has a record per deployment.
-
-The originator's own ``sensor_*`` attributes (an imported OceanSITES file) are
-kept verbatim on the record as ``originator_sensor_*``, and its other variable
-attributes (``comment``, ``uncertainty``, ``accuracy`` ...) as
-``originator_<variable>_<attribute>`` with ``originator_<variable>_units``; the
-data variables keep only oceanarray's attributes. A ``sensor_model`` in the
-instrument's mooring-YAML entry, with its ``sensor_model_source``, fills or
-corrects the model; nothing is inferred from the data.
+Data variables name their record in ``sensor``; one instrument keeps one record (the latest
+calibration date in ``sensor_calibration_date``, each sensor's in ``sensor_calibration_dates``,
+its coefficients in ``<sensor>_calibration_coefficients``). Files that join
+deployments (the Stack cat) end each record name with the deployment code (``_201806``).
+The originator's own sensor attributes are kept on it as ``originator_*``. A ``sensor_model``
+(with ``sensor_model_source``) comes from the mooring-YAML entry; nothing is inferred from
+the data.
 """
 
 from __future__ import annotations
@@ -52,7 +40,7 @@ _RECORD = re.compile(r"^SENSOR_")
 
 
 def sensor_type(instrument: str) -> str:
-    """Return the sensor-type word for an instrument type.
+    """Return the sensor-type word for an instrument type: ``CTD`` for a MicroCAT, else the type in capitals.
 
     Parameters
     ----------
@@ -62,8 +50,7 @@ def sensor_type(instrument: str) -> str:
     Returns
     -------
     str
-        ``CTD`` for a MicroCAT; otherwise the type in capitals, without characters
-        a variable name cannot hold.
+        ``CTD`` for a MicroCAT; else the type in capitals, cleaned for a variable name.
     """
     key = str(instrument).strip().lower()
     return SENSOR_TYPES.get(key) or re.sub(r"\W+", "_", key.upper()).strip("_") or "UNK"
@@ -72,39 +59,13 @@ def sensor_type(instrument: str) -> str:
 def _record_name(
     instrument: str, serial: str, deployment_code: str | None = None
 ) -> str:
-    """Return the record variable's name: ``SENSOR_<type>_<serial>[_<deployment code>]``.
-
-    Parameters
-    ----------
-    instrument : str
-        The instrument type.
-    serial : str
-        The instrument's (cleaned) serial.
-    deployment_code : str, optional
-        ``YYYYMM`` of the deployment, for files that join deployments.
-
-    Returns
-    -------
-    str
-        The variable name.
-    """
+    """Return the record variable's name: ``SENSOR_<type>_<serial>[_<deployment code>]``."""
     name = f"SENSOR_{sensor_type(instrument)}_{serial}"
     return f"{name}_{deployment_code}" if deployment_code else name
 
 
 def _is_record(name: object) -> bool:
-    """Return whether *name* is a sensor-record variable.
-
-    Parameters
-    ----------
-    name : object
-        A variable name.
-
-    Returns
-    -------
-    bool
-        True for a ``SENSOR_*`` name.
-    """
+    """Return whether *name* is a ``SENSOR_*`` record variable."""
     return bool(_RECORD.match(str(name)))
 
 
@@ -115,10 +76,7 @@ def _iso(value: object) -> str | None:
 
 
 def _originator_sensor_attrs(ds: xr.Dataset) -> dict[str, str]:
-    """Return the originator's ``sensor_*`` variable attributes, one value per key.
-
-    Values that differ between variables are joined with ``"; "`` in variable order.
-    """
+    """Return the originator's ``sensor_*`` attributes, values differing between variables joined with ``"; "``."""
     found: dict[str, list[str]] = {}
     for var in ds.data_vars.values():
         for key, value in var.attrs.items():
@@ -130,13 +88,7 @@ def _originator_sensor_attrs(ds: xr.Dataset) -> dict[str, str]:
 
 
 def _originator_variable_attrs(ds: xr.Dataset) -> dict[str, Any]:
-    """Return the originator's other variable attributes as record keys.
-
-    Each ``originator_<attribute>`` on a data variable (other than
-    ``originator_sensor_*``, which :func:`_originator_sensor_attrs` joins) becomes
-    ``originator_<variable>_<attribute>``, with ``originator_<variable>_units`` (the
-    variable's units as read) so a number such as an uncertainty keeps its unit.
-    """
+    """Return each data variable's other ``originator_*`` attributes as ``originator_<variable>_<attribute>`` (with its units)."""
     out: dict[str, Any] = {}
     for name, var in ds.data_vars.items():
         if not _links(var):
@@ -163,40 +115,33 @@ def build_record(  # noqa: C901
     maker: str | None = None,
     catalog: Mapping[str, Any] | None = None,
 ) -> xr.Dataset:
-    """Replace a stage-1 dataset's sensor variables with its one record, and link to it.
+    """Replace a stage-1 dataset's sensor variables with its one record, and link every data variable to it.
 
-    ``sensor_model`` comes from the instrument's entry, else the sensor
-    catalog, else the file; each replacement of the file's value is a WARNING.
+    ``sensor_model`` comes from the entry, else the sensor catalog, else the file; each
+    replacement of the file's value is a WARNING.
 
     Parameters
     ----------
     ds : xarray.Dataset
-        The instrument's dataset at stage 1: any per-sensor calibration variables
-        (``SENSOR_TEMP_<serial>`` ... from a raw Sea-Bird header) and any
-        ``originator_sensor_*`` variable attributes (an imported file).
+        The instrument's stage-1 dataset.
     entry : Mapping
-        The instrument's mooring-YAML entry (``instrument``; optional
-        ``sensor_model`` and ``sensor_model_source``).
+        The instrument's mooring-YAML entry.
     serial : str
         The instrument's cleaned serial.
     maker : str, optional
-        The maker when the file format says it (a Sea-Bird file).
+        The maker, when the file format says it.
     catalog : Mapping, optional
-        What the sensor catalog says of this instrument
-        (:func:`oceanarray.mooring.catalog.lookup`). Its model's attributes and
-        vocabularies are written, the "with pressure" entry when the instrument
-        measured pressure (:func:`oceanarray.mooring.catalog.measured_pressure`).
+        The sensor catalog's entry (:func:`oceanarray.mooring.catalog.lookup`).
 
     Returns
     -------
     xarray.Dataset
-        *ds* with one ``SENSOR_<type>_<serial>`` variable, the per-sensor variables
-        removed, and ``sensor`` on every data variable on ``time``.
+        *ds* with one ``SENSOR_<type>_<serial>`` variable and ``sensor`` on every data variable on ``time``.
 
     Raises
     ------
     oceanarray.exceptions.MooringError
-        When *serial* is empty: two such instruments would share one record name.
+        *serial* is empty (two such instruments would share one record name).
     """
     if not str(serial or "").strip():
         raise MooringError(
@@ -333,7 +278,7 @@ def build_record(  # noqa: C901
 
 
 def records(ds: xr.Dataset) -> dict[str, dict[str, Any]]:
-    """Return a dataset's sensor records.
+    """Return a dataset's sensor records, ``{variable name: attributes}``.
 
     Parameters
     ----------
@@ -365,22 +310,7 @@ def _borrowed(var: xr.DataArray) -> bool:
 
 
 def _record_of(ds: xr.Dataset, name: str) -> dict[str, Any]:
-    """Return the attributes of the sensor record that measured variable *name*.
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        A single-instrument file (stage 1-3).
-    name : str
-        A data variable.
-
-    Returns
-    -------
-    dict
-        The record its ``sensor`` attribute names; else, when the file holds exactly
-        one record and the variable was not taken from other instruments, that
-        record (a variable derived after stage 1); else ``{}``.
-    """
+    """Return the record that measured *name*: its ``sensor``'s, else the file's only record for a derived variable, else ``{}``."""
     own = records(ds)
     linked = str(ds[name].attrs.get("sensor", "")) if name in ds else ""
     if linked in own:
@@ -391,23 +321,7 @@ def _record_of(ds: xr.Dataset, name: str) -> dict[str, Any]:
 
 
 def _link_derived(ds: xr.Dataset) -> xr.Dataset:
-    """Name the file's one sensor record on data variables derived after stage 1.
-
-    Salinity, ENU velocities and the other variables stage 3 makes come from the
-    instrument's own measurements. A variable taken from other instruments (pressure
-    interpolated from its neighbors, marked by a ``*_source_serials`` attribute) is
-    not linked, and a file with several records is left as it is.
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        A single-instrument file.
-
-    Returns
-    -------
-    xarray.Dataset
-        *ds*, with ``sensor`` on every time-series data variable that lacked it.
-    """
+    """Name the file's one record on variables derived after stage 1, but not on ones taken from other instruments."""
     own = list(records(ds))
     if len(own) != 1:
         return ds
@@ -418,27 +332,7 @@ def _link_derived(ds: xr.Dataset) -> xr.Dataset:
 
 
 def _sensor_record(ds: xr.Dataset, instrument: str, serial: str) -> tuple[str, dict]:
-    """Return the name and attributes of an instrument's one sensor record.
-
-    A stage file written with sensor records names its record in its data
-    variables' ``sensor``; one written before them (per-sensor ``SENSOR_TEMP_`` /
-    ``_CNDC_`` / ``_PRES_<serial>`` variables, or none) gets its record built here,
-    so every calibration it holds is kept.
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        The instrument's stage file.
-    instrument : str
-        The instrument type.
-    serial : str
-        The instrument's cleaned serial.
-
-    Returns
-    -------
-    tuple of (str, dict)
-        The record's variable name and its attributes.
-    """
+    """Return the name and attributes of an instrument's record, building it for a stage file written before records."""
     own = records(ds)
     linked = {
         str(v.attrs["sensor"]) for v in ds.data_vars.values() if "sensor" in v.attrs
@@ -462,8 +356,7 @@ def calibration_rows(record: Mapping[str, Any]) -> list[dict[str, str]]:
     Returns
     -------
     list of dict of str to str
-        ``sensor``, ``serial``, ``date`` and ``coefficients`` per sensor named in
-        ``sensor_calibration_dates`` or with ``<sensor>_calibration_coefficients``.
+        Rows for sensors in ``sensor_calibration_dates`` or with ``<sensor>_calibration_coefficients``.
     """
     dates = dict(
         part.split(": ", 1)

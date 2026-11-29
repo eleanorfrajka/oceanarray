@@ -266,52 +266,35 @@ def stack(  # noqa: C901
 ) -> xr.Dataset:
     """Stack a mooring's instruments onto a common time axis.
 
-    Pure function over datasets: no file I/O. The time axis runs through the
-    deployment window in steps of *dt_seconds*, starting at the first whole
-    multiple of the step (UTC, counted from 1970-01-01; on the hour at 3600 s).
-    Each step takes every instrument's nearest sample within ±dt/2 (no
-    interpolation or averaging in time); a step with no sample in that window is
-    NaN, so an instrument sampling slower than the step leaves the steps between
-    its samples empty (with a warning). ADCPs expand into one level per bin plus a
-    head level; a bin is at its own depth (water depth less its ``hab``), and one at
-    or above the surface is left out. Instruments marked ``stack: false`` are left out and named in
-    ``instruments_excluded``; instruments that cannot be stacked (no ``hab`` in
-    the mooring YAML, non-canonical units, low-passed data) are left out and named
-    in ``instruments_omitted``. A level whose stage-3 ``magnetic_declination`` is
-    ``"UNK"`` (no mooring position) gets NaN in the per-level
-    ``magnetic_declination``, whose ``comment`` names those levels.
+    Pure function, no file I/O. The axis runs through the deployment window in steps of
+    *dt_seconds* from the first whole multiple since 1970-01-01 UTC. Each step takes every
+    instrument's nearest sample within ±dt/2 (no interpolation); an instrument slower than
+    the step leaves the steps between its samples empty, with a warning. An ADCP bin sits
+    at water depth − ``hab`` (bins at or above the surface dropped). ``stack: false``
+    instruments go to ``instruments_excluded``; unstackable ones (no ``hab``, non-canonical
+    units, low-passed) to ``instruments_omitted``. An ``"UNK"`` declination gives NaN.
 
-    Every value is kept, flagged or not, with two flag sets beside it from the same
-    sample: ours (``<var>_qc``) and the originator's translated to our table
-    (``<var>_qc_originator_mapped``). A level with a value but no flag variable gets
-    0 (not QC'd); a step with no value gets 9 (missing). Each level records its
-    originator dictionary (``<var>_flag_translation``, ``_counts``; ``"none"``
-    without originator flags). The rule for what the pages hide and the grid leaves
-    out (*mask_flags*) is recorded as ``stack_mask_flags``; the potential density
-    and ``tilt_from_pressure`` use only values it does not hide.
+    Every value is kept, flagged or not, beside ``<var>_qc`` and the originator's flags
+    mapped to our table (``<var>_qc_originator_mapped``, dictionary in
+    ``<var>_flag_translation``). Flag 0 = not QC'd, 9 = missing. The hiding rule is
+    recorded as ``stack_mask_flags``; density and ``tilt_from_pressure`` use only values it
+    does not hide.
 
     Parameters
     ----------
     datasets : dict of str to xarray.Dataset
         Stage-3 (or stage-2) datasets keyed by cleaned serial.
     mooring_dict : dict
-        The loaded mooring YAML: the deployment window is the time axis, and
-        each entry's ``hab`` and ``stack`` flag are used. Each instrument's sampling
-        interval is detected from its time axis.
+        The loaded mooring YAML (deployment window, each entry's ``hab`` and ``stack``).
     dt_seconds : int or None, optional
-        Spacing of the common time axis, in seconds. ``None`` takes
-        ``stack: dt_seconds`` from *mooring_dict*, else
-        ``parameters.STACK_DT_SECONDS`` (3600).
+        Time step [s]; ``None``: the YAML's ``stack: dt_seconds``, else ``STACK_DT_SECONDS`` (3600).
     omitted : list of str or None, optional
-        Instruments the caller already dropped (e.g. unreadable files), recorded
-        in ``instruments_omitted`` with the ones dropped here.
+        Instruments the caller already dropped, added to ``instruments_omitted``.
     stage2_reason : str, optional
-        Why any stage-2 datasets were stacked, recorded in ``stage2_reason`` and
-        shown in the report's amber note (e.g. ``"stage 3 failed in this run"``).
+        Why stage-2 datasets were stacked, recorded in ``stage2_reason``.
     mask_flags : iterable of int, or Mapping of str to iterable of int, optional
-        The flags hidden from the pages and left out of the grid
-        (:func:`oceanarray.mask_rules.resolve_mask_flags`); ``None`` takes
-        ``stack: mask_flags`` from *mooring_dict*, else ``parameters.MASK_FLAGS`` (4).
+        Flags hidden from the pages and the grid (:func:`oceanarray.mask_rules.resolve_mask_flags`);
+        ``None``: the YAML's ``stack: mask_flags``, else ``MASK_FLAGS`` (4).
     mooring : dict, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
@@ -323,9 +306,7 @@ def stack(  # noqa: C901
     Raises
     ------
     oceanarray.exceptions.MooringError
-        If the mooring YAML has no deployment window, the window holds no whole
-        step, the time step is not a whole number > 0, or no instrument can be
-        stacked.
+        No deployment window or whole step in it, a bad time step, or nothing to stack.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.stack(mooring=)", mooring_dict, mooring, required="mooring_dict"
@@ -1311,10 +1292,7 @@ def mooring_attrs(
     Returns
     -------
     dict of str to Any
-        ``mooring_name``, ``waterdepth`` (m), ``latitude`` and ``longitude`` (decimal
-        degrees; the best position the mooring YAML gives: seabed, deployment,
-        planned, then the bare pair), each when the mooring YAML gives it, and each
-        ``<field>_source`` it states.
+        Name, water depth, best position, and each ``<field>_source``, where given.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.pipeline.stack.mooring_attrs(mooring_config=)",
@@ -1413,35 +1391,29 @@ def stack_stale_reason(  # noqa: C901
 ) -> str | None:
     """Return why the stack at *stack_path* must be rebuilt, or None when it is current.
 
-    The stack is current when the stage files it would be built from are the ones it
-    records (same files, same SHA-256), the mooring YAML's settings that shape it are
-    the ones it records (``deployment_settings`` without the grid's settings and
-    ``mask_flags``), its mooring-level attributes and deployment window match the
-    mooring YAML, and the same oceanarray release built it (the commit is ignored).
+    Current means the same stage files (by SHA-256), shaping settings, mooring attributes, window and release.
 
     Parameters
     ----------
     stack_path : pathlib.Path
         The existing ``<name>_stack.nc``.
     inputs : Mapping of str to pathlib.Path
-        The stage file each instrument would be stacked from, keyed by serial.
+        Stage file per instrument, keyed by serial.
     mooring_dict : Mapping
         The loaded mooring YAML.
     mooring_dir : pathlib.Path
-        The mooring's processing directory (stage-file paths are recorded relative
-        to it).
+        Processing directory the stage paths are relative to.
     dt_seconds : int
-        The time step the new stack would use.
+        The new time step.
     mask_flags : iterable of int, or Mapping, optional
-        The rule the call gives (None: the mooring YAML's or the default); a
-        different rule from the one recorded rebuilds the stack.
+        The rule the call gives (None: the YAML's or the default).
     mooring : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
     Returns
     -------
     str or None
-        The first reason found, in words, or None.
+        The first reason found, or None.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.pipeline.stack.stack_stale_reason(mooring=)",
@@ -1539,7 +1511,7 @@ CATALOG_ATTR = "sensor_catalog_sha256"
 def people_source_sha256(
     mooring_dict: Mapping | None = None, *, mooring: Mapping | None = None
 ) -> str:
-    """Return the SHA-256 of the mooring YAML's ``people:`` and ``source:`` blocks.
+    """Return the SHA-256 of the mooring YAML's ``people:`` and ``source:`` blocks (``""`` if neither).
 
     Parameters
     ----------
@@ -1551,8 +1523,7 @@ def people_source_sha256(
     Returns
     -------
     str
-        The hex digest of the two blocks as sorted JSON, or ``""`` when the
-        mooring YAML has neither.
+        Hex digest of the two blocks as sorted JSON, or ``""`` when the YAML has neither.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.pipeline.stack.people_source_sha256(mooring=)",
@@ -1620,18 +1591,7 @@ ORIGINATOR_DEPLOYMENT_ATTRS: tuple[str, ...] = tuple(
 
 
 def _add_originator_levels(ds: xr.Dataset, infos: Sequence[Mapping]) -> None:
-    """Write :data:`ORIGINATOR_LEVEL_ATTRS` per level, in place (an ADCP's bins share).
-
-    A level with no originator gets ``""``; a name no level has is not written.
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        The stack, with a ``serial`` coordinate on ``N_LEVELS``; changed in place.
-    infos : sequence of mapping
-        One entry per stacked instrument, each with its ``"serial"`` (str) and its
-        stage file as ``"ds"`` (xarray.Dataset), whose attributes are read.
-    """
+    """Write :data:`ORIGINATOR_LEVEL_ATTRS` per level in place (``""`` for no originator)."""
     by_serial = {
         paths.adcp_parent_serial(str(info["serial"])): info["ds"].attrs
         for info in infos
@@ -1661,14 +1621,11 @@ def _originator_globals(infos: Sequence[Mapping]) -> dict[str, str]:
     )
 
 
+# Recording omitted files too keeps an unchanged mooring's stack current; ADCP bins share a file.
 def _add_stage_files(
     ds: xr.Dataset, inputs: Mapping[str, Path], mooring_dir: Path
 ) -> xr.Dataset:
-    """Record each level's stage file and its SHA-256 (an ADCP's bins share their file).
-
-    Stage files the stack read but could not stack (an omitted instrument) are
-    recorded in ``stage_files_not_stacked``, so an unchanged mooring stays current.
-    """
+    """Record each level's stage file and SHA-256, and in ``stage_files_not_stacked`` those read but omitted."""
     hashes = {serial: provenance.sha256(path) for serial, path in inputs.items()}
     stacked = {paths.adcp_parent_serial(str(v)) for v in ds["serial"].values} | {
         str(v) for v in ds["serial"].values
@@ -1715,12 +1672,7 @@ def _stack_file(  # noqa: C901
     force: bool = True,
     mask_flags: Iterable[int] | Mapping[str, Iterable[int]] | None = None,
 ) -> tuple[Path, xr.Dataset]:
-    """Stack a mooring's stage-3 files, write the stack; return its path and dataset.
-
-    With ``force=False`` an existing stack that is still current
-    (:func:`stack_stale_reason`) is kept and returned as read; otherwise the stack is
-    rebuilt and its history says why.
-    """
+    """Stack a mooring's stage files and write the stack, keeping a current one unless *force*."""
     name = mooring["name"]
     failed = dict(failed or {})
     # from_stage2: stage 3 failed as a whole this run (any stage-3 file on disk is
@@ -1848,19 +1800,12 @@ class MooringStacker:
         *,
         proc_dir: str,
     ) -> None:
-        """Resample all instruments from a mooring onto a common time axis.
-
-        Reads ``{mooring}_{serial}_stage3.nc`` (or ``_stage2.nc`` as fallback) for
-        every instrument listed in the mooring YAML, takes each one's nearest
-        sample at every step of a common time axis, and writes a single multi-instrument file
-        ``{mooring}_stack.nc`` in the mooring proc directory.
+        """Set the cruise-level processed directory (``/{mooring}/`` is appended).
 
         Parameters
         ----------
         proc_dir : str
-            Cruise-level processed output directory. The pipeline appends
-            ``/{mooring}/`` internally (see :meth:`oceanarray.Paths.mooring_dir`).
-
+            Cruise-level processed output directory.
         """
         from oceanarray import _deprecated
 
@@ -1886,15 +1831,9 @@ class MooringStacker:
         dt_seconds: int | None = None,
         force: bool = False,
     ) -> bool:
-        """Stack all processed instruments for *mooring_name* onto a common time grid.
+        """Stack *mooring_name* from its stage files and write ``{mooring}_stack.nc``.
 
-        Reads ``_stage3.nc`` (falling back to ``_stage2.nc``) for every instrument
-        listed in the mooring YAML, takes each one's nearest sample at every step of
-        *dt_seconds* (``None``: the YAML's ``stack: dt_seconds``, else the default),
-        and writes ``{mooring}_stack.nc`` under the mooring proc directory.
-
-        Returns True on success; False if no instruments could be stacked, or if any
-        instrument was omitted (the partial stack is still written).
+        Returns True on success; False if nothing could be stacked or any instrument was omitted.
         """
         proc_dir = self._resolve_proc_dir(mooring_name)
         try:

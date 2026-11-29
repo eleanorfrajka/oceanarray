@@ -32,19 +32,18 @@ def apply_adcp_seabed_qc(
 ) -> xr.Dataset:
     """Add ``seabed_qc(time, N_BINS)``: 4 below the seabed and in its side-lobe zone, else 1.
 
+    The side-lobe zone follows from the beam geometry; the old margins are ignored.
+
     Parameters
     ----------
     ds : xarray.Dataset
-        Stage-3 ADCP dataset with ``bin_pressure(time, N_BINS)`` (dbar), the head's
-        ``pressure(time)``, the orientation in ``orientation_yaml`` or
-        ``orientation_instrument`` and the beam angle in ``beam_angle_deg``.
+        Stage-3 ADCP dataset with ``bin_pressure``, head ``pressure``, orientation and ``beam_angle_deg``.
     water_depth_m : float
-        Water depth (m, the YAML ``waterdepth``); no-op if ≤ 0.
+        Water depth (m); no-op if ≤ 0.
     latitude : float
-        Latitude (decimal degrees), for the pressure-to-depth conversion.
+        Latitude (°), for pressure to depth.
     fail_margin_m : float, optional
-        Deprecated and ignored (removed in 0.8.0): the zone follows from the beam
-        geometry.
+        Deprecated and ignored (removed in 0.8.0).
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional
@@ -53,8 +52,7 @@ def apply_adcp_seabed_qc(
     Returns
     -------
     xarray.Dataset
-        *ds* with ``seabed_qc`` (not merged into the velocity flags), its rule and
-        settings in the attributes; unchanged without ``bin_pressure``.
+        With ``seabed_qc`` (not merged) and its rule; unchanged without ``bin_pressure``.
     """
     latitude = _deprecated.resolve_keyword(
         "oceanarray.pipeline.qc.adcp.apply_adcp_seabed_qc(lat=)",
@@ -86,14 +84,11 @@ def apply_adcp_surface_qc(
     Parameters
     ----------
     ds : xarray.Dataset
-        Stage-3 ADCP dataset with ``bin_pressure(time, N_BINS)`` (dbar), the head's
-        ``pressure(time)``, the orientation in ``orientation_yaml`` or
-        ``orientation_instrument`` and the beam angle in ``beam_angle_deg``.
+        Stage-3 ADCP dataset with ``bin_pressure``, head ``pressure``, orientation and ``beam_angle_deg``.
     latitude : float
-        Latitude (decimal degrees), for the pressure-to-depth conversion.
+        Latitude (°), for pressure to depth.
     suspect_margin_m : float, optional
-        Deprecated and ignored (removed in 0.8.0): the zone follows from the beam
-        geometry.
+        Deprecated and ignored (removed in 0.8.0).
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional
@@ -102,8 +97,7 @@ def apply_adcp_surface_qc(
     Returns
     -------
     xarray.Dataset
-        *ds* with ``surface_qc`` (not merged into the velocity flags), its rule and
-        settings in the attributes; unchanged without ``bin_pressure``.
+        With ``surface_qc`` (not merged) and its rule; unchanged without ``bin_pressure``.
     """
     latitude = _deprecated.resolve_keyword(
         "oceanarray.pipeline.qc.adcp.apply_adcp_surface_qc(lat=)",
@@ -163,10 +157,7 @@ def _apply_boundary_qc(
 def _side_lobe_zone(
     ds: xr.Dataset, lat: float, boundary: str, boundary_m: float, toward: str
 ) -> tuple[np.ndarray | None, dict]:
-    """Return the side-lobe zone width (m, per time; NaN where the head pressure is missing) and its settings.
-
-    Without a zone, the width is None and ``settings["side_lobe_zone"]`` says why.
-    """
+    """Return the side-lobe zone width (m per time, NaN without head pressure; None with no zone) and its settings."""
     from oceanarray.physics import depth_from_pressure
 
     orientation = str(
@@ -238,36 +229,30 @@ def apply_adcp_velocity_qc(
     error_vel_threshold: float,
     log_fn: Any = None,
 ) -> xr.Dataset:
-    """Add the standalone ADCP flags on ``(time, N_BINS)``; none is merged into another.
+    """Add the standalone ADCP flags on ``(time, N_BINS)``: velocity gross range, percent good, error velocity.
 
-    ``east/north/up_velocity_qc`` are gross range on the value; ``percent_good_qc`` is 4
-    below *prcnt_gd_bad* and 3 below *prcnt_gd_suspect*; ``error_velocity_qc`` is 4 where
-    ``|error_velocity|`` exceeds *error_vel_threshold*.
+    RDI percent good: only column 3 (4-beam solutions) measures quality (all four average
+    ~25 % for perfect data); fewer columns: their mean; a ``(time, N_BINS)`` percent good is
+    used as it is.
 
     Parameters
     ----------
     ds : xarray.Dataset
         Stage-2 dataset with 2-D ADCP velocities.
     gr_cfg : dict
-        Gross-range thresholds, as :func:`~oceanarray.pipeline.qc.load_qc_config` returns.
+        Gross-range thresholds (:func:`~oceanarray.pipeline.qc.load_qc_config`).
     prcnt_gd_bad : float
-        Percent good (%) below which a bin is bad.
+        Percent good (%) below which a bin is 4.
     prcnt_gd_suspect : float
-        Percent good (%) below which a bin is suspect.
+        Percent good (%) below which a bin is 3.
     error_vel_threshold : float
-        Error-velocity magnitude (m s-1) above which a bin is bad.
+        ``|error_velocity|`` (m s-1) above which a bin is 4.
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
 
     Returns
     -------
     xarray.Dataset
-
-    Notes
-    -----
-    RDI percent good has four columns; only column 3 (4-beam solutions) measures quality
-    (the mean of all four is ~25 % for perfect data). Fewer columns: their mean is used; a
-    ``percent_good`` on ``(time, N_BINS)`` is used as it is.
     """
     with logger.deprecated_log_fn(log_fn):
         return _apply_adcp_velocity_qc(

@@ -39,46 +39,47 @@ def run(  # noqa: C901
 ) -> list[Path]:
     """Run stages 1–3 for one mooring, then stack and grid it (and build its report).
 
+    A stack is kept when the same stage files (SHA-256), settings, mooring fields and
+    release built it; a grid when built from that stack with the same levels and
+    ``mask_flags``. Otherwise each is rebuilt, and its history says why.
+
     Parameters
     ----------
     mooring_path : str or os.PathLike
         The ``*.mooring.yaml``.
     paths : oceanarray.Paths
-        Where the files are, as for :func:`oceanarray.process`; with *report*, the pages
-        go in ``paths.report_mooring_dir(name)``.
+        Where the files are, as for :func:`oceanarray.process`; report pages go in
+        ``paths.report_mooring_dir(name)``.
     stages : int or "all" or iterable of int or None, optional
-        Stages to run before the stack, from the first given through the stage the stack
-        reads: ``(2, 3)`` needs no *raw_dir*; ``2`` alone is refused. Default: all.
+        Stages before the stack, through the one it reads; ``(2, 3)`` needs no *raw_dir*;
+        ``2`` alone is refused. Default: all.
     from_stage : int or None, optional
-        Start here instead of listing *stages*: ``from_stage=2`` is ``stages=(2, 3)``.
+        Start here instead: ``from_stage=2`` is ``stages=(2, 3)``.
     serials : iterable of str or None, optional
-        Run stages 1–3 for these instruments only; the stack still takes every one.
+        Run stages 1–3 for these only; the stack takes every one.
     force : bool, optional
-        Rewrite existing stage files and rebuild a current stack and grid (needed after
+        Rewrite stage files and rebuild a current stack and grid (also needed after
         updating oceanarray from git without a new version).
     keep_going : bool, optional
-        True: carry on past failures; the stack takes stage 3, else stage 2 (``source_stage``,
+        Carry on past failures: the stack takes stage 3, else stage 2 (``source_stage``,
         ``stage2_instruments``), names what it left out (``instruments_omitted``,
-        ``keep_going_failures``) and products are ``data_mode = "P"``. False: any failure
-        raises.
+        ``keep_going_failures``), products ``data_mode = "P"``. False: raise.
     dt_seconds : int or None, optional
-        Stack time step (s); default ``stack: dt_seconds``, else 3600.
+        Stack time step [s]; default ``stack: dt_seconds``, else 3600.
     pmin, pmax, dp : float or None, optional
-        Grid pressure levels (dbar); default the ``grid:`` block, else
-        ``parameters.GRID_PMIN_DBAR``, ``GRID_PMAX_DBAR``, ``GRID_DP_DBAR``.
+        Grid levels [dbar]; default the ``grid:`` block, else ``GRID_PMIN_DBAR``,
+        ``GRID_PMAX_DBAR``, ``GRID_DP_DBAR``.
     mask_flags : iterable of int, or Mapping of str to iterable of int, optional
-        Flags the stack pages hide and the grid leaves out (``stack_mask_flags``; see
-        :func:`~oceanarray.mask_rules.resolve_mask_flags`); default
+        Flags hidden from the pages and the grid (``stack_mask_flags``); default
         ``stack: mask_flags``, else 4.
     stack_stage : {3, 2}, optional
-        Stage files the stack reads; 2 is a quick look without QC, interpolated pressure
-        or declination.
+        Stage files the stack reads; 2 is a quick look without QC.
     report : bool, optional
-        Also build the report pages (no PDF) with :func:`oceanarray.report`.
+        Also build the report pages (no PDF).
     mooring : str or os.PathLike or Mapping, optional
         Deprecated name of *mooring_path*; removed in 0.8.0.
     mooring_dir, raw_dir, caldip_dir : os.PathLike, optional
-        Deprecated folders, used when *paths* is not given; removed in 0.8.0.
+        Deprecated folders, used without *paths*; removed in 0.8.0.
 
     Returns
     -------
@@ -88,25 +89,15 @@ def run(  # noqa: C901
     Raises
     ------
     oceanarray.exceptions.MooringError
-        Nothing can be stacked, a setting is invalid, or *report* without a report
-        folder in *paths*; with ``keep_going=False`` also any failure.
+        Nothing to stack, a bad setting, no report folder, or a failure without *keep_going*.
     TypeError
         *paths* is not an :class:`oceanarray.Paths`.
 
-    Notes
-    -----
-    A stack is kept when the same stage files (SHA-256), settings, mooring fields and
-    oceanarray release built it; a grid when built from that stack with the same levels
-    and ``mask_flags``. Otherwise each is rebuilt, and its history says why.
-
     Examples
     --------
-    Not run as tests: they need a mooring YAML and its files on disk.
-
     >>> import oceanarray as oa
     >>> paths = oa.Paths.from_file("paths.yaml")  # doctest: +SKIP
     >>> oa.run(paths.mooring_path("M2_2016"), paths)  # doctest: +SKIP
-    >>> oa.run(mooring_path, paths, stages=3, dp=10)  # re-QC, regrid finer  # doctest: +SKIP
     """
     from oceanarray.exceptions import MooringError
     from oceanarray.pipeline import _Outcome, _process_stages, resolve_verb_call
@@ -396,7 +387,7 @@ def _resolve_settings(  # noqa: C901
 def resolve_grid_mask_flags(
     mooring_dict: Mapping[str, Any],
 ) -> dict[str, tuple[int, ...]] | None:
-    """Return the mooring YAML's ``grid: mask_flags``, or None when it gives none.
+    """Return the mooring YAML's ``grid: mask_flags`` (added to the stack's rule), or None.
 
     Parameters
     ----------
@@ -406,8 +397,6 @@ def resolve_grid_mask_flags(
     Returns
     -------
     dict of str to tuple of int, or None
-        As :func:`oceanarray.mask_rules.resolve_mask_flags` returns it; the
-        grid adds it to the stack's rule.
 
     Raises
     ------
@@ -437,26 +426,23 @@ def _dt_seconds_problem(value: Any) -> str | None:
 
 
 def resolve_dt_seconds(mooring: Mapping[str, Any], given: int | None = None) -> int:
-    """Return the stack's time step: the call, else the mooring YAML, else the default.
+    """Return the stack's time step [s]: *given*, else ``stack: dt_seconds``, else ``STACK_DT_SECONDS``.
 
     Parameters
     ----------
     mooring : Mapping
-        The loaded mooring YAML; its ``stack: dt_seconds`` is used when
-        *given* is None.
+        The loaded mooring YAML.
     given : int or None, optional
-        The time step the caller (or ``--dt-seconds``) gave, in seconds.
+        The caller's time step [s].
 
     Returns
     -------
     int
-        The time step in seconds: *given*, else the mooring YAML's
-        ``stack: dt_seconds``, else ``parameters.STACK_DT_SECONDS``.
 
     Raises
     ------
     oceanarray.exceptions.MooringError
-        If the chosen value is not a whole number greater than 0.
+        Not a whole number greater than 0.
     """
     from oceanarray.exceptions import MooringError
 

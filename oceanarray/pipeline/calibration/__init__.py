@@ -1,11 +1,7 @@
 """Calibration-dip corrections at the front of stage 3 (reading and reduction only, so far).
 
-caldip writes one ``{cast}_caldip.nc`` per cast, comparing instruments with a CTD at
-bottle stops. :mod:`.caldip` reads a cast, :mod:`.dips` finds each end's file,
-:mod:`.stops` reduces a dip to an offset or slope per variable; :func:`apply_caldip`
-(combining and applying) still raises :class:`NotImplementedError`. ``*_diff`` is
-``instrument − CTD``, so ``corrected = measured − diff``. See
-``docs/source/methods/calibration.rst``.
+:mod:`.caldip` reads a cast, :mod:`.dips` finds each end's file, :mod:`.stops` reduces a dip;
+:func:`apply_caldip` is not implemented. See ``docs/source/methods/calibration.rst``.
 """
 
 from __future__ import annotations
@@ -105,8 +101,7 @@ def apply_caldip(
 ) -> xr.Dataset:
     """Subtract a variable's caldip offset from a stage-3 dataset (not implemented yet).
 
-    Pre and post offsets are to be interpolated linearly in time, one is constant
-    (``docs/source/methods/calibration.rst``).
+    Pre and post offsets are to be interpolated linearly in time; with one, it is constant.
 
     Parameters
     ----------

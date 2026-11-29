@@ -64,28 +64,23 @@ def set_qc_attrs(
 ) -> xr.Dataset:
     """Attach the OceanSITES flag attributes to ``{var}_qc`` in place.
 
-    The single owner of QC-flag metadata: call this wherever a ``_qc`` variable
-    is created or updated so the CF flag attributes cannot be forgotten. The flag
-    table is sourced from :mod:`oceanarray.config.parameters` (one source of truth) and
-    the full legal set is declared, not only the values present. The status-flag
-    ``standard_name`` (``"{parent} status_flag"``) is attached only when the parent
-    variable has a ``standard_name`` — it is skipped, never fabricated, when the
-    parent has none (``standard_name`` is an optional CF attribute).
+    The one owner of QC-flag metadata: the full flag table from :mod:`oceanarray.config.parameters`, always.
+
+    The status-flag ``standard_name`` is added only when the parent has one.
 
     Parameters
     ----------
     ds : xarray.Dataset
-        Dataset containing both ``var`` and its ``{var}_qc`` companion.
+        Dataset with ``var`` and ``{var}_qc``.
     var : str
-        Name of the data variable whose ``_qc`` companion is annotated.
+        The data variable.
     extra : dict of str to Any, optional
-        Additional attributes to attach (e.g. QC threshold provenance).
+        Further attributes (e.g. thresholds).
 
     Returns
     -------
     xarray.Dataset
         *ds*, modified in place.
-
     """
     attrs: dict[str, Any] = {
         "flag_values": params.QC_FLAG_VALUES_I8,
@@ -137,10 +132,7 @@ def load_qc_config(  # noqa: C901
 ) -> tuple[dict, dict, dict, dict]:
     """Return ``(gross_range, spike, tilt, flat_line)`` thresholds for one instrument.
 
-    Package defaults, overridden by the mooring's and then the instrument's ``qc_ranges``,
-    ``qc_spike``, ``tilt_qc`` (over ``qc_ranges.tilt``) and ``qc_flat_line``. ``tilt``,
-    ``pitch`` and ``roll`` are dropped from the gross range: tilt QC is geometric only
-    (:func:`apply_tilt_qc`).
+    Defaults, then the mooring's, then the instrument's settings; tilt, pitch and roll leave the gross range.
 
     Parameters
     ----------
@@ -200,15 +192,9 @@ def apply_tilt_qc(
     ds: xr.Dataset,
     tilt_cfg: dict[str, Any],
 ) -> tuple[xr.Dataset, int, int]:
-    """Flag velocity variables where the instrument tilt exceeds the QC thresholds.
+    """Flag velocity where the geometric tilt exceeds ``QC_TILT`` (updated by *tilt_cfg*).
 
-    The geometric tilt (:func:`oceanarray.physics.instrument_tilt`) is compared against
-    ``suspect_threshold`` / ``fail_threshold`` (``QC_TILT`` updated by *tilt_cfg*); the
-    flags are merged into each velocity ``_qc`` variable.  The thresholds are written to the
-    global attrs ``tilt_suspect_threshold`` / ``tilt_fail_threshold`` for the report's tilt
-    panel.
-
-    Returns (ds, n_suspect, n_bad).  No-ops when both pitch and roll are absent.
+    Writes the thresholds as global attrs; returns ``(ds, n_suspect, n_bad)``, a no-op without pitch and roll.
     """
     tilt = physics.instrument_tilt(ds)
     if tilt is None:
@@ -266,8 +252,8 @@ def compute_salinity_data(
 ) -> xr.Dataset:
     """Add Practical Salinity (``salinity``) from T, C and P, in place; no flags yet.
 
-    Run before ``apply_qc_tests`` (so salinity gets gross-range QC) and before
-    ``merge_salinity_parent_qc``.
+    Run before :func:`apply_qc_tests` (so salinity is range-tested) and
+    :func:`merge_salinity_parent_qc`.
 
     Parameters
     ----------
@@ -283,7 +269,7 @@ def compute_salinity_data(
     Raises
     ------
     UnitsError
-        Conductivity is not ``mS cm-1`` (the units pass was skipped).
+        Conductivity is not ``mS cm-1``.
     """
     with logger.deprecated_log_fn(log_fn):
         return _compute_salinity_data(ds)
@@ -332,13 +318,7 @@ def _compute_salinity_data(
 def merge_salinity_parent_qc(
     ds: xr.Dataset,
 ) -> xr.Dataset:
-    """Merge parent (T/C/P) QC flags into salinity_qc after QC tests have run.
-
-    ``apply_qc_tests`` sets salinity_qc from the gross-range test and stores
-    the threshold attrs needed by the report histogram.  Here we additionally
-    fold in the worst flag from temperature_qc, conductivity_qc, and
-    pressure_qc so that a bad/suspect input propagates to salinity.
-    """
+    """Fold the worst temperature, conductivity and pressure flag into ``salinity_qc``, after the QC tests."""
     if "salinity" not in ds.data_vars:
         return ds
     parent_flags = []
@@ -386,11 +366,10 @@ def apply_qc_tests(  # noqa: C901
 ) -> xr.Dataset:
     """Apply the QARTOD gross-range, spike and flat-line tests, writing ``<var>_qc``.
 
-    The worst flag wins, including an existing ``<var>_qc`` (e.g. interpolated pressure,
-    8). Flat-line counts (``suspect_n``, ``fail_n``) become seconds by the median step;
-    by default only pressure (``parameters.QC_FLAT_LINE``). The thresholds applied are
-    recorded on each flag variable: ``qc_gross_range_{fail,suspect}_{min,max}``,
-    ``qc_spike_{suspect,fail}_threshold``, ``qc_flat_line_{suspect,fail}_count``.
+    The worst flag wins, an existing one included (e.g. interpolated pressure, 8); thresholds go on each flag variable.
+
+    Flat-line counts become seconds by the median step; by default only pressure is
+    flat-line tested.
 
     Parameters
     ----------
@@ -532,17 +511,9 @@ def apply_enu_velocity_qc(
     ds: xr.Dataset,
     gr_cfg: dict[str, Any],
 ) -> xr.Dataset:
-    """Apply QARTOD gross-range QC to ENU velocity vars and propagate w flags.
+    """Apply gross-range QC to ENU velocity (after rotation) and pass ``up_velocity_qc`` 3/4 to east and north.
 
-    Must be called after apply_beam_to_enu (east/north/up_velocity must exist).
-    No spike test is applied to velocity (burst-mode Aquadopps generate false
-    positives at every burst boundary).
-
-    Propagates up_velocity_qc (flag 3 or 4) to east_velocity_qc and
-    north_velocity_qc: if vertical velocity is implausibly large the whole
-    3-D velocity measurement is suspect/bad.  Full bidirectional unification
-    (large east/north flags → up_velocity_qc) is done by unify_velocity_qc,
-    which must be called after apply_tilt_qc.
+    No spike test: burst-mode Aquadopps trip it at every burst boundary.
     """
     enu_gr = {
         k: v
@@ -566,16 +537,7 @@ def apply_enu_velocity_qc(
 
 
 def unify_velocity_qc(ds: xr.Dataset) -> xr.Dataset:
-    """Unify ENU velocity QC flags so all three components share the worst flag.
-
-    After gross-range, up-velocity propagation, and tilt QC, each component may
-    carry different flags.  A large east/north velocity flags only that component;
-    tilt flags all three; up-velocity flags east and north but not itself from the
-    east/north gross-range test.  This function computes the element-wise worst flag
-    across east_velocity_qc, north_velocity_qc, and up_velocity_qc, then writes
-    that combined flag back to all three.  The result: masking on any single
-    component produces an identical, consistent velocity mask.
-    """
+    """Write the worst of the three ENU velocity flags to all three, so any one masks alike (after tilt QC)."""
     keys = [
         v
         for v in ("east_velocity_qc", "north_velocity_qc", "up_velocity_qc")
@@ -594,10 +556,10 @@ def unify_velocity_qc(ds: xr.Dataset) -> xr.Dataset:
 def derive_oxygen_saturation(ds: xr.Dataset) -> xr.Dataset:
     """Add ``oxygen_saturation_pct`` (%) and ``apparent_oxygen_utilization`` (µmol kg-1).
 
-    Saturation is ``100 × O2 / O2sol`` and AOU ``O2sol − O2`` with ``O2sol =
-    gsw.O2sol_SP_pt(SP, pt)`` (µmol kg-1). Oxygen in ``umol kg-1`` is used as it is; in
-    ``umol L-1`` it is divided by in-situ seawater density (``gsw.rho / 1000``, ~2.5 % from
-    fresh water). Position for ``SA_from_SP`` from the global attributes, else 0.
+    ``O2sol = gsw.O2sol_SP_pt(SP, pt)``; ``umol L-1`` oxygen is divided by in-situ density.
+
+    Density for ``umol L-1`` is ``gsw.rho / 1000`` (~2.5 % off fresh water); the position for
+    ``SA_from_SP`` comes from the global attributes, else 0.
 
     Parameters
     ----------
@@ -612,7 +574,7 @@ def derive_oxygen_saturation(ds: xr.Dataset) -> xr.Dataset:
     Raises
     ------
     UnitsError
-        Oxygen in any other units.
+        Oxygen in other units.
     """
     required = {"dissolved_oxygen", "temperature", "salinity", "pressure"}
     if not required.issubset(ds.data_vars):

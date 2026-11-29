@@ -1,10 +1,7 @@
 """Write one mooring's per-instrument datasets to their stage files.
 
-The counterpart to :func:`oceanarray.pipeline.read_mooring.read_mooring`: it
-names each file from the dataset's own stamped facts — identity (``name``),
-``instrument`` and ``serial`` — under the directory the caller points at. It is
-pipeline orchestration (it interprets the stamped mooring YAML to lay out files),
-not a writer; the byte-level write seam is :func:`oceanarray.writers.write`.
+The counterpart of :func:`~oceanarray.pipeline.read_mooring.read_mooring`: files are named from
+each dataset's stamped facts; the byte-level write is :func:`oceanarray.writers.write`.
 """
 
 from collections.abc import Mapping
@@ -26,32 +23,26 @@ def write_mooring(
 ) -> list[Path]:
     """Write per-instrument datasets to ``<mooring_dir>/<instrument>/<name>_<serial>_stage<N>.nc``.
 
-    The mooring name, instrument type, serial and stage come from each dataset's
-    ``mooring_name``, ``instrument``, ``serial`` and ``processing_stage``
-    attributes (stamped by :func:`~oceanarray.pipeline.read_mooring.read_mooring`),
-    so the location is the only argument. The key of each dict entry must equal
-    the dataset's ``serial`` attribute.
+    Names come from each dataset's stamped attributes, so the location is the only argument.
 
     Parameters
     ----------
     datasets : Mapping of str to xarray.Dataset
-        Per-instrument datasets keyed by serial.
+        Per-instrument datasets keyed by their ``serial``.
     mooring_dir : pathlib.Path or str
-        The mooring's own directory, holding the per-instrument subdirectories.
+        The mooring's own directory.
     overwrite : bool, optional
-        Passed through to :func:`oceanarray.writers.write`; False refuses to
-        replace an existing file.
+        False refuses to replace an existing file.
 
     Returns
     -------
     list of pathlib.Path
-        The paths written, in iteration order.
+        The paths written, in order.
 
     Raises
     ------
     oceanarray.exceptions.MooringError
-        If a dataset carries no ``processing_stage`` marker, or its ``serial``
-        attribute does not match its dict key.
+        No ``processing_stage``, or a ``serial`` not matching its key.
     """
     moor_dir = Path(mooring_dir)
     written: list[Path] = []

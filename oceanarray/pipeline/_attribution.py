@@ -1,13 +1,8 @@
 """The people and sources behind a product: investigators, contributors, DOIs, licenses.
 
-OceanSITES 1.4 people lists: ``principal_investigator*`` comma-separated,
-``contributor_*`` semicolon-separated, the *n*-th entries of the parallel attributes
-describing one person and role. Reading another file's lists is lenient (stage 1 cleans
-the ``originator_*`` lists once); writing and reading oceanarray's own lists is strict
-(:func:`read_own`). A mooring YAML's ``people:`` block fills in a file that names nobody
-(:func:`people_from_block`). ``source_*`` attributes keep where the data came from, the
-file's values first, then the ``source:`` block (:func:`source_attrs`); a product cites
-all its sources (:func:`product_citation`).
+OceanSITES 1.4 people lists (PIs comma-, contributors semicolon-separated, parallel
+attributes aligned by position); another file's lists are read leniently, oceanarray's
+own strictly (:func:`read_own`); ``source_*`` keep the file's values first.
 """
 
 from __future__ import annotations
@@ -64,17 +59,16 @@ def _is_title(word: str) -> bool:
 
 
 def strip_titles(name: str) -> str:
-    """Return *name* without titles before or after it.
+    """Return *name* without titles (``"Dr. Fiamma Straneo"`` → ``"Fiamma Straneo"``), a space after each initial.
 
     Parameters
     ----------
     name : str
-        A person's name as an originator wrote it (``"Dr. Fiamma Straneo"``).
+        A person's name as an originator wrote it.
 
     Returns
     -------
     str
-        The name alone (``"Fiamma Straneo"``), with a space after each initial.
     """
     # "M.Femke de Jong" reads as "M. Femke de Jong".
     words = re.sub(r"\.(?=[A-Z][a-z])", ". ", name).split()
@@ -86,19 +80,17 @@ def strip_titles(name: str) -> str:
 
 
 def split_names(value: object, n_paired: int | None = None) -> list[str]:
-    """Split a names attribute into ``"Given Surname"`` names, one per person, titles removed.
+    """Split a names attribute into ``"Given Surname"`` names, titles removed.
 
-    A ``;`` list splits on ``;`` and reads a comma inside a part as ``"Surname, Given"``. A
-    comma-only list is read as surname-given pairs only when the paired list has half as
-    many entries and every second part is a given name or initials; otherwise each part is
-    a person.
+    A ``;`` list reads a comma in a part as ``"Surname, Given"``; a comma-only list is read as
+    pairs only when the paired list has half as many entries and every second part is a given name.
 
     Parameters
     ----------
     value : object
         The names attribute (``principal_investigator``, ``contributor_name``, ...).
     n_paired : int, optional
-        Entries in the paired emails or ids (not roles, often shared).
+        Entries in the paired emails or ids.
 
     Returns
     -------
@@ -128,13 +120,7 @@ def split_names(value: object, n_paired: int | None = None) -> list[str]:
 
 
 def _aligned(n: int, values: list[str], label: str) -> list[str]:
-    """Return *values* one per name, or empty entries when the counts differ.
-
-    A field that does not list one entry per name is not paired at all (it is
-    left out, with a warning): guessing which entry belongs to whom would give
-    someone another person's email or role. The raw string stays in the
-    ``originator_*`` attribute.
-    """
+    """Return *values* one per name, or empty entries (with a warning) when the counts differ, so nobody gets another's email."""
     if not values:
         return [""] * n
     if len(values) == n:
@@ -146,12 +132,7 @@ def _aligned(n: int, values: list[str], label: str) -> list[str]:
 
 
 def _aligned_roles(n: int, values: list[str], label: str) -> list[str]:
-    """Return one role per name: a single role goes to the first name, the rest blank.
-
-    A role is not copied to every name (a list of one role does not say it is
-    shared); a role two people share is written for each (``"PI; PI"``). Any other
-    count that differs from the names' is left out, as :func:`_aligned` does.
-    """
+    """Return one role per name: a single role goes to the first name only; other mismatched counts are left out."""
     if len(values) == 1 and n > 1:
         log.warning(
             "%s: 1 role for %d names; given to the first name, the others left blank.",
@@ -187,33 +168,24 @@ def people_from_attrs(
 ) -> dict[str, list[dict[str, str]]]:
     """Return the principal investigators and contributor entries a file's attributes name.
 
+    Each field splits on its own separator, so ``"A; B"`` names pair with ``"role 1, role 2"``
+    roles. A field without one entry per name is left out, with a warning; the creator and
+    publisher join the contributors; a file without PIs takes contributors whose role says PI.
+
     Parameters
     ----------
     attrs : Mapping
         A file's global attributes.
     prefix : str, optional
-        Read ``<prefix>principal_investigator`` and so on: ``"originator_"`` for an
-        imported file's own attributes, ``""`` for an oceanarray product.
+        ``"originator_"`` for an imported file's own attributes, ``""`` for a product.
     creator_role : str, optional
-        The contributor role given to the file's creator (``creator_*``, or the
-        non-standard ``file_creator_*`` some originators write).
+        The contributor role given to the file's creator (``creator_*``, or the non-standard
+        ``file_creator_*``).
 
     Returns
     -------
     dict
-        ``{"principal_investigator": [...], "contributor": [...]}``: dicts with
-        the fields of :data:`PI_FIELDS`, and one dict per person-role entry with
-        the fields of :data:`CONTRIBUTOR_FIELDS`.
-
-    Notes
-    -----
-    See :func:`split_names` for how names are read. Each field is split on its
-    own separator (``"A; B"`` names with ``"role 1, role 2"`` roles pair up). A
-    field (role, email, url, id) without one entry per name is left out, with a
-    warning. The file's creator and publisher join the contributors (roles
-    ``originator`` and ``publisher``). A file with no ``principal_investigator``
-    takes its PIs from the contributors whose role says "principal investigator"
-    or "PI".
+        ``{"principal_investigator": [...], "contributor": [...]}`` (fields of :data:`PI_FIELDS`, :data:`CONTRIBUTOR_FIELDS`).
     """
 
     def get(name: str) -> object:
@@ -257,12 +229,7 @@ def people_from_attrs(
 
 
 def split_roles(role: str) -> list[str]:
-    """Return the roles one contributor entry names, each its own entry.
-
-    ``"data processing and interpretation"`` is two roles, ``"data processing"``
-    and ``"interpretation"``; a principal-investigator role (``"project PI"``,
-    ``"Principal Investigator"``) reads ``"PI"``. An empty role stays one empty
-    entry.
+    """Return the roles one contributor entry names (``"data processing and interpretation"`` is two; a PI role reads ``"PI"``).
 
     Parameters
     ----------
@@ -272,7 +239,6 @@ def split_roles(role: str) -> list[str]:
     Returns
     -------
     list of str
-        The roles, in order, without repeats.
     """
     parts = [p.strip() for p in re.split(r"\s+and\s+|\s*&\s*", role or "")]
     out: list[str] = []
@@ -284,23 +250,14 @@ def split_roles(role: str) -> list[str]:
 
 
 def _name_key(person: Mapping[str, str]) -> str:
-    """Return a person's name without titles, initials, case, dots or spaces.
-
-    ``"Andree L. Ramsey"``, ``"Andree L Ramsey"`` and ``"Andree Ramsey"`` give one
-    key; so do ``"M. Femke de Jong"`` and ``"M.Femke de Jong"``.
-    """
+    """Return a person's name without titles, initials, case, dots or spaces, for matching."""
     words = strip_titles(person.get("name", "").replace(".", ". ")).split()
     words = [w for w in words if len(w.rstrip(".")) > 1]
     return "".join(w.rstrip(".,").casefold() for w in words)
 
 
 def _same(a: Mapping[str, str], b: Mapping[str, str]) -> bool:
-    """Return whether two entries are one person.
-
-    Two different ids tell people apart; otherwise one id, one email or one name
-    (titles, initials, case, dots and spaces aside) makes them one, so a person
-    who changed email, or whose email was mistyped, stays one person.
-    """
+    """Return whether two entries are one person: different ids tell apart; else one id, email or name makes them one."""
     ia, ib = a.get("id", "").strip().lower(), b.get("id", "").strip().lower()
     if ia and ib:
         return ia == ib
@@ -315,20 +272,17 @@ def union(  # noqa: C901
 ) -> dict[str, list[dict[str, str]]]:
     """Join several people lists without repeats, in order of first appearance.
 
-    See :func:`_same` for when two entries are one person. A principal
-    investigator appears once; a contributor appears once per role (case aside),
-    and a blank role merges into the person's other entry. A person's first name, url and id are kept (a missing one filled from a later
-    entry); their newest email is kept, the earlier one named in a warning.
+    A PI appears once, a contributor once per role; the first name, url and id are kept and the
+    newest email, the earlier one named in a warning.
 
     Parameters
     ----------
     groups : iterable of dict
-        Outputs of :func:`people_from_attrs` (or of this function).
+        Outputs of :func:`people_from_attrs` or of this function.
 
     Returns
     -------
     dict
-        The same shape as :func:`people_from_attrs` returns.
     """
     out: dict[str, list[dict[str, str]]] = {
         "principal_investigator": [],
@@ -391,11 +345,7 @@ def union(  # noqa: C901
 
 
 def _clean(value: str, separator: str, label: str) -> str:
-    """Return *value* safe inside a list written with *separator*.
-
-    A separator inside a value would shift every later entry; the value is cut
-    at the first one, with a warning.
-    """
+    """Return *value* cut at the first *separator* (with a warning), so it cannot shift the later entries."""
     mark = separator.strip()
     if mark in value:
         log.warning(
@@ -406,12 +356,7 @@ def _clean(value: str, separator: str, label: str) -> str:
 
 
 def to_attrs(people: Mapping[str, list[dict[str, str]]]) -> dict[str, str]:
-    """Return the OceanSITES attributes for a people list.
-
-    Every parallel attribute of a list has one entry per person and role, empty entries
-    kept, so the *n*-th entries always describe one person. ``contributor_name``,
-    ``_role`` and ``_email`` are written whenever there is a contributor (an
-    empty field as ``"; ; "``); a PI field nobody has is left out.
+    """Return the OceanSITES attributes for a people list, one entry per person and role in every parallel attribute.
 
     Parameters
     ----------
@@ -421,8 +366,6 @@ def to_attrs(people: Mapping[str, list[dict[str, str]]]) -> dict[str, str]:
     Returns
     -------
     dict of str to str
-        ``principal_investigator*`` (comma-separated) and ``contributor_*``
-        (semicolon-separated).
     """
     out: dict[str, str] = {}
     for kind, names, sep in (
@@ -440,30 +383,22 @@ def to_attrs(people: Mapping[str, list[dict[str, str]]]) -> dict[str, str]:
 
 
 def clean(attrs: Mapping[str, object]) -> dict[str, str]:
-    """Return the people attributes stage 1 writes for a file.
-
-    The lenient reading of the file's ``originator_*`` lists, joined without
-    repeats; empty for a file that names nobody.
+    """Return the people attributes stage 1 writes: the file's ``originator_*`` lists, read leniently and joined.
 
     Parameters
     ----------
     attrs : Mapping
-        The file's global attributes as read (``originator_*`` from an import).
+        The file's global attributes as read.
 
     Returns
     -------
     dict of str to str
-        ``principal_investigator*`` and ``contributor_*``.
     """
     return to_attrs(union([people_from_attrs(attrs, prefix="originator_")]))
 
 
 def read_own(attrs: Mapping[str, object]) -> dict[str, list[dict[str, str]]]:
-    """Read the people lists oceanarray wrote, strictly.
-
-    PIs split on ``", "``, contributors on ``"; "``; every parallel attribute of a
-    list must have as many entries as its names. No titles, pairs or roles are
-    interpreted: these lists were cleaned once, at stage 1.
+    """Read the people lists oceanarray wrote, strictly: no titles, pairs or roles interpreted.
 
     Parameters
     ----------
@@ -473,7 +408,6 @@ def read_own(attrs: Mapping[str, object]) -> dict[str, list[dict[str, str]]]:
     Returns
     -------
     dict
-        The same shape as :func:`people_from_attrs` returns.
 
     Raises
     ------
@@ -513,7 +447,7 @@ def read_own(attrs: Mapping[str, object]) -> dict[str, list[dict[str, str]]]:
 
 
 def cleaned_at_stage1(attrs: Mapping[str, object]) -> bool:
-    """Return whether a stage file's people were cleaned by its stage 1.
+    """Return whether a stage file's people were cleaned by its stage 1 (version at least :data:`CLEANED_SINCE`).
 
     Parameters
     ----------
@@ -523,9 +457,6 @@ def cleaned_at_stage1(attrs: Mapping[str, object]) -> bool:
     Returns
     -------
     bool
-        True when stage 1 was run by an oceanarray that cleans people
-        (``stage1_oceanarray_version`` at least :data:`CLEANED_SINCE`); an empty
-        people list then means the source named no one.
     """
     from oceanarray import provenance
 
@@ -544,11 +475,7 @@ SOURCE_ATTRS: tuple[str, ...] = (
 
 
 def people_from_block(block: Mapping[str, object]) -> dict[str, str]:
-    """Return the people attributes a mooring YAML's ``people:`` block gives.
-
-    The block is read with the same rules as a file's own lists
-    (:func:`people_from_attrs`), so titles, ``"Surname, Given"`` and two-role
-    entries come out the same way.
+    """Return the people attributes a mooring YAML's ``people:`` block gives, read as a file's own lists are.
 
     Parameters
     ----------
@@ -558,8 +485,6 @@ def people_from_block(block: Mapping[str, object]) -> dict[str, str]:
     Returns
     -------
     dict of str to str
-        ``principal_investigator*`` and ``contributor_*``, as :func:`to_attrs`
-        writes them; empty when the block names nobody.
     """
     return to_attrs(union([people_from_attrs(block)]))
 
@@ -567,25 +492,19 @@ def people_from_block(block: Mapping[str, object]) -> dict[str, str]:
 def source_attrs(
     attrs: Mapping[str, object], block: Mapping[str, object] | None
 ) -> tuple[dict[str, str], list[str]]:
-    """Return the ``source_*`` attributes for a file, its own values first.
-
-    Field by field: a value the file gives (its ``originator_<field>``) is kept;
-    the mooring YAML's ``source:`` block fills the fields the file lacks; a field
-    both give keeps the file's value and is reported.
+    """Return the ``source_*`` attributes for a file: its own values first, the ``source:`` block filling the rest.
 
     Parameters
     ----------
     attrs : Mapping
-        The file's global attributes (``originator_*`` from an import).
+        The file's global attributes.
     block : Mapping or None
-        The mooring YAML's ``source:`` block, if any.
+        The mooring YAML's ``source:`` block.
 
     Returns
     -------
     tuple of (dict of str to str, list of str)
-        ``source_<field>`` for every field either gives (a DOI bare, see
-        :func:`bare_doi`; ``source_note`` from the block), and the fields given by
-        both, with the value left out.
+        The attributes, and the fields both gave.
     """
     block = block or {}
     out: dict[str, str] = {}
@@ -615,11 +534,7 @@ def _is_link(text: str) -> bool:
 
 
 def list_items(value: object) -> list[str]:
-    """Split a list attribute into its items, each once, in first-seen order.
-
-    Splits on ``;``; a part whose comma-separated pieces are all URLs or DOIs is
-    split on the commas too, so ``"a, b; b, a"`` gives ``a``, ``b``. Any other part
-    (``"Jones, 2020"``, a bibliographic reference) stays whole.
+    """Split a list attribute on ``;`` (and on commas between URLs or DOIs) into distinct items, in order.
 
     Parameters
     ----------
@@ -629,7 +544,6 @@ def list_items(value: object) -> list[str]:
     Returns
     -------
     list of str
-        The distinct items.
     """
     items: list[str] = []
     for part in str(value or "").split(";"):
@@ -674,7 +588,7 @@ def _derived(sources: Sequence[Mapping[str, object]]) -> tuple[list[str], list[s
 
 
 def product_citation(sources: Sequence[Mapping[str, object]]) -> dict[str, str]:
-    """Return how to cite a product built from *sources*: their own citations, licenses and references.
+    """Return how to cite a product built from *sources*: their citations, licenses and references, joined.
 
     Parameters
     ----------
@@ -684,9 +598,6 @@ def product_citation(sources: Sequence[Mapping[str, object]]) -> dict[str, str]:
     Returns
     -------
     dict of str to str
-        ``citation`` (each distinct source citation, with its DOI if the text lacks it),
-        ``license`` (each distinct license) and ``references`` (each DOI and reference
-        once), joined with ``"; "``; empty keys left out.
     """
     derived, refs = _derived(sources)
     licenses: list[str] = []
@@ -707,16 +618,12 @@ def product_citation(sources: Sequence[Mapping[str, object]]) -> dict[str, str]:
 def apply_product_citation(
     ds: xr.Dataset, title: str, sources: Sequence[Mapping[str, object]]
 ) -> xr.Dataset:
-    """Cite a product as its sources are, and record how it was made, in place.
-
-    Replaces ``citation``, ``license`` and ``references`` (an input's copies are
-    removed first) with :func:`product_citation`, and appends the
-    :func:`derivation` line to ``history``.
+    """Set a product's ``citation``, ``license`` and ``references`` from its sources, and add the :func:`derivation` line to history.
 
     Parameters
     ----------
     ds : xarray.Dataset
-        The product (a stack, Stack cat, grid or Grid cat).
+        The product.
     title : str
         What the product is, e.g. ``"CF5_2020 stack"``.
     sources : sequence of Mapping
@@ -725,7 +632,6 @@ def apply_product_citation(
     Returns
     -------
     xarray.Dataset
-        *ds*.
     """
     from oceanarray import provenance
 
@@ -747,15 +653,13 @@ def derivation(
     title : str
         What the product is, e.g. ``"CF5_2020 stack"``.
     version : str
-        The oceanarray version that built it (its public part is written).
+        The oceanarray version that built it.
     sources : sequence of Mapping
         The ``source_*`` attributes of each input.
 
     Returns
     -------
     str
-        ``"CF5_2020 stack built with oceanarray 0.6.1 from: doi:10.x/y"``, or
-        without ``from:`` when there are no sources.
     """
     from oceanarray import provenance
 
@@ -776,16 +680,13 @@ def deployment_sources(
     Parameters
     ----------
     attrs : Mapping
-        The product's global attributes (its joined ``source_*``).
+        The product's global attributes.
     record : Mapping of str to sequence, optional
-        A site product's per-deployment values, ``deployment_source_<field>`` → one
-        value per deployment; when given, each deployment is one source.
+        A site product's ``deployment_source_<field>`` values, one per deployment.
 
     Returns
     -------
     list of dict of str to str
-        One ``{"source_<field>": value}`` per deployment, or the product's own
-        ``source_*`` as a single source; empty when nothing is recorded.
     """
     keys = [f"source_{f}" for f in CITATION_FIELDS]
     if record:
@@ -810,12 +711,7 @@ def join_values(
     warn: Sequence[str] = (),
     lists: Sequence[str] = (),
 ) -> dict[str, str]:
-    """Return attributes of several files, one joined value each.
-
-    Each value is kept whole (a citation may itself hold ``"; "``), once, in order;
-    values that differ are joined with ``"; "``. A list attribute (*lists*) is
-    joined item by item (:func:`list_items`), so the same items in another order
-    are kept once.
+    """Return attributes of several files, each value kept once, in order, differing ones joined with ``"; "``.
 
     Parameters
     ----------
@@ -824,16 +720,15 @@ def join_values(
     keys : Sequence of str
         The attributes to join.
     what : str
-        What the files are, for the warning (``"the stage files"``).
+        What the files are, for the warning.
     warn : Sequence of str, optional
-        The attributes for which a second value draws a WARNING.
+        Attributes for which a second value warns.
     lists : Sequence of str, optional
-        The attributes that are lists.
+        Attributes joined item by item (:func:`list_items`).
 
     Returns
     -------
     dict of str to str
-        ``{key: joined value}`` for every key any file gives.
     """
     out: dict[str, str] = {}
     for key in keys:
@@ -872,15 +767,13 @@ def join_sources(
     attrs_seq : Sequence of Mapping
         The global attributes of each file, in order.
     what : str
-        What the files are, for the warning (``"the stage files"``).
+        What the files are, for the warning.
     warn : Sequence of str, optional
-        Attributes for which a second value warns: every field for a mooring (one data
-        package), the license only for a site's deployments.
+        Attributes for which a second value warns.
 
     Returns
     -------
     dict of str to str
-        As :func:`join_values` (``source_references`` is a list).
     """
     return join_values(
         attrs_seq, SOURCE_ATTRS, what=what, warn=warn, lists=("source_references",)

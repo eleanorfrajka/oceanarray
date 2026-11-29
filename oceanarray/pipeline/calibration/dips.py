@@ -1,13 +1,7 @@
 """Find a mooring's calibration dips: the caldip file for each end, and which end a cast is.
 
-The mooring YAML names the cast for each end of the deployment::
-
-    caldip:
-      deployment: {cruise: msm142_2026, cast: castM4}
-      recovery:   {cruise: odb2026, cast: castX}
-
-so a mooring whose two dips were processed on different cruises resolves both. A mooring with
-one dip is an ordinary case. caldip never pairs dips; this module does, from the YAML.
+The YAML ``caldip:`` names ``deployment`` and ``recovery`` as ``{cruise, cast}``, so the ends
+may come from different cruises; one dip is ordinary. caldip never pairs dips; this does.
 """
 
 from __future__ import annotations
@@ -34,24 +28,21 @@ def caldip_root(
     caldip_dir: str | PathLike | None = None,
     yaml_dir: str | PathLike | None = None,
 ) -> Path | None:
-    """Return the caldip output root: ``caldip_dir`` if given, else the block's ``root``.
-
-    A relative ``root`` is taken relative to the folder holding the mooring YAML.
+    """Return the caldip output root: *caldip_dir* if given, else the block's ``root`` (relative to *yaml_dir*).
 
     Parameters
     ----------
     block : Mapping
         The mooring YAML's ``caldip:`` block.
     caldip_dir : str, os.PathLike or None, optional
-        The run-time root (``caldip_dir=``); wins over the YAML.
+        The run-time root; wins over the YAML.
     yaml_dir : str, os.PathLike or None, optional
-        The folder holding the mooring YAML, for a relative ``root``.
+        The folder holding the mooring YAML.
 
     Returns
     -------
     pathlib.Path or None
         The root, or ``None`` when neither is given.
-
     """
     if caldip_dir is not None:
         return Path(caldip_dir)
@@ -67,16 +58,14 @@ def caldip_root(
 def caldip_file(root: str | PathLike, cruise: str, cast: str) -> Path | None:
     """Return the ``{cast}_caldip.nc`` for one dip beneath a caldip root, or ``None``.
 
-    The file is looked for at ``<root>/<cruise>/{cast}_caldip.nc`` first, then anywhere beneath
-    ``root`` with ``cruise`` among the folders of its path (caldip's own layout is
-    ``proc_calib/<cruise>/cal_dip/``).
+    Looked for at ``<root>/<cruise>/`` first, then anywhere beneath with ``cruise`` in the path.
 
     Parameters
     ----------
     root : str or os.PathLike
         The caldip output root.
     cruise : str
-        The cruise the dip was processed under, as the YAML names it.
+        The cruise, as the YAML names it.
     cast : str
         The cast name, e.g. ``"castM4"``.
 
@@ -88,9 +77,7 @@ def caldip_file(root: str | PathLike, cruise: str, cast: str) -> Path | None:
     Raises
     ------
     CaldipError
-        If ``cruise`` or ``cast`` is not a single folder or file name, or more than one
-        file matches.
-
+        *cruise* or *cast* is not a single name, or several files match.
     """
     for label, value in (("cruise", cruise), ("cast", cast)):
         if not is_path_component(value):
@@ -115,28 +102,26 @@ def caldip_ends(
     caldip_dir: str | PathLike | None = None,
     yaml_dir: str | PathLike | None = None,
 ) -> dict[str, Path | None]:
-    """Return the caldip file for each end the ``caldip:`` block names.
+    """Return ``{end: path or None}`` for each end the ``caldip:`` block names.
 
     Parameters
     ----------
     block : Mapping
-        The mooring YAML's ``caldip:`` block (checked by :func:`oceanarray.mooring.check`).
+        The mooring YAML's ``caldip:`` block.
     caldip_dir : str, os.PathLike or None, optional
-        The run-time root; wins over the block's ``root``.
+        The run-time root; wins over ``root``.
     yaml_dir : str, os.PathLike or None, optional
-        The folder holding the mooring YAML, for a relative ``root``.
+        The folder holding the mooring YAML.
 
     Returns
     -------
     dict
-        ``{"deployment": path or None, "recovery": path or None}`` for the ends the block
-        names; ``None`` where the file is not found.
+        ``{"deployment": path, "recovery": path}``; ``None`` where no file is found.
 
     Raises
     ------
     CaldipError
-        If no root is given, or a file is ambiguous.
-
+        No root, or an ambiguous file.
     """
     root = caldip_root(block, caldip_dir=caldip_dir, yaml_dir=yaml_dir)
     if root is None:
@@ -150,7 +135,7 @@ def caldip_ends(
 
 
 def cast_time(cast: xr.Dataset) -> pd.Timestamp:
-    """Return the time of a cast: the middle of its bottle stops.
+    """Return the time of a cast: the midpoint of its earliest and latest bottle stops.
 
     Parameters
     ----------
@@ -161,7 +146,6 @@ def cast_time(cast: xr.Dataset) -> pd.Timestamp:
     -------
     pandas.Timestamp
         The midpoint of the earliest and latest stop times.
-
     """
     times = pd.to_datetime(np.asarray(cast["time"].values).ravel())
     times = times[~times.isna()]
@@ -176,14 +160,12 @@ def assign_dip_role(
 ) -> str | None:
     """Classify a cast as the pre- or post-deployment dip for an instrument.
 
-    ``dip_role`` is not in the caldip file: pre- versus post-deployment is a property of the
-    (instrument, deployment) pair, so it is derived from the cast time against the
-    instrument's deployment window.
+    The role belongs to the (instrument, deployment) pair, so it comes from times, not the file.
 
     Parameters
     ----------
     cast_time : Any
-        The cast time (see :func:`cast_time`).
+        The cast time.
     deployment_time : Any
         The instrument's deployment time.
     recovery_time : Any
@@ -192,9 +174,7 @@ def assign_dip_role(
     Returns
     -------
     str or None
-        ``"pre"`` before deployment, ``"post"`` after recovery, ``None`` during the
-        deployment or when a time is missing.
-
+        ``"pre"``, ``"post"``, or ``None`` during deployment or with a missing time.
     """
     try:
         t = pd.Timestamp(cast_time)

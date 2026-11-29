@@ -1,21 +1,13 @@
 """Canonicalise variable units on the way out of each processing stage.
 
-The canonical spelling per variable is the registry's
-(:data:`oceanarray.config.parameters.VARIABLES`). Which reader spellings convert to it, and
-with what factor, is the shared family data in
-:mod:`oceanarray.reports._vendored.units_tables`, read through
-:func:`oceanarray.reports._vendored.units.resolve_units`; oceanarray's view of it, with
-its own additions, is :data:`oceanarray.config.unit_tables.TABLES`, and a test keeps the
-registry and the tables' canonicals in agreement.  This module holds the transform that
-applies them, :func:`to_canonical_units`, run at every stage boundary so each written
-file carries the registry spelling for each quantity (N² excepted, see
-:data:`~oceanarray.config.unit_tables.UNIT_SPELLINGS_KEPT`).
-
-The display spelling (``mS cm-1`` → ``mS/cm``) is a separate concern, derived from the
-canonical string by :func:`oceanarray.config.unit_tables.unit_label`; it is never
-stored.
+:func:`to_canonical_units` runs at every stage boundary so each file has the registry
+spelling (N² excepted); display labels (``mS/cm``) come from ``unit_label`` and are never stored.
 """
 
+# Canonical spellings are the registry's (parameters.VARIABLES); which reader spellings
+# convert, and by what factor, is the shared family data (reports._vendored.units_tables via
+# resolve_units), seen through config.unit_tables.TABLES; a test keeps registry and tables
+# agreeing.
 import json
 import logging
 from collections.abc import Callable
@@ -85,14 +77,12 @@ def to_canonical_units(
 ) -> xr.Dataset:
     """Rewrite each registered variable's units to its canonical spelling, in place; idempotent.
 
-    The canonical comes from :data:`parameters.VARIABLES` (by name, or by
-    ``standard_name``); *tables* says which other spellings are accepted (aliases, and
-    spellings scoped to a quantity, e.g. ``PSU`` for salinity). Values are scaled by the
-    factor; a true conversion adds ``units_converted_from`` / ``units_conversion_factor``,
-    and every change is recorded in ``units_converted`` (JSON, kept across stages).
-    Temperatures get ``units_metadata = "temperature: on_scale"``. Spellings in
-    :data:`~oceanarray.config.unit_tables.UNIT_SPELLINGS_KEPT` and unregistered variables
-    are left as they are.
+    Values are scaled by the factor, and every change is recorded in ``units_converted`` (JSON, kept across stages).
+
+    Canonical by name or ``standard_name``; quantity-scoped spellings are accepted (PSU for
+    salinity). A conversion adds ``units_converted_from`` / ``units_conversion_factor``;
+    temperatures get ``units_metadata = "temperature: on_scale"``; ``UNIT_SPELLINGS_KEPT`` and
+    unregistered variables are left.
 
     Parameters
     ----------
@@ -103,7 +93,7 @@ def to_canonical_units(
     log_fn : callable, optional
         Deprecated (removed in 0.7.0): configure logging instead.
     stage : int or str, optional
-        Stage or label (``"stack"``), for the messages.
+        Stage or label, for messages.
 
     Returns
     -------

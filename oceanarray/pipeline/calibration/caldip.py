@@ -1,21 +1,12 @@
 """Read caldip's per-cast netCDF: the bottle-stop comparisons a calibration correction is built from.
 
-caldip compares each mooring instrument with the shipboard CTD at the bottle stops of one cast
-and writes ``{cast}_caldip.nc`` (dimensions ``instrument`` and ``stop``). caldip measures;
-oceanarray decides: this module only reads and checks a cast. Choosing stops, reducing them to
-an offset or a slope, pairing a deployment dip with a recovery dip and applying the result are
-done elsewhere in :mod:`oceanarray.pipeline.calibration`.
+caldip measures, oceanarray decides: this module only reads and checks a ``{cast}_caldip.nc``.
+Every ``*_diff`` is ``instrument − CTD``, so ``corrected = measured − diff``.
 
-A cast is refused, never applied, when it
-
-- carries a ``schema_version`` other than :data:`SUPPORTED_SCHEMA_VERSION`,
-- lacks any of :data:`REQUIRED_PROVENANCE_GLOBALS`,
-- has a units string on a temperature, conductivity or pressure variable that is not a
-  recognised spelling of oceanarray's canonical unit for that quantity, or
-- has two instruments whose serials are the same join key.
-
-Sign convention: every ``*_diff`` variable is ``instrument − CTD``, so an instrument is
-corrected toward the reference by subtracting it (``corrected = measured − diff``).
+A cast is refused, never applied, when its ``schema_version`` is not
+:data:`SUPPORTED_SCHEMA_VERSION`, it lacks any of :data:`REQUIRED_PROVENANCE_GLOBALS`, a
+T, C or p variable has units that are not oceanarray's canonical unit, or two
+instruments' serials share a join key.
 """
 
 from __future__ import annotations
@@ -106,64 +97,45 @@ class CaldipProvenanceError(CaldipError):
 
 
 def canonical_serial(serial: Any) -> str:
-    """Return the join-key form of an instrument serial.
+    """Return the join-key form of a serial: filename-safe, leading zeros stripped (all zeros kept).
 
-    The caldip↔oceanarray contract matches instruments on ``serial`` after making it
-    filename-safe and stripping leading zeros, so ``013874`` and ``13874`` join and the
-    trailing YAML marker asterisk (``9920*``) is dropped. Both packages apply it on read,
-    so the join is symmetric.
+    Both packages apply it, so ``013874`` joins ``13874`` and the YAML marker ``9920*`` drops its ``*``.
 
     Parameters
     ----------
     serial : Any
-        Raw serial value from a caldip file coordinate or a mooring YAML entry.
+        Serial from a caldip coordinate or a mooring YAML entry.
 
     Returns
     -------
     str
-        The join-key serial: filename-safe with leading zeros removed. An all-zero token
-        falls back to its filename-safe form rather than the empty string.
-
+        The join-key serial; an all-zero serial keeps its filename-safe form.
     """
     safe = safe_serial(serial)
     return safe.lstrip("0") or safe
 
 
 def read_caldip_cast(path: str | Path) -> xr.Dataset:
-    """Open one ``{cast}_caldip.nc``, check it, and return it ready for matching.
+    """Open one ``{cast}_caldip.nc``, check it, and return it in memory with join-key serials and canonical units.
 
-    The file is loaded into memory and closed. The ``serial`` coordinate is replaced by its
-    join key (:func:`canonical_serial`), and the units of every temperature, conductivity and
-    pressure variable are rewritten to oceanarray's canonical spelling. A genuine conversion
-    (factor ≠ 1) multiplies the values and records ``units_converted_from`` and
-    ``units_conversion_factor`` on the variable, as the stage writers do. The source path is
-    recorded in ``attrs["source_path"]``.
+    A real conversion scales values and records ``units_converted_from`` and ``units_conversion_factor``.
 
     Parameters
     ----------
     path : str or pathlib.Path
-        Path to a ``{cast}_caldip.nc`` file.
+        A ``{cast}_caldip.nc`` file.
 
     Returns
     -------
     xarray.Dataset
-        The cast, with dimensions ``instrument`` and ``stop``.
+        The cast on ``instrument`` and ``stop``, with ``attrs["source_path"]``.
 
     Raises
     ------
     CaldipError
-        If the schema version is not :data:`SUPPORTED_SCHEMA_VERSION`, a units string is not
-        a recognised spelling of the canonical unit, or two serials share a join key.
+        Wrong schema version, an unrecognised unit, or two serials sharing a join key.
     CaldipProvenanceError
-        If any of :data:`REQUIRED_PROVENANCE_GLOBALS` is missing.
-
-    Examples
-    --------
-    Not run as tests: they need a caldip cast file on disk.
-
-    >>> cast = read_caldip_cast("proc_calib/msm142_2026/castM4_caldip.nc")  # doctest: +SKIP
-    >>> instrument_record(cast, "013840")["cond_diff"].values  # doctest: +SKIP
-
+        A :data:`REQUIRED_PROVENANCE_GLOBALS` entry is missing.
     """
     path = Path(path)
     with xr.open_dataset(path, engine="netcdf4") as _ds:
@@ -198,14 +170,12 @@ def instrument_record(cast: xr.Dataset, serial: Any) -> xr.Dataset | None:
     cast : xarray.Dataset
         A cast from :func:`read_caldip_cast`.
     serial : Any
-        Instrument serial in any form; matched by :func:`canonical_serial`.
+        Serial in any form (:func:`canonical_serial`).
 
     Returns
     -------
     xarray.Dataset or None
-        The instrument's slice, indexed over ``stop`` (the per-stop CTD variables come
-        with it), or ``None`` when the serial is not in the cast.
-
+        The slice over ``stop``, CTD variables included.
     """
     key = canonical_serial(serial)
     idx = np.flatnonzero(cast["serial"].values == key)

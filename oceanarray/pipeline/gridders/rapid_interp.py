@@ -1,22 +1,12 @@
-"""Physics-informed vertical interpolation scheme for sparse ocean profiles.
+"""Vertical interpolation of sparse mooring profiles with climatological gradients (RAPID).
 
-This module implements the core algorithm used in the RAPID array, which
-reconstructs full-depth temperature and salinity profiles using climatological
-vertical gradients.
+Temperature and salinity are integrated between and beyond the sensors along seasonal
+dT/dP and dS/dP climatologies, following Johns et al. (2001); translated from the Matlab
+routines of T. Kanzow (2000: ``con_tprof0.m``, ``t_int0.m``, ``t_bound0.m``) and adapted
+for TEOS-10 Conservative Temperature and Absolute Salinity.
 
-Functions
----------
-- spacing : Generate evenly spaced pressure levels from start to end.
-- save_climatology : Save climatology fields as a NetCDF dataset.
-- smooth_climatology : Apply running mean smoothing to climatology fields.
-- interpolate_internal : Interpolate between two sparse profile points using gradient fields.
-- extrapolate_boundary : Extrapolate into unsampled regions near profile boundaries.
-
-References
-----------
-- Vertical interpolation based on climatological gradients (Johns et al., 2001).
-- Adapted and translated from Matlab routines by T. Kanzow (2000).
-
+Johns et al. (2001), "The Kuroshio east of Taiwan: Moored transport observations from the
+WOCE PCM-1 Array."
 """
 
 import logging
@@ -39,11 +29,7 @@ log = logging.getLogger(__name__)
 
 
 def spacing(p_start: float, p_end: float, step: float) -> np.ndarray:
-    """Create an array of pressures from `p_start` to `p_end` using approximately uniform spacing.
-
-    This helper function generates a 1D pressure array using either increasing or decreasing
-    steps depending on the ordering of `p_start` and `p_end`. It ensures that the end point
-    is included.
+    """Return pressures from *p_start* to *p_end* (inclusive) at about *step* apart, in either direction.
 
     Parameters
     ----------
@@ -52,22 +38,12 @@ def spacing(p_start: float, p_end: float, step: float) -> np.ndarray:
     p_end : float
         Ending pressure [dbar].
     step : float
-        Approximate pressure increment [dbar].
+        Approximate increment [dbar].
 
     Returns
     -------
     np.ndarray
-        1D array of pressure values from `p_start` to `p_end` (inclusive).
-
-    Notes
-    -----
-    This function is used internally by the vertical interpolation routines to construct
-    pressure grids between adjacent observations.
-
-    See Also
-    --------
-    verticalnn.rapid_interp.interpolate_internal : Uses this function to build vertical grids.
-
+        Pressures from *p_start* to *p_end*, inclusive [dbar].
     """
     if p_start < p_end:
         return np.arange(p_start, p_end + step, step)
@@ -75,31 +51,14 @@ def spacing(p_start: float, p_end: float, step: float) -> np.ndarray:
 
 
 def save_climatology(clim_ds: xr.Dataset, output_path: str | pathlib.Path) -> None:
-    """Save a climatology dataset containing vertical gradients to a NetCDF file.
-
-    This function writes the input dataset—typically containing monthly fields
-    of dT/dP and dS/dP as a function of temperature—to disk, adding metadata.
+    """Write a dT/dP and dS/dP climatology to NetCDF, adding ``description``, ``generated_by`` and ``created_on``.
 
     Parameters
     ----------
     clim_ds : xr.Dataset
-        Dataset containing climatological temperature and salinity gradients.
-        Should include variables like 'dTdp', 'dSdp', and coordinate 'TEMP', 'month'.
+        Climatology with ``dTdp``, ``dSdp`` on (``month``, ``TEMP``).
     output_path : str or pathlib.Path
-        Destination file path for the NetCDF file.
-
-    Notes
-    -----
-    Adds metadata to the saved dataset:
-    - `description`: Short description of contents.
-    - `generated_by`: Marks source module (`verticalnn.rapid_interp`).
-    - `created_on`: ISO-formatted timestamp of when the file was written.
-
-    See Also
-    --------
-    verticalnn.rapid_interp.smooth_climatology : Smooths this dataset along the temperature axis.
-    verticalnn.rapid_interp.build_climatology : Creates the dataset to be saved.
-
+        Destination file.
     """
     output_path = pathlib.Path(output_path)
 
@@ -122,32 +81,19 @@ def save_climatology(clim_ds: xr.Dataset, output_path: str | pathlib.Path) -> No
 
 
 def smooth_climatology(clim_ds: xr.Dataset, window: int = 3) -> xr.Dataset:
-    """Apply rolling smoothing to vertical gradient climatology along the temperature axis.
-
-    This function smooths the dT/dP and dS/dP climatology fields using a centered
-    moving average along the temperature bins, applied independently for each month.
+    """Return the climatology smoothed by a centered running mean along TEMP, month by month.
 
     Parameters
     ----------
     clim_ds : xr.Dataset
-        Input climatology dataset with variables 'dTdp' and 'dSdp' on (month, TEMP) grid.
+        Climatology with ``dTdp`` and ``dSdp`` on (``month``, ``TEMP``).
     window : int, optional
-        Rolling window size (number of temperature bins), by default 3.
+        Window in temperature bins.
 
     Returns
     -------
     xr.Dataset
-        Smoothed climatology dataset with the same coordinates and attributes.
-
-    Notes
-    -----
-    Rolling averages are computed with `center=True` and `min_periods=1`, preserving edge values.
-    The smoothing is purely horizontal (along TEMP), not temporal.
-
-    See Also
-    --------
-    verticalnn.rapid_interp.save_climatology : saves smoothed output to disk.
-
+        Smoothed climatology with the same coordinates and attributes.
     """
     dTdp_smoothed = (
         clim_ds["dTdp"].rolling(TEMP=window, center=True, min_periods=1).mean()
@@ -176,49 +122,33 @@ def build_climatology(
     min_profiles_per_bin: int = 5,
     temp_bins: np.ndarray | None = None,
 ) -> xr.Dataset:
-    """Build a seasonal climatology of dT/dP and dS/dP as a function of temperature.
+    """Return monthly climatologies of dT/dP and dS/dP binned by temperature, from hydrographic profiles.
 
-    This function processes hydrographic profiles to compute monthly climatologies
-    of temperature and salinity vertical gradients. It bins gradients by temperature
-    and month, and returns an xarray.Dataset with `dTdp` and `dSdp` fields indexed by
-    temperature and time of year.
+    Profiles are interpolated to *standard_pressures* before the gradients are taken.
 
     Parameters
     ----------
     ds : xr.Dataset
-        Dataset containing temperature, salinity, pressure, and time variables.
+        Profiles with temperature, salinity, pressure and time.
     standard_pressures : np.ndarray
-        Vertical pressure grid [dbar] to interpolate profiles before gradient calculation.
+        Pressure grid [dbar].
     temp_key : str, optional
-        Variable name for Conservative Temperature, by default "CT".
+        Conservative Temperature variable.
     salt_key : str, optional
-        Variable name for Absolute Salinity, by default "SA".
+        Absolute Salinity variable.
     pres_key : str, optional
-        Variable name for Pressure, by default "PRESSURE".
+        Pressure variable.
     time_key : str, optional
-        Variable name for time coordinate, by default "TIME".
+        Time coordinate.
     min_profiles_per_bin : int, optional
-        Minimum number of valid profiles per (month, temp) bin to accept, by default 5.
+        Fewest profiles a (month, temperature) bin needs.
     temp_bins : np.ndarray, optional
-        Temperature bin edges for grouping (°C). If None, defaults to -2 to 35.5°C in 0.5°C bins.
+        Temperature bin edges (°C); default -2 to 35.5 °C in 0.5 °C bins.
 
     Returns
     -------
     xr.Dataset
-        Climatology dataset with 'dTdp' and 'dSdp' indexed by ('month', 'TEMP').
-
-    Notes
-    -----
-    - Interpolates all input profiles to `standard_pressures` before calculating gradients.
-    - Based on the physics-informed interpolation approach described in Johns et al. (2001).
-    - Original implementation adapted from Matlab code by T. Kanzow (2000).
-
-    See Also
-    --------
-    verticalnn.rapid_interp.smooth_climatology : Applies smoothing to output climatology.
-    verticalnn.rapid_interp.save_climatology : Saves climatology dataset to disk.
-    verticalnn.rapid_interp.interpolate_profiles : Uses this climatology for profile interpolation.
-
+        ``dTdp`` and ``dSdp`` on (``month``, ``TEMP``).
     """
     if temp_bins is None:
         temp_bins = np.arange(-2, 35.5, 0.5)  # typical ocean range
@@ -314,10 +244,9 @@ def extrapolate_boundary(
     dsdp_func,
     int_step: float = 20.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Extrapolate temperature and salinity profiles from a boundary point using climatological gradients.
+    """Integrate T and S from one observed point to *p_bound* along climatological gradients.
 
-    This function integrates vertical gradients of temperature (dT/dP) and salinity (dS/dP)
-    downward or upward from a single observed point to reach a specified pressure boundary.
+    Steps up or down by the sign of ``p_bound - P``.
 
     Parameters
     ----------
@@ -328,36 +257,17 @@ def extrapolate_boundary(
     P : float
         Starting pressure [dbar].
     p_bound : float
-        Target pressure to extrapolate to [dbar].
+        Pressure to extrapolate to [dbar].
     dtdp_func : function
-        Callable that returns dT/dP as a function of T.
+        dT/dP as a function of T.
     dsdp_func : function
-        Callable that returns dS/dP as a function of T.
+        dS/dP as a function of T.
     int_step : float, optional
-        Integration step size [dbar], by default 20.0.
+        Integration step [dbar].
 
     Returns
     -------
-    T_profile : np.ndarray
-        Extrapolated temperature profile.
-    S_profile : np.ndarray
-        Extrapolated salinity profile.
-    P_profile : np.ndarray
-        Corresponding pressure levels.
-
-    Notes
-    -----
-    This function integrates stepwise from the boundary point toward the pressure bound.
-    The step direction is automatically inferred from the sign of `(p_bound - P)`.
-
-    Based on the original Matlab routine `t_bound0.m` by T. Kanzow (2000).
-    Method described in Johns et al. (2001).
-
-    See Also
-    --------
-    verticalnn.rapid_interp.interpolate_internal : Used for interpolation between data points.
-    verticalnn.rapid_interp.interpolate_profiles : Combines extrapolation and interpolation.
-
+    T_profile, S_profile, P_profile : np.ndarray
     """
     # Handle degenerate case early
     if p_bound == P:
@@ -411,52 +321,28 @@ def interpolate_internal(
     dsdp_func,
     int_step: float = 20.0,
 ) -> tuple[np.ndarray, np.ndarray, np.ndarray]:
-    """Interpolate between observed data points using climatological vertical gradients.
+    """Fill between observed levels by integrating the gradients from above and below and blending the two linearly.
 
-    This function fills gaps between observed pressure levels by integrating temperature
-    and salinity gradients from both the upper and lower sensors and blending the results.
-    It implements the logic of the original `t_int0.m` routine by Kanzow (2000).
+    Duplicate pressures are removed from the output.
 
     Parameters
     ----------
     T : np.ndarray
-        Observed temperature values [°C].
+        Observed temperature [°C].
     S : np.ndarray
-        Observed salinity values [g/kg].
+        Observed salinity [g/kg].
     P : np.ndarray
-        Observed pressure values [dbar].
+        Observed pressure [dbar].
     dtdp_func : callable
-        Function that returns dT/dP given temperature.
+        dT/dP as a function of temperature.
     dsdp_func : callable
-        Function that returns dS/dP given temperature.
+        dS/dP as a function of temperature.
     int_step : float, optional
-        Pressure increment for integration [dbar], by default 20.0.
+        Integration step [dbar].
 
     Returns
     -------
-    np.ndarray
-        Interpolated temperature values between observations.
-    np.ndarray
-        Interpolated salinity values between observations.
-    np.ndarray
-        Corresponding pressure values.
-
-    Notes
-    -----
-    This function performs dual integration (from above and below) and blends the two
-    estimates using linear weighting. Duplicate pressure values are removed in the final output.
-
-    - Adapted from original Matlab function `t_int0.m`.
-    - Author: T. Kanzow, 4 April 2000.
-    - Part of the vertical interpolation scheme described in Johns et al. (2001):
-      "The Kuroshio east of Taiwan: Moored transport observations from the WOCE PCM-1 Array."
-      This version translated to Python and adapted for TEOS-10 Conservative Temperature and Absolute Salinity.
-
-    See Also
-    --------
-    verticalnn.rapid_interp.extrapolate_boundary : For extrapolation above or below the data range.
-    verticalnn.rapid_interp.interpolate_profiles : Applies this interpolation to all profiles in a dataset.
-
+    T, S, P : np.ndarray
     """
     innerT = []
     innerS = []
@@ -552,51 +438,33 @@ def interpolate_profiles(
     int_step: float = 20.0,
     extrapolate: bool = True,
 ) -> xr.Dataset:
-    """Interpolate sparse moored profiles onto a regular vertical grid using climatological gradients.
-
-    This function performs both interpolation between observed levels and extrapolation
-    beyond observed bounds using seasonal climatologies of dT/dP and dS/dP, following
-    the physics-informed method described by Johns et al. (2001) and originally implemented
-    in Matlab by T. Kanzow (2000).
+    """Interpolate sparse moored profiles onto a pressure grid with the climatological gradients.
 
     Parameters
     ----------
     ds : xr.Dataset
-        Input dataset containing sparse temperature, salinity, and pressure profiles.
+        Sparse temperature, salinity and pressure profiles.
     clim_ds : xr.Dataset
-        Climatology dataset with vertical gradients (variables: 'dTdp', 'dSdp') indexed by TEMP and month.
+        ``dTdp`` and ``dSdp`` on (``month``, ``TEMP``).
     temp_key : str, optional
-        Variable name for Conservative Temperature, by default "CT".
+        Conservative Temperature variable.
     salt_key : str, optional
-        Variable name for Absolute Salinity, by default "SA".
+        Absolute Salinity variable.
     pres_key : str, optional
-        Variable name for pressure, by default "PRES".
+        Pressure variable.
     time_key : str, optional
-        Variable name for profile time coordinate, by default "TIME".
+        Profile time coordinate.
     p_grid : np.ndarray, optional
-        Target vertical grid for output profiles [dbar], by default `np.arange(0, 5000, 20)`.
+        Output pressure grid [dbar]; default 0 to 5000 every 20.
     int_step : float, optional
-        Step size for vertical integration [dbar], by default 20.
+        Integration step [dbar].
     extrapolate : bool, optional
-        Whether to extrapolate above and below observed pressures, by default True.
+        Extrapolate above and below the sensors.
 
     Returns
     -------
     xr.Dataset
-        Interpolated dataset with gridded CT, SA, and SIGMA0 on the pressure grid.
-
-    Notes
-    -----
-    - Uses temperature-dependent vertical gradients from `clim_ds`.
-    - Combines logic of `con_tprof0.m`, `t_int0.m`, and `t_bound0.m` (Kanzow 2000).
-    - Final dataset includes derived potential density (SIGMA0) using TEOS-10.
-
-    See Also
-    --------
-    verticalnn.rapid_interp.build_climatology : Generates the dT/dP and dS/dP climatology.
-    verticalnn.rapid_interp.interpolate_internal : Fills gaps between sensors.
-    verticalnn.rapid_interp.extrapolate_boundary : Fills above/below observed range.
-
+        CT, SA and SIGMA0 (TEOS-10) on the pressure grid.
     """
     # Check if the climatology dataset has the required variables
     check_necessary_variables(clim_ds, vars=["dTdp", "dSdp"])
@@ -742,30 +610,25 @@ def plot_climatology(
     fig: Any = None,
     ax: Any = None,
 ) -> tuple[Any, Any]:
-    """Plot the seasonal climatology of dT/dP or dS/dP, optionally with a smoothed overlay.
-
-    Lives here because it visualises the climatological gradient field this module
-    builds. Follows the composable ``fig=None, ax=None`` convention.
+    """Plot the seasonal climatology of dT/dP or dS/dP, with an optional smoothed overlay over the raw in grey.
 
     Parameters
     ----------
     clim_ds : xarray.Dataset
-        Raw climatology dataset with ``dTdp`` and/or ``dSdp``.
+        Climatology with ``dTdp`` and/or ``dSdp``.
     var : str, optional
-        Variable to plot (``"dTdp"`` or ``"dSdp"``). Default ``"dTdp"``.
+        ``"dTdp"`` or ``"dSdp"``.
     clim_ds_smoothed : xarray.Dataset, optional
-        Smoothed climatology dataset to overlay. When given, the raw climatology
-        is drawn in grey behind it. Default None.
+        Smoothed climatology to overlay.
     fig : matplotlib.figure.Figure, optional
-        Existing figure to draw on; a new one is created when None.
+        Figure to draw on.
     ax : matplotlib.axes.Axes, optional
-        Existing axes to draw on; new axes are created when None.
+        Axes to draw on.
 
     Returns
     -------
     tuple of (Figure, Axes)
         The figure and axes drawn on.
-
     """
     if var not in clim_ds:
         raise ValueError(f"{var} not found in climatology dataset.")
@@ -826,25 +689,20 @@ def plot_climatology(
         return fig, ax
 
 
+# Adapted from a helper by Callum Rollo.
 def check_necessary_variables(ds: xr.Dataset, vars: list) -> None:
-    """Check that all required variables are present in a dataset.
+    """Raise KeyError unless every variable in *vars* is in *ds*.
 
     Parameters
     ----------
-    ds: xarray.Dataset
-        Dataset that should be checked
-    vars: list
-        List of variables
+    ds : xarray.Dataset
+        The dataset.
+    vars : list
+        Required variable names.
 
     Raises
     ------
-    KeyError:
-        Raises an error if all vars not present in ds
-
-    Notes
-    -----
-    Original Author: Callum Rollo
-
+    KeyError
     """
     missing_vars = set(vars).difference(set(ds.variables))
     if missing_vars:
@@ -855,24 +713,16 @@ def check_necessary_variables(ds: xr.Dataset, vars: list) -> None:
 def get_dims(  # noqa: C901
     ds_gridded: xr.Dataset,
 ) -> tuple:
-    """Extract pressure key, time key, and their dimensions from a dataset.
+    """Return the pressure key, time key, and their dimensions of a gridded dataset (None where absent).
 
     Parameters
     ----------
     ds_gridded : xarray.Dataset
-        Dataset containing the variables and dimensions.
+        The dataset.
 
     Returns
     -------
-    pres_key : str or None
-        Key for the pressure (or depth) variable; None if not found.
-    time_key : str
-        Key for the time variable.
-    pres_dim : str or None
-        Dimension associated with the pressure variable; None if not found.
-    time_dim : str or None
-        Dimension associated with the time variable.
-
+    pres_key, time_key, pres_dim, time_dim : str or None
     """
     if isinstance(ds_gridded, xr.DataArray):
         ds_gridded = ds_gridded.to_dataset()
@@ -930,12 +780,12 @@ def get_dims(  # noqa: C901
 
 
 def get_time_key(ds: xr.Dataset) -> str:
-    """Return the name of the time coordinate or variable in an xarray.Dataset.
+    """Return the name of a dataset's time coordinate or variable.
 
     Parameters
     ----------
     ds : xarray.Dataset
-        The dataset to inspect.
+        The dataset.
 
     Returns
     -------
@@ -945,8 +795,7 @@ def get_time_key(ds: xr.Dataset) -> str:
     Raises
     ------
     ValueError
-        If no time dimension or coordinate is found.
-
+        No time dimension or coordinate.
     """
     # Common time names to check
     time_candidates = ["TIME", "time", "Time", "DATETIME", "datetime", "date"]

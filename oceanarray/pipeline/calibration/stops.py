@@ -1,25 +1,18 @@
-"""Reduce one dip's bottle stops to the number a correction applies, per variable.
+"""Reduce one dip's bottle stops (``instrument − CTD``) to one offset or AN31 slope per variable.
 
-caldip gives, for each instrument and bottle stop, the instrument and CTD values and their
-difference (``instrument − CTD``). This module chooses which stops count and reduces them to
-one offset — or, for conductivity, one Sea-Bird AN31 slope — per dip. Combining the two dips
-of a deployment and applying the result happen elsewhere.
-
-Two schemes (the mooring YAML ``caldip.scheme``):
+Schemes (the mooring YAML ``caldip.scheme``):
 
 ``standard``
-    temperature: the offset at the deepest usable stop; conductivity: the AN31 slope through
-    the origin over the deep, stable stops; pressure: the mean offset at the stops near the
-    deployment pressure.
+    temperature: offset at the deepest usable stop; conductivity: AN31 slope through the
+    origin over the deep, stable stops; pressure: mean offset at stops near the deployment
+    pressure.
 ``rapid``
-    reproduces the RAPID MicroCAT processing: temperature and conductivity offsets averaged
-    over a deep pressure interval after interpolating the stop differences onto a 20-dbar
-    grid; pressure interpolated to the deployment pressure, refused when that is deeper than
-    the cast.
+    as the RAPID MicroCAT processing: T and C offsets averaged over a deep pressure interval
+    on a 20-dbar grid; pressure interpolated to the deployment pressure, refused when that is
+    deeper than the cast.
 
-Every function works on one instrument's record
-(:func:`~oceanarray.pipeline.calibration.caldip.instrument_record`) and returns a
-:class:`Reduction` — with ``value`` NaN and a ``reason`` when the dip cannot give one.
+Each function returns a :class:`Reduction`, ``value`` NaN with a ``reason`` when the dip
+cannot give one.
 """
 
 from __future__ import annotations
@@ -67,28 +60,25 @@ class Reduction:
     variable : str
         ``"temperature"``, ``"conductivity"`` or ``"pressure"``.
     kind : str
-        ``"offset"`` (subtract it) or ``"slope"`` (multiply by it).
+        ``"offset"`` (subtract) or ``"slope"`` (multiply).
     value : float
-        The offset (variable units, ``instrument − CTD``) or the slope (dimensionless);
-        NaN when the dip gives none.
+        Offset (variable units) or slope; NaN when the dip gives none.
     rule : str
-        The rule that produced it, in words, for the provenance attributes.
+        The rule that produced it, in words.
     stop_pressures : tuple of float
         CTD pressure (dbar) of each stop used.
     n : int
         Number of stops used.
     sigma : float
-        Standard error of a slope (NaN for an offset, or a slope from one stop).
+        Standard error of a slope (NaN otherwise or from one stop).
     residual : float
-        RMS of ``β − slope·α`` over the stops used (NaN for an offset).
+        RMS of ``β − slope·α`` (NaN for an offset).
     reason : str
         Why ``value`` is NaN; empty when it is not.
     source_tracking_id : str
         ``tracking_id`` of the caldip cast.
     extra : dict
-        Further facts for the provenance attributes (e.g. the conductivity range of the
-        stops a slope was fitted over).
-
+        Further provenance facts.
     """
 
     variable: str
@@ -112,11 +102,7 @@ class Reduction:
 def usable_stops(record: xr.Dataset, variable: str) -> np.ndarray:
     """Return a mask of the stops usable for one variable.
 
-    A stop is usable when its difference and CTD pressure are finite and its caldip flag says
-    the comparison exists: ``ok`` — and, in a schema-1 cast, also ``flagged``, which there
-    only means the instrument reads off by more than caldip's acceptance tolerance (what a
-    correction is for). ``no_data``, ``missing`` and ``unknown`` stops are not used. Whether
-    the water at a stop was stable enough is decided separately (:func:`stable_stops`).
+    Usable: finite difference and pressure, flag ``ok`` (or schema-1 ``flagged``, meaning only out of tolerance).
 
     Parameters
     ----------
@@ -129,7 +115,6 @@ def usable_stops(record: xr.Dataset, variable: str) -> np.ndarray:
     -------
     numpy.ndarray of bool
         One entry per stop.
-
     """
     stem = STEMS[variable]
     flag = np.asarray(record[f"{stem}_flag"].values)
@@ -148,12 +133,9 @@ def _schema(record: xr.Dataset) -> int:
 
 
 def stable_stops(record: xr.Dataset, variable: str) -> tuple[np.ndarray, str]:
-    """Return the usable stops where the CTD saw stable water, and the rule in words.
+    """Return the usable stops where ``ctd_<var>_std`` ≤ :data:`STABLE_CTD_STD`, and the rule in words.
 
-    A stop counts when the CTD's standard deviation there (``ctd_<var>_std``) is at most
-    :data:`STABLE_CTD_STD` for the variable. Pressure has no stability test. A cast without
-    ``ctd_<var>_std`` (caldip schema 1) cannot be tested: every usable stop counts, and the
-    rule says so.
+    Pressure has no test; a schema-1 cast (no std) counts every usable stop and says so.
 
     Parameters
     ----------
@@ -165,8 +147,7 @@ def stable_stops(record: xr.Dataset, variable: str) -> tuple[np.ndarray, str]:
     Returns
     -------
     tuple of (numpy.ndarray of bool, str)
-        The stop mask and the stability rule applied (empty for pressure).
-
+        The stop mask and the rule (empty for pressure).
     """
     ok = usable_stops(record, variable)
     if variable not in STABLE_CTD_STD:
@@ -184,17 +165,16 @@ def through_origin_slope(
 ) -> tuple[float, float, float]:
     """Return the Sea-Bird AN31 slope ``β ≈ s·α``, its standard error and the RMS residual.
 
-    ``s = Σ w·α·β / Σ w·α²``; with ``r = β − s·α``,
-    ``σ_s = √(Σ w·r² / (n − 1) / Σ w·α²)`` (NaN for one point).
+    ``s = Σ w·α·β / Σ w·α²``; ``σ_s = √(Σ w·r² / (n − 1) / Σ w·α²)`` (NaN for one point).
 
     Parameters
     ----------
     alpha : numpy.ndarray
-        Instrument values (AN31's α).
+        Instrument values.
     beta : numpy.ndarray
-        Reference values (AN31's β).
+        Reference values.
     weights : numpy.ndarray or None, optional
-        Per-point weights; equal weights when ``None``.
+        Per-point weights; equal when ``None``.
 
     Returns
     -------
@@ -210,7 +190,6 @@ def through_origin_slope(
     ... )
     >>> round(s, 6)
     1.000138
-
     """
     alpha = np.asarray(alpha, dtype=float)
     beta = np.asarray(beta, dtype=float)
@@ -256,13 +235,12 @@ def deepest_offset(record: xr.Dataset, variable: str) -> Reduction:
     record : xarray.Dataset
         One instrument's record.
     variable : str
-        The variable; ``"temperature"`` under ``standard``.
+        The variable.
 
     Returns
     -------
     Reduction
         The offset, or NaN with ``reason``.
-
     """
     ok, stability = stable_stops(record, variable)
     rule = "offset at the deepest stable stop" + (
@@ -290,11 +268,7 @@ def deepest_offset(record: xr.Dataset, variable: str) -> Reduction:
 
 
 def conductivity_stops(record: xr.Dataset) -> tuple[np.ndarray, str]:
-    """Return the deep, stable conductivity stops (``standard``) and the rule that chose them.
-
-    Of the stable stops (:func:`stable_stops`): those deeper than :data:`DEEP_STOP_DBAR` when at
-    least two qualify, otherwise those deeper than :data:`SHALLOWEST_STOP_DBAR`; never
-    shallower.
+    """Return the stable stops below :data:`DEEP_STOP_DBAR` (if two), else below :data:`SHALLOWEST_STOP_DBAR`, and the rule.
 
     Parameters
     ----------
@@ -304,8 +278,7 @@ def conductivity_stops(record: xr.Dataset) -> tuple[np.ndarray, str]:
     Returns
     -------
     tuple of (numpy.ndarray of bool, str)
-        The stop mask (all False when none qualify) and the rule, in words.
-
+        The stop mask (all False when none qualify) and the rule.
     """
     ok, stability = stable_stops(record, "conductivity")
     press = np.asarray(record["ctd_press"].values, dtype=float)
@@ -318,10 +291,7 @@ def conductivity_stops(record: xr.Dataset) -> tuple[np.ndarray, str]:
 
 
 def conductivity_slope(record: xr.Dataset) -> Reduction:
-    """Return the AN31 conductivity slope over the deep, stable stops (``standard``).
-
-    The fit is through the origin, weighted by ``N / cond_std²`` where every stop used has a
-    positive ``cond_std`` (equal weights otherwise).
+    """Return the AN31 conductivity slope over the deep, stable stops, weighted ``N / cond_std²`` when all are positive.
 
     Parameters
     ----------
@@ -331,8 +301,7 @@ def conductivity_slope(record: xr.Dataset) -> Reduction:
     Returns
     -------
     Reduction
-        ``kind="slope"``; NaN with ``reason`` when no stop qualifies.
-
+        ``kind="slope"``.
     """
     stops, rule = conductivity_stops(record)
     rule = f"AN31 slope through the origin over {rule}"
@@ -369,10 +338,7 @@ def conductivity_slope(record: xr.Dataset) -> Reduction:
 
 
 def conductivity_offset(record: xr.Dataset) -> Reduction:
-    """Return the mean conductivity offset over the deep, stable stops.
-
-    The offset alternative to :func:`conductivity_slope` (a ``mean`` or ``ramp`` override
-    under ``standard``), over the same stops.
+    """Return the mean conductivity offset over the deep, stable stops (a ``mean`` or ``ramp`` override).
 
     Parameters
     ----------
@@ -383,7 +349,6 @@ def conductivity_offset(record: xr.Dataset) -> Reduction:
     -------
     Reduction
         The offset, or NaN with ``reason`` when no stop qualifies.
-
     """
     stops, rule = conductivity_stops(record)
     rule = f"mean offset over {rule}"
@@ -409,23 +374,19 @@ def conductivity_offset(record: xr.Dataset) -> Reduction:
 
 
 def pressure_offset(record: xr.Dataset, deployment_pressure: float) -> Reduction:
-    """Return the mean pressure offset near the deployment pressure (``standard``).
-
-    The stops within :data:`PRESSURE_WINDOW_DBAR` of ``deployment_pressure`` are averaged;
-    with none, the nearest usable stop is used.
+    """Return the mean pressure offset within :data:`PRESSURE_WINDOW_DBAR` of deployment, else at the nearest stop.
 
     Parameters
     ----------
     record : xarray.Dataset
         One instrument's record.
     deployment_pressure : float
-        The instrument's deployment pressure (dbar).
+        Deployment pressure (dbar).
 
     Returns
     -------
     Reduction
         The offset, or NaN with ``reason``.
-
     """
     rule = f"mean offset at the stops within {PRESSURE_WINDOW_DBAR:g} dbar of {deployment_pressure:g} dbar"
     ok = usable_stops(record, "pressure")
@@ -457,10 +418,7 @@ def rapid_depth_average(
 ) -> Reduction:
     """Return the offset averaged over a deep pressure interval (``rapid`` T and C).
 
-    As RAPID's ``microcat_insitu_cal.m``: the stop differences are interpolated linearly in
-    CTD pressure onto a :data:`RAPID_GRID_DBAR` grid spanning ``interval``, the deepest
-    stop's difference held for :data:`RAPID_EXTEND_DBAR` below it, and averaged over the grid
-    points the stops cover.
+    As ``microcat_insitu_cal.m``: differences on a :data:`RAPID_GRID_DBAR` grid, the deepest held :data:`RAPID_EXTEND_DBAR` below.
 
     Parameters
     ----------
@@ -469,14 +427,12 @@ def rapid_depth_average(
     variable : str
         ``"temperature"`` or ``"conductivity"``.
     interval : tuple of float or None, optional
-        ``(p_lo, p_hi)`` in dbar; default the deepest :data:`RAPID_INTERVAL_DBAR` of the
-        cast's usable stops.
+        ``(p_lo, p_hi)`` dbar; default the deepest :data:`RAPID_INTERVAL_DBAR` of the stops.
 
     Returns
     -------
     Reduction
         The offset, or NaN with ``reason``.
-
     """
     ok = usable_stops(record, variable)
     if not ok.any():
@@ -531,25 +487,21 @@ def rapid_depth_average(
 def rapid_pressure_at_depth(
     record: xr.Dataset, deployment_pressure: float
 ) -> Reduction:
-    """Return the pressure offset interpolated to the deployment pressure (``rapid``).
+    """Return the pressure offset interpolated linearly to the deployment pressure (``rapid``).
 
-    As RAPID's ``microcat_insitu_cal.m``: linear in CTD pressure between stops, the deepest
-    stop's offset held :data:`RAPID_EXTEND_DBAR` below it. A deployment pressure deeper than
-    that is refused — a cubic fit through the stops swings too far below the cast — with the
-    value it would have given recorded in the ``reason``.
+    Beyond :data:`RAPID_EXTEND_DBAR` below the deepest stop it is refused (a cubic swings too far), the value given in ``reason``.
 
     Parameters
     ----------
     record : xarray.Dataset
         One instrument's record.
     deployment_pressure : float
-        The instrument's deployment pressure (dbar).
+        Deployment pressure (dbar).
 
     Returns
     -------
     Reduction
         The offset, or NaN with ``reason``.
-
     """
     rule = f"RAPID: offset interpolated to {deployment_pressure:g} dbar"
     ok = usable_stops(record, "pressure")
@@ -605,24 +557,21 @@ def reduce_dip(
     variable : str
         ``"temperature"``, ``"conductivity"`` or ``"pressure"``.
     scheme : str, optional
-        ``"standard"`` (default) or ``"rapid"``.
+        ``"standard"`` or ``"rapid"``.
     deployment_pressure : float or None, optional
-        The instrument's deployment pressure (dbar); needed for pressure.
+        Deployment pressure (dbar); needed for pressure.
     slope : bool, optional
-        Conductivity under ``standard`` only: the AN31 slope (default) or, when ``False``,
-        the mean offset over the same stops (a ``mean`` / ``ramp`` override).
+        ``standard`` conductivity: the AN31 slope, or the mean offset when ``False``.
 
     Returns
     -------
     Reduction
-        See the module docstring for the rule each scheme uses.
+        The correction; the module docstring gives each scheme's rule.
 
     Raises
     ------
     ValueError
-        If the variable or scheme is unknown, or pressure is asked for without a
-        deployment pressure.
-
+        Unknown variable or scheme, or pressure without a deployment pressure.
     """
     if variable not in STEMS:
         msg = f"unknown caldip variable {variable!r}"

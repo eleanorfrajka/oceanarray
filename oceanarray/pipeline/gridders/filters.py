@@ -8,31 +8,23 @@ import numpy as np
 def filter_sigma_tukey(
     data: np.ndarray, window_samples: int, alpha: float = 0.5
 ) -> np.ndarray:
-    """Apply a Tukey moving-average filter along axis=1 (time), NaN-aware.
+    """Apply a NaN-aware Tukey moving average along axis 1 (time).
 
-    Uses a finite-weight convolution: each output point is the weighted mean
-    of the finite values within the window, so NaN gaps never contaminate
-    adjacent points.  Output is set to NaN where fewer than 10 % of the
-    window weights are finite (edges of large data gaps).
+    Each point is the weighted mean of the finite values in the window, so gaps never spread; NaN under 10 % weight.
 
     Parameters
     ----------
     data : np.ndarray
-        2-D array with shape ``(n_pressure, n_time)``.  NaN marks missing
-        values.
+        ``(n_pressure, n_time)``, NaN for missing.
     window_samples : int
-        Length of the Tukey window in samples.  Values < 3 or ≥ n_time
-        return a copy of *data* unchanged.
+        Window length; < 3 or ≥ n_time returns a copy.
     alpha : float, optional
-        Shape parameter of the Tukey window in ``[0, 1]`` (default 0.5).
-        ``alpha=0`` is a rectangular window; ``alpha=1`` is a Hann window.
+        Tukey shape in ``[0, 1]``: 0 rectangular, 1 Hann.
 
     Returns
     -------
     np.ndarray
-        Smoothed array with the same shape as *data*.  Rows that are entirely
-        NaN are returned unchanged.
-
+        Same shape; all-NaN rows unchanged.
     """
     from scipy.signal import convolve
     from scipy.signal.windows import tukey

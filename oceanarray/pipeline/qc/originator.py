@@ -1,10 +1,7 @@
 """Originator QC flags translated to oceanarray's flag table by meaning.
 
-An originator's flag variable pairs ``flag_values`` with ``flag_meanings``; the
-number on a sample only finds its word, and the word is looked up in one vocabulary
-(:mod:`oceanarray.originator_flags`) to give our flag. Two originators that
-use 3 for different things are therefore never confused, and a word we do not know
-is never guessed: its samples are written 0 (unknown) with a warning.
+A sample's number finds its word in ``flag_meanings``, and the word, looked up in
+:mod:`oceanarray.originator_flags`, gives our flag; an unknown word is 0, with a warning.
 """
 
 from __future__ import annotations
@@ -23,31 +20,13 @@ from oceanarray.originator_flags import MAPPED_SUFFIX, dictionary
 log = logging.getLogger(__name__)
 
 
+# An unlisted number or an unknown or unmapped word is 0 (unknown), so mask_flags never
+# acts on a meaning we do not know; one WARNING gives the counts. Two originators using 3
+# for different things are never confused.
 def _translate(
     flag_var: xr.DataArray, *, label: str = ""
 ) -> tuple[np.ndarray, list[tuple[int, str, int | None]], dict[int, int]]:
-    """Translate an originator flag variable to our flags.
-
-    A sample whose number the file does not list, or whose word is unknown or
-    unmapped, is written 0 (unknown), so ``mask_flags`` can never act on a meaning
-    we do not know; one WARNING gives the counts.
-
-    Parameters
-    ----------
-    flag_var : xarray.DataArray
-        The ``<var>_qc_originator`` variable (int, the originator's numbers).
-    label : str, optional
-        Names the instrument and variable in the warning.
-
-    Returns
-    -------
-    flags : numpy.ndarray
-        Our flags, int8, the shape of *flag_var*.
-    entries : list of (int, str, int or None)
-        The dictionary (:func:`~oceanarray.originator_flags.dictionary`).
-    counts : dict of int to int
-        Samples per originator number found on the data.
-    """
+    """Translate an originator flag variable to our flags; return ``(flags, entries, counts)``."""
     raw = np.asarray(flag_var.values)
     entries = dictionary(flag_var)
     lut = {num: ours for num, _, ours in entries if ours is not None}
@@ -75,19 +54,7 @@ def _translate(
 
 
 def _entries_text(entries: list[tuple[int, str, int | None]]) -> str:
-    """Return a dictionary as text: ``"3 appears_probably_bad -> 3; ..."``.
-
-    Parameters
-    ----------
-    entries : list of (int, str, int or None)
-        From :func:`~oceanarray.originator_flags.dictionary`.
-
-    Returns
-    -------
-    str
-        One ``"<number> <word> -> <ours>"`` per entry (``-> 0 (unknown word)`` for an
-        untranslated one), or ``"none"`` when there are no entries.
-    """
+    """Return a dictionary as text, ``"3 appears_probably_bad -> 3; ..."``, or ``"none"``."""
     if not entries:
         return "none"
     return "; ".join(
@@ -97,24 +64,7 @@ def _entries_text(entries: list[tuple[int, str, int | None]]) -> str:
 
 
 def _add_mapped(ds: xr.Dataset, *, label: str = "") -> tuple[xr.Dataset, str | None]:
-    """Write ``<var>_qc_originator_mapped`` beside every ``<var>_qc_originator``.
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        An instrument file at stage 3.
-    label : str, optional
-        Names the instrument in warnings and history.
-
-    Returns
-    -------
-    ds : xarray.Dataset
-        *ds* with the translated flags (our table) and, on each, the originator's
-        words, the dictionary and its counts; ``originator_flag_meanings = "none"``
-        as a global attribute when the file has no originator flags.
-    note : str or None
-        The history clause (counts per originator -> ours), None with no flags.
-    """
+    """Write ``<var>_qc_originator_mapped`` beside every ``<var>_qc_originator``; return *ds* and the history note."""
     found = [v for v in ds.data_vars if str(v).endswith("_qc_originator")]
     if not found:
         ds.attrs["originator_flag_meanings"] = "none"

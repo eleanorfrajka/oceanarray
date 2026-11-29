@@ -1,14 +1,13 @@
 """Stage 3: pressure interpolation and QARTOD QC; writes ``_stage3.nc`` for every instrument.
 
-Pressure is interpolated for instruments without it, or whose pressure the YAML marks
-bad (``pressure_qc: 3`` or more): from the nearest source within ``HAB_THRESHOLD``,
-else bracketing sources above and below, else extrapolated (with a warning); flagged 8.
-Gross-range (``parameters.QC_GROSS_RANGE``, YAML ``qc_ranges``) and spike
-(``parameters.QC_SPIKE``, ``qc_spike``) tests follow, mooring-level YAML overridden by
-the instrument's entry. Flags merge as 9 > 4 > 3 > 8 > 2 > 1, so interpolated pressure
-that fails a range test is 4.
+Missing or bad pressure is interpolated from neighbours (flag 8), then gross-range and
+spike tests run; flags merge as 9 > 4 > 3 > 8 > 2 > 1.
 """
 
+# Pressure is interpolated where missing or YAML-marked bad (pressure_qc ≥ 3): the nearest
+# source within HAB_THRESHOLD, else bracketing sources, else extrapolated with a warning.
+# Gross-range (QC_GROSS_RANGE, YAML qc_ranges) and spike (QC_SPIKE, qc_spike) settings: the
+# instrument's entry overrides the mooring's. Interpolated pressure failing a range test is 4.
 from __future__ import annotations
 
 import datetime
@@ -80,26 +79,7 @@ def _originator_salinity(ds: xr.Dataset) -> xr.DataArray | None:
 def _keep_originator_salinity(
     ds: xr.Dataset, theirs: xr.DataArray
 ) -> tuple[xr.Dataset, str]:
-    """Keep the originator's salinity as ``salinity_originator``; return a history note.
-
-    The originator's description of its salinity (``originator_salinity_*`` on the
-    sensor record since stage 1) moves back onto ``salinity_originator``, which it
-    describes, and off the record.
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        The stage-3 dataset, with oceanarray's ``salinity`` computed.
-    theirs : xarray.DataArray
-        The file's ``salinity`` before it was recomputed.
-
-    Returns
-    -------
-    ds : xarray.Dataset
-        *ds* with ``salinity_originator``.
-    note : str
-        The history line: the median and largest difference, ours minus theirs.
-    """
+    """Move the originator's salinity and its description to ``salinity_originator``; return *ds* and a history note."""
     from oceanarray.pipeline import sensors
 
     attrs = {
@@ -529,13 +509,9 @@ PROCESSING_LEVEL_QC = "Ranges applied, bad data flagged"
 PROCESSING_LEVEL_INTERPOLATED = "Data interpolated"
 
 
+# Pressure with any interpolated value (8) says so instead of "range-tested".
 def _set_processing_level(ds: xr.Dataset) -> None:
-    """Write ``processing_level`` (OceanSITES reference table 3) on each QC'd variable.
-
-    A variable with its own ``<var>_qc`` was range-tested and flagged; pressure
-    with any interpolated value (8) says so instead. The originator's level, when
-    the file had one, stays in ``originator_processing_level``.
-    """
+    """Write ``processing_level`` (OceanSITES table 3) on each QC'd variable, keeping the originator's aside."""
     for name in list(ds.data_vars):
         if f"{name}_qc" not in ds.data_vars or ds[name].dtype.kind not in "fiu":
             continue
@@ -554,33 +530,28 @@ def stage3(
 ) -> dict[str, xr.Dataset]:
     """Apply pressure interpolation, QC, coordinate rotation and derived variables to a mooring.
 
-    Pure function over datasets: no file I/O. Pressure is interpolated onto
-    instruments that lack it (or whose pressure the mooring YAML flags bad) from the
-    mooring's other instruments, so the whole mooring is processed together.
+    Pure function, no file I/O; the whole mooring goes together because pressure is borrowed between instruments.
 
     Parameters
     ----------
     datasets : dict of str to xarray.Dataset
-        Stage-2 datasets keyed by cleaned serial, as :func:`read_mooring` returns them.
+        Stage-2 datasets keyed by cleaned serial.
     mooring_dict : dict
         The loaded mooring YAML.
     caldip_dir : str or None, optional
-        Calibration-dip directory. The correction is not yet implemented: supplying it
-        leaves the science data unchanged and stamps ``caldip_applied`` on each output.
+        Calibration-dip directory; not yet applied, only stamps ``caldip_applied``.
     mooring : dict, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
     Returns
     -------
     dict of str to xarray.Dataset
-        Stage-3 datasets keyed by serial, each marked ``processing_stage = 3`` and
-        holding the values its file will hold, so each equals its file read back.
-        Entries marked ``skip`` or without ``hab`` are left out.
+        Stage-3 datasets keyed by serial, each equal to its file read back (``skip`` or no ``hab`` left out).
 
     Raises
     ------
     oceanarray.exceptions.StageError
-        If any dataset is not at stage 2.
+        A dataset is not at stage 2.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.stage3(mooring=)", mooring_dict, mooring, required="mooring_dict"
@@ -627,21 +598,12 @@ class Stage3Processor:
         *,
         proc_dir: str,
     ) -> None:
-        """Apply QC flags, coordinate rotation, and derived variables to mooring data.
-
-        Reads stage2 CF-NetCDF files and applies: QARTOD gross-range and spike QC
-        flags for scalar sensors; pressure interpolation for instruments that lack a
-        pressure sensor; BEAM→XYZ→ENU coordinate rotation for Aquadopp current meters
-        (using the instrument T matrix and heading/pitch/roll); and magnetic declination
-        correction so velocities are referenced to true north.  Writes
-        ``{mooring}_{serial}_stage3.nc``.
+        """Set the cruise-level processed directory (``/{mooring}/`` is appended).
 
         Parameters
         ----------
         proc_dir : str
-            Cruise-level processed output directory. The pipeline appends
-            ``/{mooring}/`` internally (see :meth:`oceanarray.Paths.mooring_dir`).
-
+            Cruise-level processed output directory.
         """
         from oceanarray import _deprecated
 
@@ -657,16 +619,9 @@ class Stage3Processor:
         dry_run: bool = False,
         caldip_dir: str | None = None,
     ) -> bool:
-        """Run Stage 3 QC and pressure interpolation for all instruments on a mooring.
+        """Run stage 3 for all instruments on a mooring.
 
-        ``caldip_dir`` is the entry point for the planned front-of-Stage-3 calibration-dip
-        correction. It is **not yet implemented** (:mod:`oceanarray.pipeline.calibration` is a
-        stub): supplying it logs a warning and continues, so the science data is unchanged, but
-        each output stamps a ``caldip_applied`` attribute recording that only the stub ran, so
-        the first real correction is visible as a change in that attribute. A caldip request
-        also reprocesses existing ``_stage3.nc`` outputs (like ``force``) so the marker reaches
-        every instrument, not only freshly-written ones. ``None`` (the default) leaves the
-        output exactly as before.
+        *caldip_dir* is a stub: data unchanged, ``caldip_applied`` stamped, and existing outputs reprocessed as with *force*.
         """
         proc_dir = paths.Paths(proc_dir=self._proc_dir).mooring_dir(mooring_name)
         if not proc_dir.exists():

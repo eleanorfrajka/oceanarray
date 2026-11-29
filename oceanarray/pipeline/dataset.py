@@ -17,22 +17,19 @@ OLD_GRID_ATTR_NAMES: dict[str, str] = {
 
 
 def drop_all_zero_vars(ds: xr.Dataset, prefixes: list[str]) -> xr.Dataset:
-    """Drop variables whose finite values are all zero.
+    """Drop variables starting with one of *prefixes* whose finite values are all zero (or none).
 
     Parameters
     ----------
     ds : xr.Dataset
         Dataset to filter.
     prefixes : list of str
-        Variable name prefixes to check (e.g. ``["amplitude_beam", "analog_input_"]``).
-        Any variable whose name starts with one of these prefixes and whose
-        finite values are all zero (or has no finite values) is dropped.
+        Name prefixes, e.g. ``["amplitude_beam", "analog_input_"]``.
 
     Returns
     -------
     xr.Dataset
-        Dataset with all-zero prefix-matched variables removed.
-
+        *ds* without the all-zero prefix-matched variables.
     """
     to_drop = []
     for vname in ds.data_vars:
@@ -48,21 +45,19 @@ def drop_all_zero_vars(ds: xr.Dataset, prefixes: list[str]) -> xr.Dataset:
 def time_axis(start: np.datetime64, end: np.datetime64, dt_seconds: int) -> np.ndarray:
     """Return the steps of *dt_seconds* that are whole multiples of it within a window.
 
-    Whole multiples of the step since the Unix epoch (on the hour at 3600 s), so a
-    mooring's stack and the stacks of every deployment of one site share their
-    steps; ``concat`` joins them on this axis.
+    Multiples since the Unix epoch, so every deployment of a site shares its steps for ``concat``.
 
     Parameters
     ----------
     start, end : numpy.datetime64
         The window, both ends included.
     dt_seconds : int
-        The step in seconds.
+        The step [s].
 
     Returns
     -------
     numpy.ndarray
-        ``datetime64[ns]`` steps; empty when no whole step falls in the window.
+        ``datetime64[ns]`` steps; empty when none fits.
     """
     step_ns = int(dt_seconds) * 1_000_000_000
     start_ns = int(np.datetime64(start, "ns").astype(np.int64))
@@ -75,18 +70,17 @@ def time_axis(start: np.datetime64, end: np.datetime64, dt_seconds: int) -> np.n
 
 
 def time_step_seconds(ds: xr.Dataset) -> float:
-    """Return a stack or grid file's time step in seconds.
+    """Return a stack or grid file's time step [s]: its ``dt_seconds``, else the median step, else NaN.
 
     Parameters
     ----------
     ds : xarray.Dataset
-        A stack or grid dataset with a ``time`` axis.
+        A stack or grid with a ``time`` axis.
 
     Returns
     -------
     float
-        The ``dt_seconds`` attribute when the file has a numeric one, else the median step
-        of its time axis; NaN when it has neither (fewer than two times).
+        The step in seconds, NaN with fewer than two times and no ``dt_seconds``.
     """
     try:
         return float(ds.attrs["dt_seconds"])
@@ -99,18 +93,17 @@ def time_step_seconds(ds: xr.Dataset) -> float:
 
 
 def canonical_grid_attrs(attrs: Mapping[str, Any]) -> dict[str, Any]:
-    """Return a grid file's global attributes under their names since 0.7.0.
+    """Return a copy of grid attributes with :data:`OLD_GRID_ATTR_NAMES` renamed (since 0.7.0) unless taken.
 
     Parameters
     ----------
     attrs : Mapping
-        The global attributes of a grid or site grid, of any version.
+        Global attributes of a grid or site grid, any version.
 
     Returns
     -------
     dict
-        A copy of *attrs* with each name in :data:`OLD_GRID_ATTR_NAMES` renamed,
-        unless the new name is already there.
+        A copy of *attrs* with the old names renamed.
     """
     out = dict(attrs)
     for old, new in OLD_GRID_ATTR_NAMES.items():

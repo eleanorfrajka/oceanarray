@@ -128,34 +128,31 @@ def export(
 ) -> list[Path]:
     """Write a mooring's stage-3 files and grid as OceanSITES 1.4 files.
 
-    Each instrument's stage-3 file becomes a deployment data file and the grid a
-    gridded file (see :func:`oceanarray.pipeline.oceansites.to_oceansites`).  An
-    instrument whose stage-3 file is missing or cannot be converted is reported
-    and left out; the others are written.
+    Each stage-3 file becomes a deployment data file and the grid a gridded file
+    (:func:`oceanarray.pipeline.oceansites.to_oceansites`). An instrument that is missing
+    or cannot be converted is reported and left out.
 
     Parameters
     ----------
     mooring_path : str or os.PathLike
-        The ``*.mooring.yaml``; it must carry ``platform_code``.
+        The ``*.mooring.yaml``, with ``platform_code``.
     paths : oceanarray.Paths
-        Where the files are: the stage-3 files and grid in ``paths.mooring_dir(name)``,
-        the OceanSITES files written to ``paths.export_dir``.
+        Stage-3 files and grid in ``mooring_dir(name)``, output in ``export_dir``.
     array_path : str, os.PathLike or None, optional
-        The ``*.array.yaml``; supplies ``site_code`` and ``project``.
+        The ``*.array.yaml`` (``site_code``, ``project``).
     grid : bool, optional
-        Also write the grid, when ``<name>_grid.nc`` exists (default True).
+        Also write the grid, when it exists.
     force : bool, optional
-        Replace files that exist (default False).
+        Replace existing files.
     dry_run : bool, optional
-        Convert but write nothing; return the paths that would be written.
+        Write nothing; return what would be written.
     mooring : str or os.PathLike or Mapping, optional
         Deprecated name of *mooring_path*; removed in 0.8.0.
     mooring_dir, out_dir : os.PathLike, optional
-        Deprecated folders (*out_dir* default ``<mooring_dir>/oceansites``), used when
-        *paths* is not given; removed in 0.8.0.
+        Deprecated folders (*out_dir* default ``<mooring_dir>/oceansites``), used without
+        *paths*; removed in 0.8.0.
     array : str, os.PathLike or Mapping, optional
-        Deprecated name of *array_path* (it also takes the parsed array YAML);
-        removed in 0.8.0.
+        Deprecated name of *array_path* (also takes the parsed array YAML); removed in 0.8.0.
     overwrite : bool, optional
         Deprecated name of *force*; removed in 0.8.0.
 
@@ -167,20 +164,17 @@ def export(
     Raises
     ------
     oceanarray.exceptions.MooringError
-        If the mooring YAML cannot be loaded, a folder is missing from *paths*, or
-        nothing could be exported.
+        Unloadable mooring YAML, a missing folder, or nothing exported.
     oceanarray.pipeline.oceansites.OceanSitesError
-        If the mooring YAML has no usable ``platform_code`` or deployment code.
+        No usable ``platform_code`` or deployment code.
     TypeError
-        *paths* is not an :class:`oceanarray.Paths`, or *array_path* is a mapping.
+        *paths* is not a Paths, or *array_path* is a mapping.
 
     Examples
     --------
-    Not run as tests: they need a mooring YAML and its files on disk.
-
     >>> import oceanarray as oa
     >>> paths = oa.Paths.from_file("paths.yaml")  # doctest: +SKIP
-    >>> oa.export(paths.mooring_path("M2_2016"), paths, array_path="OSNAPeast_2016.array.yaml")  # doctest: +SKIP
+    >>> oa.export(paths.mooring_path("M2_2016"), paths)  # doctest: +SKIP
     """
     from oceanarray.pipeline import resolve_verb_call
     from oceanarray.pipeline.oceansites import deployment_code, platform_code

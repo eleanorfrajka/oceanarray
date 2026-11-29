@@ -1,9 +1,7 @@
 """Stage 1: raw instrument data → CF-NetCDF, faithful to the raw values.
 
-:func:`stage1` takes raw datasets as :func:`~oceanarray.pipeline.read_mooring.read_mooring`
-returns them (``stage=None``) and applies stage 1's transforms; it reads and writes no
-files. :class:`MooringProcessor` reads each instrument's raw file, calls
-:func:`stage1`, and writes ``<name>_<serial>_stage1.nc``.
+:func:`stage1` transforms raw datasets with no file I/O; :class:`MooringProcessor`
+reads each raw file, calls it, and writes ``<name>_<serial>_stage1.nc``.
 """
 
 import logging
@@ -241,14 +239,11 @@ def _drop_file_type_variables(dataset: xr.Dataset, file_type: str) -> xr.Dataset
     return dataset
 
 
+# Positions are decimal degrees; deployment and seabed positions only when the YAML gives them.
 def _add_global_attributes(
     dataset: xr.Dataset, mooring_dict: dict[str, Any]
 ) -> xr.Dataset:
-    """Set the mooring YAML's name, position, water depth and deployment window.
-
-    They replace any an imported file carries. Positions are decimal degrees, the
-    deployment and seabed positions only when the mooring YAML gives them.
-    """
+    """Set the mooring YAML's name, position, water depth and deployment window, replacing the file's."""
     header = header_attrs(mooring_dict, warn=False)
     for key in _HEADER_ATTRS:
         if key in header:
@@ -277,10 +272,7 @@ _HEADER_ATTRS = (
 
 
 def _add_sources(dataset: xr.Dataset, mooring_dict: dict[str, Any]) -> xr.Dataset:
-    """Copy each ``<field>_source`` of the mooring YAML beside its field, with a history line.
-
-    Provenance only: the field's value is the mooring YAML's, as without it.
-    """
+    """Copy each ``<field>_source`` of the mooring YAML beside its field (provenance only), with a history line."""
     for field in _mooring.SOURCE_FIELDS:
         source = mooring_dict.get(f"{field}_source")
         if not source:
@@ -441,15 +433,11 @@ def _to_canonical_rdi(  # noqa: C901
     return dataset
 
 
+# An RDI header that disagrees is only logged: its orientation switch can be wrong.
 def _set_adcp_orientation(
     dataset: xr.Dataset, entry: dict[str, Any], file_type: str
 ) -> xr.Dataset:
-    """Set ``orientation_yaml`` from the entry; an ADCP without one is refused.
-
-    The file's own orientation (``orientation_instrument``) is a cross-check: an
-    imported file that disagrees is refused; an RDI header that disagrees is logged
-    and the YAML orientation is used (the header switch can be wrong).
-    """
+    """Set ``orientation_yaml`` from the entry, refusing an ADCP without one or an imported file that disagrees."""
     serial = entry.get("serial", "?")
     yaml_o = str(entry.get("orientation", "")).lower()
     if yaml_o not in ("up", "down"):
@@ -469,10 +457,7 @@ def _set_adcp_orientation(
 
 
 def _set_adcp_beam_angle(dataset: xr.Dataset, entry: dict[str, Any]) -> xr.Dataset:
-    """Set ``beam_angle_deg`` from the entry when the file gives none; the file's value wins.
-
-    ``beam_angle_source`` records where it came from (``"instrument"`` or ``"yaml"``).
-    """
+    """Set ``beam_angle_deg`` from the entry when the file has none, recording ``beam_angle_source``."""
     yaml_angle = entry.get("beam_angle_deg")
     file_angle = dataset.attrs.get("beam_angle_deg")
     if file_angle is not None:
@@ -609,13 +594,10 @@ def _cleaned(
     return people, len(warned)
 
 
+# The YAML block is used only when the file names no one (RODB headers carry none), else
+# ignored with a warning; a history line says where the people came from.
 def _add_people(dataset: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
-    """Add the people the file names, cleaned per OceanSITES 1.4, else the mooring YAML's ``people:``.
-
-    The file's own lists win: the mooring YAML's block is used only when the file
-    names no one (RODB headers carry no people), and is ignored, with a warning,
-    when the file names someone. Either way a history line says where they came from.
-    """
+    """Add the file's people (cleaned per OceanSITES 1.4), else the mooring YAML's ``people:``."""
     people, n_warn = _cleaned(lambda: attribution.clean(dataset.attrs), "file")
     block = mooring.get("people")
     if people and block:
@@ -644,13 +626,9 @@ def _add_people(dataset: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
     return dataset
 
 
+# A field both give keeps the file's value, with a warning.
 def _add_source(dataset: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
-    """Add ``source_*`` (DOI, citation, license, acknowledgement, references) for the data.
-
-    Field by field: the file's own value (its ``originator_*``) is kept; the
-    mooring YAML's ``source:`` block fills the fields the file lacks; a field both give
-    keeps the file's value, with a warning.
-    """
+    """Add ``source_*`` field by field: the file's own value, else the mooring YAML's ``source:``."""
     block = mooring.get("source")
     out, both = attribution.source_attrs(dataset.attrs, block)
     for message in both:
@@ -762,15 +740,12 @@ def stage1(
 ) -> dict[str, xr.Dataset]:
     """Turn a mooring's raw datasets into stage-1 datasets.
 
-    Pure function over datasets: no file I/O. Normalises names and units, adds the
-    mooring and instrument metadata, rotates Nortek BEAM velocities to XYZ when the
-    header's matrix is known, and marks each result ``processing_stage = 1``.
+    Pure function, no file I/O: names, units, metadata, Nortek BEAM→XYZ; each equals its file read back.
 
     Parameters
     ----------
     datasets : dict of str to xarray.Dataset
-        Raw datasets keyed by cleaned serial, as ``read_mooring(mooring,
-        stage=None, raw_dir=...)`` returns them.
+        Raw datasets keyed by cleaned serial (``read_mooring(..., stage=None)``).
     mooring_dict : dict
         The loaded mooring YAML.
     mooring : dict, optional
@@ -779,17 +754,16 @@ def stage1(
     Returns
     -------
     dict of str to xarray.Dataset
-        Stage-1 datasets keyed by serial, as their file will hold them (storage
-        dtypes, time at the file's resolution), so each equals its file read back.
+        Stage-1 datasets keyed by serial, in storage dtypes.
 
     Raises
     ------
     oceanarray.exceptions.StageError
-        If a dataset already carries a ``processing_stage`` marker.
+        A dataset already has a ``processing_stage``.
     oceanarray.exceptions.MooringError
-        If a dataset's serial has no entry in the mooring YAML.
+        A serial has no entry in the mooring YAML.
     oceanarray.config.unit_tables.UnitsError
-        If a registered variable has an unknown or missing unit.
+        A registered variable has an unknown or missing unit.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.stage1(mooring=)", mooring_dict, mooring, required="mooring_dict"
@@ -830,17 +804,14 @@ class MooringProcessor:
     SUPPORTED_FILE_TYPES = params.ALL_FILE_TYPES
 
     def __init__(self, *, raw_dir: str, proc_dir: str) -> None:
-        """Initialize the processor with cruise-level raw and proc directories.
+        """Set the cruise-level raw and processed directories (``/{mooring}/`` is appended).
 
         Parameters
         ----------
         raw_dir : str
-            Cruise-level raw data directory. The pipeline appends ``/{mooring}/``
-            internally (see :meth:`oceanarray.Paths.raw_mooring_dir`).
+            Cruise-level raw data directory.
         proc_dir : str
-            Cruise-level processed output directory. The pipeline appends
-            ``/{mooring}/`` internally (see :meth:`oceanarray.Paths.mooring_dir`).
-
+            Cruise-level processed output directory.
         """
         from oceanarray import _deprecated
 
@@ -866,18 +837,23 @@ class MooringProcessor:
         serials: list[str] | None = None,
         force: bool = False,
     ) -> bool:
-        """Process a single mooring's data.
+        """Process stage 1 for one mooring.
 
-        Args:
-            mooring_name: Name of the mooring to process
-            output_path: Optional custom output path. If None, uses default structure.
-            serials: Optional list of serial numbers to process; if None, process all.
-            force: Re-process even if output already exists.
+        Parameters
+        ----------
+        mooring_name : str
+            The mooring to process.
+        output_path : str or None, optional
+            Custom output path.
+        serials : list of str or None, optional
+            Only these serials; None for all.
+        force : bool, optional
+            Re-process existing output.
 
         Returns
         -------
-            bool: True if processing completed successfully, False otherwise
-
+        bool
+            True on success.
         """
         if output_path is None:
             output_path = paths.Paths(proc_dir=self._proc_dir).mooring_dir(mooring_name)
