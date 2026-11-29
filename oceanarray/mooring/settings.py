@@ -1,8 +1,4 @@
-"""The settings in a mooring YAML, as opposed to its facts.
-
-What a product records as its ``deployment_settings``, and the report options read
-from the file.
-"""
+"""The settings in a mooring YAML (``deployment_settings``, report options), as opposed to its facts."""
 
 from collections.abc import Mapping
 from os import PathLike
@@ -60,25 +56,21 @@ def settings_yaml(
     stack: Mapping | None = None,
     cfg: Mapping | None = None,
 ) -> str:
-    """Return the settings that built a product, as YAML text.
+    """Return the settings that built a product as YAML text; pasted into a mooring YAML, it reruns it.
 
     Parameters
     ----------
     mooring_dict : Mapping
         A loaded mooring YAML.
     stack : Mapping, optional
-        The ``stack:`` settings actually used (e.g. a ``dt_seconds`` given on the
-        command line); they replace the mooring YAML's own ``stack:`` block.
+        The ``stack:`` settings used (e.g. a CLI ``dt_seconds``); they replace the YAML's.
     cfg : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
     Returns
     -------
     str
-        The :data:`SETTINGS_BLOCKS` the mooring YAML sets, then its instrument
-        entries as processed (clamp and inline merged, ``hab`` resolved, without
-        the hardware-only keys) under ``instruments``, the key ``load`` also
-        reads. Pasted into a mooring YAML, it reruns the same product.
+        The :data:`SETTINGS_BLOCKS` it sets, then the processed ``instruments``.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.mooring.settings_yaml(cfg=)",
@@ -86,7 +78,7 @@ def settings_yaml(
         cfg,
         required="mooring_dict",
     )
-    out: dict = {
+    out: dict[str, Any] = {
         k: mooring_dict[k] for k in SETTINGS_BLOCKS if mooring_dict.get(k) is not None
     }
     if stack is not None:
@@ -99,8 +91,8 @@ def settings_yaml(
     return yaml.safe_dump(_plain(out), sort_keys=False)
 
 
-def settings_from_yaml(text: str) -> dict:
-    """Return the settings a product recorded (``deployment_settings``) as a mapping.
+def settings_from_yaml(text: str) -> dict[str, Any]:
+    """Return a product's ``deployment_settings`` as a mapping; empty when blank or not YAML.
 
     Parameters
     ----------
@@ -110,7 +102,7 @@ def settings_from_yaml(text: str) -> dict:
     Returns
     -------
     dict
-        The settings; empty when the text is blank, not YAML, or not a mapping.
+        The settings; empty when the text is blank, not YAML or not a mapping.
     """
     try:
         parsed = yaml.safe_load(text or "")
@@ -142,21 +134,19 @@ def _period_days(value: object) -> float | None:
 def resolve_spectrum_markers(
     mooring_dict: Mapping | None = None, *, description: Mapping | None = None
 ) -> list[tuple[str, float]]:
-    """Return the extra periods marked on the spectra, from the mooring YAML.
+    """Return the extra periods marked on the spectra (``spectrum_markers``), in YAML order.
 
     Parameters
     ----------
     mooring_dict : Mapping
-        The loaded mooring YAML; its optional ``spectrum_markers`` maps a label to
-        a period with its unit (``"1.8 d"``, ``"12.42 h"``, ``"9 min"``).
+        The loaded mooring YAML; ``spectrum_markers`` maps a label to a period (``"12.42 h"``).
     description : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
     Returns
     -------
     list of (str, float)
-        ``(label, period in days)``, in the mooring YAML's order; malformed entries
-        (which ``check`` reports) are skipped.
+        ``(label, period in days)``; malformed entries are skipped.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.mooring.resolve_spectrum_markers(description=)",
@@ -181,12 +171,7 @@ def resolve_report_sections(
     *,
     description: Mapping | None = None,
 ) -> list[str]:
-    """Return the optional sections turned on for a report *page*, from *mooring_dict*.
-
-    Reads ``report_sections.<page>`` from the mooring YAML and defaults to ``[]``
-    (every optional section off).  Every report setting is read from the mooring YAML —
-    the one complete description of how a mooring was processed — and this is the single
-    place this key is resolved.
+    """Return the optional sections turned on for a report *page* (``report_sections``), default ``[]``.
 
     Parameters
     ----------
@@ -200,7 +185,7 @@ def resolve_report_sections(
     Returns
     -------
     list of str
-        The optional section names turned on for *page* (empty when none).
+        The optional section names turned on for *page*.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.mooring.resolve_report_sections(description=)",

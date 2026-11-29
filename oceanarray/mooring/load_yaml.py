@@ -1,9 +1,6 @@
-"""Load one mooring YAML (``*.mooring.yaml``) and refuse it if it has an ERROR; read an array YAML.
+"""Load one mooring YAML (``*.mooring.yaml``), refusing it on an ERROR; read an array YAML.
 
-The one seam for reading a mooring YAML: every stage and report receives the loaded
-dict. Imported in the package as ``from oceanarray import mooring as _mooring`` so a
-``mooring`` parameter does not shadow it. The file is a cross-package contract
-(moordiag reads it), so :func:`load` keeps every key and value as written.
+The file is shared with moordiag, so :func:`load` keeps every key and value as written.
 """
 
 from collections.abc import Mapping
@@ -29,7 +26,7 @@ def _resolve_path(mooring: str | PathLike, proc_dir: str | PathLike | None) -> P
 
 
 def folder_mooring_path(folder: str | PathLike, caller: str) -> Path:
-    """Return the path of the one ``*.mooring.yaml`` in *folder*, else raise MooringError.
+    """Return the path of the one ``*.mooring.yaml`` in *folder*.
 
     Parameters
     ----------
@@ -37,6 +34,16 @@ def folder_mooring_path(folder: str | PathLike, caller: str) -> Path:
         The mooring's folder.
     caller : str
         The function or command the error names.
+
+    Returns
+    -------
+    pathlib.Path
+        The mooring YAML.
+
+    Raises
+    ------
+    MooringError
+        When *folder* holds none or more than one.
     """
     found = sorted(Path(folder).glob("*.mooring.yaml"))
     if len(found) != 1:
@@ -58,8 +65,7 @@ def load(
     Parameters
     ----------
     mooring_path : str or os.PathLike
-        The ``*.mooring.yaml`` file. A bare mooring name (with *proc_dir*) or a
-        loaded mapping (returned as a shallow copy) is deprecated; removed in 0.8.0.
+        The ``*.mooring.yaml`` file. A bare name or a mapping is deprecated; removed in 0.8.0.
     proc_dir : str or os.PathLike or None, optional
         Deprecated: the folder a bare name is looked up in; removed in 0.8.0.
     mooring : str or os.PathLike or Mapping, optional
@@ -73,9 +79,8 @@ def load(
     Raises
     ------
     MooringError
-        If the file is missing, is not a mapping, or fails validation with any
-        ERROR-level issue. WARNING-level issues are kept on the exception's
-        ``issues`` attribute but do not raise.
+        If the file is missing, not a mapping, or has an ERROR. The exception's
+        ``issues`` then holds the WARNINGs too; WARNINGs alone do not raise.
     """
     renamed = "oceanarray.mooring.load(mooring=)"
     mooring_path = _deprecated.resolve_keyword(
@@ -126,6 +131,7 @@ def load_array(array_path: str | PathLike) -> dict:
     Returns
     -------
     dict
+        The parsed array YAML.
 
     Raises
     ------

@@ -101,23 +101,21 @@ _TEMPLATE_INSTRUMENTS: list[dict] = [
 
 
 def template(name: str, *, instruments: list[dict] | None = None) -> dict:
-    """Return a skeleton mooring YAML for *name*, as a plain dict.
+    """Return a skeleton mooring YAML for *name*: required and recommended keys as ``None``.
 
-    The required and recommended keys are present with ``None`` values for a user
-    to fill in; ``clamp`` carries one example block per instrument type (or
-    *instruments* if given). :func:`save` renders it with the field comments.
+    ``clamp`` holds one example block per instrument type, or *instruments*.
 
     Parameters
     ----------
     name : str
-        The mooring name (becomes the ``name`` field; matches the directory).
+        The mooring name; matches the directory.
     instruments : list of dict or None, optional
-        Clamp entries to use instead of the one-per-type examples.
+        Clamp entries to use instead of the examples.
 
     Returns
     -------
     dict
-        The skeleton mooring YAML, keys in write order.
+        The skeleton, keys in write order.
     """
     doc: dict = {"name": name}
     for key in (
@@ -185,23 +183,19 @@ def save(
 ) -> Path:
     """Write a mooring YAML to a file with field comments.
 
-    Lenient by design — a mooring YAML being drafted may be incomplete, so ``save``
-    checks it and logs a warning on any ERROR but still writes (unlike
-    :func:`load`, which refuses an invalid mooring YAML about to be processed). The
-    field comments come from the module's comment tables, so they cannot drift
-    from the validator.
+    Lenient, unlike :func:`load`: a draft may be incomplete, so ERRORs are logged, not raised.
 
     Parameters
     ----------
     mooring_dict : Mapping
-        The mooring YAML to write (e.g. from :func:`template`).
+        The mooring YAML to write.
     path : str or os.PathLike
         Destination ``*.mooring.yaml`` path.
     overwrite : bool, default False
-        Overwrite an existing file; otherwise a ``FileExistsError`` is raised.
+        Overwrite an existing file.
     optional_blocks : bool, default False
-        Also write the optional ``stack:`` and ``grid:`` blocks, commented out with
-        their default values, before ``clamp`` (``oceanarray init`` does).
+        Also write ``stack:`` and ``grid:``, commented out with their defaults, before
+        ``clamp``.
     mooring : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 

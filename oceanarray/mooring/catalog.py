@@ -1,35 +1,8 @@
 """The sensor catalog: what each instrument is, by serial, for its sensor record.
 
-A mooring YAML names one catalog (``sensor_catalog: <path>``, relative to it).
-``models:`` gives per model the attributes of the OG1 sensor record
-(``SENSOR_<type>_<serial>``) and their NERC vocabularies, with one ``sensor_model`` for
-the instrument with a pressure sensor and one without (L22 lists them apart);
-``instruments:`` maps the maker's label (``"37-12046"``) to a model and its report
-sources::
-
-    models:
-      SBE 37-SMP:
-        sensor_type: CTD
-        sensor_type_vocabulary: https://vocab.nerc.ac.uk/collection/L05/current/130/
-        sensor_maker: Sea-Bird Scientific
-        sensor_maker_vocabulary: https://vocab.nerc.ac.uk/collection/L35/current/MAN0013/
-        with_pressure:
-          sensor_model: Sea-Bird SBE 37 MicroCat SMP-CTP (submersible) CTD sensor
-          sensor_model_vocabulary: https://vocab.nerc.ac.uk/collection/L22/current/TOOL1457/
-        without_pressure:
-          sensor_model: Sea-Bird SBE 37 MicroCat SMP-CT with optional pressure ...
-          sensor_model_vocabulary: https://vocab.nerc.ac.uk/collection/L22/current/TOOL0018/
-    instruments:
-      "37-12046":
-        model: SBE 37-SMP
-        pumped: true
-        sources:
-          - {report: 2015_64PE400_NIOZ_cruise_report.pdf, pdf_page: 40,
-             text: "Instrument - MicroCat SBE 37-SMP SN 12046 88m --> 172 m"}
-
-No calibrations are kept here (they come from the instrument's files). Stage 1 uses
-the catalog when the instrument's entry names no ``sensor_model``
-(:func:`oceanarray.pipeline.sensors.build_record`).
+A mooring YAML names one catalog (``sensor_catalog:``, a path relative to the YAML);
+see :ref:`sensor_catalog` for the format. It holds no calibrations. Stage 1 uses it
+when an entry names no ``sensor_model``.
 """
 
 from __future__ import annotations
@@ -70,19 +43,19 @@ _GOOD = (1, 2)
 
 
 def key_for(instrument: str, serial: object) -> str | None:
-    """Return the catalog key of an instrument, or None for a type it does not cover.
+    """Return the catalog key of an instrument (``"37-12046"``), or None for an uncovered type.
 
     Parameters
     ----------
     instrument : str
         The entry's ``instrument`` (e.g. ``"microcat"``).
     serial : object
-        The serial (``12046``, ``"12046"``).
+        The serial (``12046`` or ``"12046"``).
 
     Returns
     -------
     str or None
-        ``"37-12046"``, or None when *instrument* has no prefix in :data:`PREFIX`.
+        The key, or None when *instrument* has no prefix in :data:`PREFIX`.
     """
     prefix = PREFIX.get(str(instrument or "").lower())
     return f"{prefix}{str(serial).strip()}" if prefix else None
@@ -126,7 +99,7 @@ def _load(path: str, mtime: float) -> dict[str, Any]:  # noqa: ARG001 — mtime 
 
 
 def load(path: str | Path) -> dict[str, Any]:
-    """Return a catalog: ``{"models": {...}, "instruments": {...}}``.
+    """Return a checked catalog: ``{"models": {...}, "instruments": {...}}``.
 
     Parameters
     ----------
@@ -136,13 +109,12 @@ def load(path: str | Path) -> dict[str, Any]:
     Returns
     -------
     dict
-        The parsed file, checked: every model lists ``with_pressure`` and
-        ``without_pressure``, and every instrument's ``model`` is a listed model.
+        The parsed catalog.
 
     Raises
     ------
     MooringError
-        When the file cannot be read or fails the checks.
+        When the file cannot be read or a model or instrument entry is incomplete.
     """
     path = Path(path)
     if not path.is_file():
@@ -171,15 +143,13 @@ def lookup(
 ) -> dict[str, Any]:
     """Return what the mooring's catalog says of one instrument, or ``{}``.
 
-    The instrument is looked up by its entry's serial, then by the serial its
-    file states (an imported file's ``sensor_serial_number``), since a
-    mooring YAML may name an imported instrument by a label such as ``MC76``.
+    Looked up by the entry's serial, then by the file's serial, since an imported
+    instrument may be named by a label such as ``MC76``.
 
     Parameters
     ----------
     mooring_dict : Mapping
-        The mooring YAML; its ``sensor_catalog`` is a path (made absolute
-        by :func:`oceanarray.mooring.load`).
+        The mooring YAML, with ``sensor_catalog`` made absolute by :func:`oceanarray.mooring.load`.
     entry : Mapping
         The instrument's entry (``instrument``, ``serial``).
     file_serial : object, optional
@@ -190,9 +160,8 @@ def lookup(
     Returns
     -------
     dict
-        The instrument's catalog entry, with ``catalog_key``, ``catalog_file`` and,
-        when it names a model, that model's block under ``model_attrs``; ``{}``
-        when the mooring names no catalog or the catalog lacks the instrument.
+        The catalog entry (``model``, ``pumped``, ``sources``) plus ``catalog_key``,
+        ``catalog_file`` and, when it names a model, ``model_attrs``.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.mooring.catalog.lookup(mooring=)",
@@ -218,23 +187,21 @@ def lookup(
 
 
 def measured_pressure(ds: xr.Dataset) -> tuple[bool, str]:
-    """Return whether an instrument measured pressure, and why that was decided.
+    """Return whether an instrument measured pressure, and why.
 
-    It did when its file holds pressure values and, where the originator flagged
-    them, at least one is flagged good (1) or probably good (2), or none was
-    quality-controlled (all 0): pressure flagged only interpolated (8), bad or
-    missing was not measured by this instrument.
+    It did when its file has pressure values and, if the originator flagged them, at
+    least one is flagged good (1) or probably good (2), or none was quality-controlled
+    (all 0). Pressure flagged only interpolated (8), bad or missing was not measured.
 
     Parameters
     ----------
     ds : xarray.Dataset
-        The instrument's dataset at stage 1 (``pressure``, and
-        ``pressure_qc_originator`` for an imported file).
+        The instrument's stage-1 dataset.
 
     Returns
     -------
     measured : bool
-        Whether to describe the instrument by its "with pressure" model entry.
+        Whether to use the model's "with pressure" entry.
     why : str
         One phrase for the log.
     """
@@ -263,24 +230,21 @@ def measured_pressure(ds: xr.Dataset) -> tuple[bool, str]:
 
 
 def record_attrs(found: Mapping[str, Any], measured: bool) -> dict[str, str]:
-    """Return the record attributes a catalog entry gives.
+    """Return the sensor-record attributes a catalog entry gives, or ``{}``.
 
     Parameters
     ----------
     found : Mapping
         From :func:`lookup`.
     measured : bool
-        From :func:`measured_pressure`: choose the model's ``with_pressure`` or
-        ``without_pressure`` entry.
+        From :func:`measured_pressure`: the ``with_pressure`` or ``without_pressure`` entry.
 
     Returns
     -------
     dict of str to str
-        The model's attributes (:data:`MODEL_ATTRS`), ``sensor_model`` and
-        ``sensor_model_vocabulary``, ``long_name`` (the model's, else
-        ``sensor_model``), ``sensor_pumped`` when stated and
-        ``sensor_model_source`` (the entry's ``sources``); ``{}`` for an entry
-        with no model and no pumping.
+        The model's :data:`MODEL_ATTRS`, ``sensor_model``, ``sensor_model_vocabulary``,
+        ``long_name`` (else ``sensor_model``), ``sensor_model_source`` and, when
+        stated, ``sensor_pumped``.
     """
     out: dict[str, str] = {}
     model = found.get("model_attrs") or {}
@@ -303,12 +267,10 @@ def digest(
     *,
     mooring: Mapping[str, Any] | None = None,
 ) -> str:
-    """Return the SHA-256 of what the mooring's catalog says of these instruments.
+    """Return the SHA-256 of the catalog entries for these instruments, or ``""``.
 
-    Only the entries that match the instruments' sensor records (by
-    ``sensor_serial_number`` or ``originator_sensor_serial_number``), with their
-    models, count: an edit to another instrument's entry, or a comment, changes
-    nothing here.
+    Entries match a record by ``sensor_serial_number`` or
+    ``originator_sensor_serial_number``; only they and their models count.
 
     Parameters
     ----------
@@ -322,7 +284,7 @@ def digest(
     Returns
     -------
     str
-        The hex digest, or ``""`` when the mooring names no catalog.
+        The hex digest; ``""`` with no catalog, ``"unreadable"`` if it cannot be read.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.mooring.catalog.digest(mooring=)",
@@ -360,18 +322,17 @@ def digest(
 
 
 def sources_text(found: Mapping[str, Any]) -> str:
-    """Return a catalog entry's ``sources`` as one line.
+    """Return a catalog entry's ``sources`` as one line (``"report.pdf p.46: text; ..."``).
 
     Parameters
     ----------
     found : Mapping
-        A catalog entry (from :func:`lookup`); its ``sources`` is a list of
-        ``{report, pdf_page, text}`` mappings or of strings.
+        A catalog entry from :func:`lookup`.
 
     Returns
     -------
     str
-        ``"report.pdf p.46: text; ..."``, or ``""`` when there are none.
+        The sources joined by ``"; "``, or ``""`` when there are none.
     """
     parts = []
     for src in found.get("sources") or []:

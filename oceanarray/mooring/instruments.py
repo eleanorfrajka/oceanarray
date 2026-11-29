@@ -28,6 +28,7 @@ def is_missing_clock_reading(value: object) -> bool:
     Returns
     -------
     bool
+        True for None, blank or a word such as ``unknown``, ``n/a`` or ``-``.
 
     Examples
     --------
@@ -40,10 +41,8 @@ def is_missing_clock_reading(value: object) -> bool:
 def parse_clock_reading(value: object) -> pd.Timestamp | None:
     """Parse a recovery clock reading; return ``None`` if it is absent or unparseable.
 
-    The one parser for recovery clock strings, used by stage 2, the mooring check and
-    the report so they agree. Accepts ISO-8601, compact ``YYYYMMDDTHH:MM:SS`` and
-    time-only ``HH:MM:SS`` (anchored to an arbitrary date, since only the
-    computer − instrument difference is used).
+    ISO-8601, compact ``YYYYMMDDTHH:MM:SS`` or time-only ``HH:MM:SS`` (only the
+    computer − instrument difference is used). Stage 2, the check and the report share it.
 
     Parameters
     ----------
@@ -53,6 +52,7 @@ def parse_clock_reading(value: object) -> pd.Timestamp | None:
     Returns
     -------
     pandas.Timestamp or None
+        The reading (a time-only one on an arbitrary date), or None.
     """
     if value is None:
         return None
@@ -76,14 +76,7 @@ def _is_time_only(value: object) -> bool:
 
 
 class _ClockCorrection(NamedTuple):
-    """One instrument's recovery clock correction, resolved from its YAML entry.
-
-    ``seconds`` is the correction at recovery (seconds added to instrument time,
-    positive when the instrument clock was slow). ``applied`` is whether a non-zero
-    drift correction is made. ``reason`` is the history note. ``source`` is one of
-    ``"recovery readings"``, ``"clock_drift_seconds"``, ``"not read"``, ``"unparseable"``
-    or ``"none"``.
-    """
+    """One instrument's recovery clock correction, resolved from its YAML entry."""
 
     seconds: float
     applied: bool
@@ -92,12 +85,7 @@ class _ClockCorrection(NamedTuple):
 
 
 def _stated_clock_drift(entry: dict[str, Any]) -> float:
-    """Return ``clock_drift_seconds`` as a float (0 if absent, empty or non-numeric).
-
-    The loud error on a non-numeric value is raised by :func:`clock_seconds` (stage 2
-    and the mooring check); this read is tolerant so the report and the outlier check
-    never crash.
-    """
+    """Return ``clock_drift_seconds`` as a float, 0 if absent or non-numeric (tolerant; see :func:`clock_seconds`)."""
     try:
         return float(entry.get("clock_drift_seconds") or 0)
     except (TypeError, ValueError):
@@ -107,10 +95,8 @@ def _stated_clock_drift(entry: dict[str, Any]) -> float:
 def clock_seconds(entry: dict[str, Any], field: str) -> float:
     """Return a clock field (``clock_offset`` or ``clock_drift_seconds``) in seconds.
 
-    ``None`` or ``""`` is 0.0. A non-numeric value (e.g. ``"unknown"``) or a non-finite
-    one (``nan``, ``inf``) raises :class:`~oceanarray.exceptions.MooringError` naming the
-    field and serial, so a hand-edited mistake fails loudly at stage 2 and is caught as an
-    ERROR by the mooring check (:class:`MooringError` is a :class:`ValueError`).
+    ``None`` or ``""`` is 0.0; a non-numeric or non-finite value raises, so a
+    hand-edited mistake fails at stage 2 and in the mooring check.
 
     Parameters
     ----------
@@ -122,6 +108,12 @@ def clock_seconds(entry: dict[str, Any], field: str) -> float:
     Returns
     -------
     float
+        The value in seconds; 0.0 when absent.
+
+    Raises
+    ------
+    MooringError
+        For a non-numeric or non-finite value.
     """
     value = entry.get(field, 0)
     if value is None or value == "":
@@ -142,11 +134,10 @@ def clock_seconds(entry: dict[str, Any], field: str) -> float:
 def resolve_clock_correction(entry: dict[str, Any]) -> _ClockCorrection:
     """Return the recovery clock correction for a mooring YAML instrument entry.
 
-    The ``computer_clock_at_recovery`` / ``instrument_clock_at_recovery`` pair
-    (computer − instrument) takes priority over ``clock_drift_seconds``; a pair read
-    as ``unknown`` (see :func:`is_missing_clock_reading`) falls back to
-    ``clock_drift_seconds``, else there is no drift. Two time-only readings are
-    compared modulo 24 h. The constant ``clock_offset`` at deployment is separate.
+    The recovery readings (computer − instrument; time-only ones modulo 24 h) win over
+    ``clock_drift_seconds``, which is used when they read ``unknown`` or are empty. The
+    seconds are added to instrument time, positive when the clock was slow. The
+    deployment ``clock_offset`` is separate.
 
     Parameters
     ----------
@@ -156,9 +147,9 @@ def resolve_clock_correction(entry: dict[str, Any]) -> _ClockCorrection:
     Returns
     -------
     _ClockCorrection
-        ``seconds``, whether it is ``applied``, the history ``reason`` and the
-        ``source`` (``"recovery readings"``, ``"clock_drift_seconds"``, ``"not read"``,
-        ``"unparseable"`` or ``"none"``).
+        ``seconds``, ``applied`` (a non-zero correction is made), the history ``reason``
+        and the ``source``: ``"recovery readings"``, ``"clock_drift_seconds"``,
+        ``"not read"``, ``"unparseable"`` or ``"none"``.
     """
     comp = entry.get("computer_clock_at_recovery")
     inst = entry.get("instrument_clock_at_recovery")
@@ -222,12 +213,18 @@ def resolve_clock_correction(entry: dict[str, Any]) -> _ClockCorrection:
 
 
 def hab_for(entry: dict[str, Any]) -> Any:
-    """Return an entry's height above bottom, filling it by orientation when absent.
+    """Return an entry's height above bottom (m), filled by orientation when ``hab`` is absent.
 
-    An explicit ``hab`` always wins.  Otherwise an upward-looking instrument's HAB is
-    ``hab_top`` and a downward-looking one's is ``hab_bottom`` (the orientation
-    convention); an entry with no ``orientation`` falls back to ``hab_bottom`` — the
-    historical downward default.  Returns ``None`` when the needed key is absent.
+    Parameters
+    ----------
+    entry : dict
+        One instrument entry of a mooring YAML.
+
+    Returns
+    -------
+    float or None
+        ``hab``; else ``hab_top`` for ``orientation`` ``"up"``/``"upward"``, else
+        ``hab_bottom`` (also with no ``orientation``); None when that key is absent.
     """
     if entry.get("hab") is not None:
         return entry["hab"]
@@ -250,12 +247,11 @@ NO_DEPTH = "none"
 
 
 def resolve_nominal_depth(entry: dict[str, Any], waterdepth: Any) -> _NominalDepth:
-    """Return an instrument's nominal depth: its typical depth as deployed, below the surface.
+    """Return an instrument's nominal depth: its typical depth as deployed (m, positive down).
 
-    With a numeric hab and water depth it is ``waterdepth - hab`` (the hab is set by how the
-    mooring is built, the water depth from the bathymetry), whatever ``nominal_depth``
-    says; otherwise the entry's ``nominal_depth``. A ``nominal_depth`` that disagrees
-    with the hab is reported by the mooring check.
+    ``waterdepth - hab`` when both are numbers (the hab is set by the mooring's
+    construction), whatever ``nominal_depth`` says; otherwise ``nominal_depth``. A
+    ``nominal_depth`` that disagrees with the hab is reported by the mooring check.
 
     Parameters
     ----------
@@ -302,10 +298,9 @@ def extract_inline_instruments(
 ) -> list[dict[str, Any]]:
     """Return the instrument entries of the YAML ``inline`` list, marked ``source: "inline"``.
 
-    Entries with an ``instrument`` and either a ``filename`` or ``skip: true``. ``serial`` is
-    split on the first comma: the first token is the serial (filenames, outputs), the rest
-    ``beacon_id``; the validator warns on any comma so the order can be confirmed. ``hab`` is
-    filled later (:func:`instrument_entries`).
+    Only entries with an ``instrument`` and a ``filename`` or ``skip: true`` count. An
+    entry's ``serial`` is split on its first comma: the first token is the serial
+    (filenames, outputs), the rest ``beacon_id``.
 
     Parameters
     ----------
@@ -315,6 +310,7 @@ def extract_inline_instruments(
     Returns
     -------
     list of dict
+        The normalised entries, in order.
     """
     result: list[dict[str, Any]] = []
     for entry in inline_list:
@@ -341,12 +337,9 @@ def extract_inline_instruments(
 def instrument_entries(
     mooring_dict: dict[str, Any] | None = None, *, mooring: dict[str, Any] | None = None
 ) -> list[dict[str, Any]]:
-    """Return a mooring's processable instruments: clamp (or legacy) plus inline.
+    """Return a mooring's processable instruments: ``clamp`` (or legacy ``instruments``), then inline.
 
-    The one place the clamp/``instruments`` fallback and the inline merge live:
-    the ``clamp`` list (falling back to the legacy ``instruments`` key) followed
-    by the normalised, processable entries from the ``inline`` hardware list. A
-    present-but-null ``clamp:`` / ``inline:`` (YAML ``None``) is treated as empty.
+    A null ``clamp:`` or ``inline:`` is empty; ``hab`` is filled by :func:`hab_for`.
 
     Parameters
     ----------

@@ -1,15 +1,8 @@
 """The mooring YAML (``*.mooring.yaml``) and what it describes.
 
-:mod:`~oceanarray.mooring.load_yaml` loads the file (and reads an array YAML), :mod:`~oceanarray.mooring.check_yaml`
-checks it, :mod:`~oceanarray.mooring.write_yaml` templates and saves it;
-:mod:`~oceanarray.mooring.yaml_keys` lists its keys and
-:mod:`~oceanarray.mooring.settings` reads its settings.
-:mod:`~oceanarray.mooring.validation` holds the checks on its content,
-:mod:`~oceanarray.mooring.blocks` those of its ``people:`` and ``source:`` blocks;
-:mod:`~oceanarray.mooring.instruments` reads its instrument entries,
-:mod:`~oceanarray.mooring.location` its positions, and
-:mod:`~oceanarray.mooring.catalog` the sensor catalog it names. The names below are
-used as ``oceanarray.mooring.<name>``.
+Submodules: ``load_yaml``, ``check_yaml``, ``write_yaml``, ``yaml_keys``, ``settings``,
+``validation``, ``blocks``, ``instruments``, ``location`` and ``catalog``; the names
+below are used as ``oceanarray.mooring.<name>``.
 """
 
 from oceanarray.mooring.check_yaml import check, serial_collision_errors

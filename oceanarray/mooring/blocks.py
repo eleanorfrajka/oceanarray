@@ -1,10 +1,4 @@
-"""The ``people:`` and ``source:`` blocks of a mooring YAML: their fields and checks.
-
-A ``people:`` block holds the OceanSITES 1.4 people fields (``principal_investigator*``,
-``contributor_*``) and ``people_source``; a ``source:`` block holds the citation fields
-and ``source_note``. :func:`check_people_block` and :func:`check_source_block` return
-the errors and warnings :func:`oceanarray.mooring.check` reports for them.
-"""
+"""The ``people:`` and ``source:`` blocks of a mooring YAML: their fields and checks."""
 
 from __future__ import annotations
 
@@ -73,7 +67,7 @@ def bare_doi(value: object) -> str | None:
     Parameters
     ----------
     value : object
-        A DOI as written: bare, ``doi:``-prefixed or as a ``https://doi.org/`` link.
+        A DOI: bare, ``doi:``-prefixed or a ``https://doi.org/`` link.
 
     Returns
     -------
@@ -108,19 +102,22 @@ def _entry_counts(
 
 
 def check_people_block(block: object) -> tuple[list[str], list[str]]:
-    """Check a mooring YAML's ``people:`` block.
+    """Check a mooring YAML's ``people:`` block (OceanSITES 1.4 people fields).
+
+    - ERROR: not a mapping, an unknown field, a value that is not text, or a field
+      whose entry count differs from its names'.
+    - WARNING: one ``contributor_role`` for several names (the first gets it), no
+      ``people_source``, or neither ``principal_investigator`` nor ``contributor_name``.
 
     Parameters
     ----------
     block : object
-        The ``people:`` value as parsed from the YAML.
+        The ``people:`` value as parsed.
 
     Returns
     -------
     tuple of (list of str, list of str)
-        Errors (not a mapping, an unknown field, a value that is not text, a field
-        whose entry count differs from its names') and warnings (no
-        ``people_source``, no ``principal_investigator`` or ``contributor_name``).
+        Errors and warnings.
     """
     if not isinstance(block, Mapping):
         return [
@@ -164,18 +161,21 @@ def check_people_block(block: object) -> tuple[list[str], list[str]]:
 
 
 def check_source_block(block: object) -> tuple[list[str], list[str]]:
-    """Check a mooring YAML's ``source:`` block.
+    """Check a mooring YAML's ``source:`` block (citation fields, ``source_note``).
+
+    - ERROR: not a mapping, an unknown field, a value that is not text, or a ``doi``
+      that is not a DOI.
+    - WARNING: no ``source_note``.
 
     Parameters
     ----------
     block : object
-        The ``source:`` value as parsed from the YAML.
+        The ``source:`` value as parsed.
 
     Returns
     -------
     tuple of (list of str, list of str)
-        Errors (not a mapping, an unknown field, a value that is not text, a
-        ``doi`` that is not a DOI) and warnings (no ``source_note``).
+        Errors and warnings.
     """
     if not isinstance(block, Mapping):
         return [

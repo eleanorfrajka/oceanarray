@@ -27,23 +27,20 @@ def _parse_dms(s: str) -> float:
 
 
 def parse_coordinate(value: Any) -> float | None:
-    """Parse one latitude or longitude value to signed decimal degrees.
+    """Parse one latitude or longitude to signed decimal degrees.
 
-    Accepts a number, a decimal-degree string (``"-40.2772"``), or degrees and
-    decimal minutes with an optional hemisphere letter (``"65 43.913 N"``,
-    ``"-27 48.000"``); a leading minus and a trailing ``S``/``W`` are equivalent.
+    Accepts a number, decimal degrees (``"-40.2772"``) or degrees and decimal minutes
+    with an optional hemisphere (``"65 43.913 N"``); a minus and ``S``/``W`` are equivalent.
 
     Parameters
     ----------
     value : Any
-        The value as given in a mooring YAML (number or string).
+        The value as given in a mooring YAML.
 
     Returns
     -------
     float or None
-        Decimal degrees, or None when the value is absent (None or empty),
-        unparseable, or not finite (``nan``, ``inf``).
-
+        None when absent, unparseable or not finite.
     """
     if value is None or value == "":
         return None
@@ -62,19 +59,16 @@ def format_latlon(
     lat: float | None = None,
     lon: float | None = None,
 ) -> tuple[str, str]:
-    """Return (lat, lon) as hemisphere-suffixed strings from signed decimal degrees.
+    """Return (lat, lon) as hemisphere-suffixed strings, e.g. ``("65.7319° N", "27.8000° W")``.
 
-    The sign selects the hemisphere and the magnitude is shown unsigned, so a
-    formatted value can never carry both a minus sign and a hemisphere letter
-    (e.g. the malformed ``"-27.8 W"``).  Latitude uses ``N``/``S``, longitude
-    ``E``/``W``; a value of exactly 0 is rendered on the positive hemisphere.
+    The magnitude is unsigned, so a value never has both a minus and a hemisphere letter.
 
     Parameters
     ----------
     latitude, longitude : float
-        Latitude and longitude in signed decimal degrees.
+        Signed decimal degrees; 0 takes the positive hemisphere.
     ndp : int, optional
-        Number of decimal places for the magnitude (default 4 ≈ 11 m).
+        Decimal places (default 4 ≈ 11 m).
     lat : float, optional
         Deprecated name of *latitude*; removed in 0.8.0.
     lon : float, optional
@@ -83,8 +77,7 @@ def format_latlon(
     Returns
     -------
     tuple[str, str]
-        ``(lat_str, lon_str)``, e.g. ``("65.7319° N", "27.8000° W")``.
-
+        ``(lat_str, lon_str)``.
     """
     latitude = _deprecated.resolve_keyword(
         "oceanarray.location.format_latlon(lat=)",
@@ -107,26 +100,21 @@ def format_latlon(
 
 
 def format_ddm(value: float, *, is_lat: bool) -> str:
-    """Return a position as degrees and decimal minutes with a hemisphere letter.
+    """Return a position as degrees and decimal minutes, e.g. ``"65° 43.91′ N"``.
 
-    The value is rounded once, to the nearest hundredth of a minute, and only then
-    split into degrees and minutes, so the minutes never read ``60.00′`` (64.99992
-    gives ``65° 00.00′ N``, not ``64° 60.00′ N``). A value that rounds to zero takes
-    the positive hemisphere (``N`` or ``E``), never ``S`` or ``W``.
+    Rounded before the split, so minutes never read ``60.00′``; zero takes ``N``/``E``.
 
     Parameters
     ----------
     value : float
         Latitude or longitude in signed decimal degrees.
     is_lat : bool
-        True for a latitude (two-digit degrees, ``N``/``S``); False for a
-        longitude (three-digit degrees, ``E``/``W``).
+        True for a latitude (``N``/``S``), False for a longitude (``E``/``W``).
 
     Returns
     -------
     str
-        For example ``"65° 43.91′ N"`` or ``"027° 48.00′ W"``.
-
+        Two-digit degrees for a latitude, three for a longitude (``"027° 48.00′ W"``).
     """
     hundredths = round(abs(value) * 6000)  # whole hundredths of a minute
     deg, hundredths = divmod(hundredths, 6000)
@@ -154,15 +142,14 @@ def parse_latlon(
     Parameters
     ----------
     mooring_dict : Mapping
-        The loaded mooring YAML (a ``*.mooring.yaml`` file).
+        The loaded mooring YAML.
     cfg : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
     Returns
     -------
     tuple[float, float]
-        ``(latitude, longitude)`` in decimal degrees.
-
+        ``(latitude, longitude)``; ``(0.0, 0.0)`` when none is found.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.mooring.location.parse_latlon(cfg=)",
@@ -175,7 +162,18 @@ def parse_latlon(
 
 
 def is_unknown_latlon_source(source: str) -> bool:
-    """Return True if *source* is the no-position sentinel from :func:`parse_latlon_with_source`."""
+    """Return whether *source* is the no-position sentinel.
+
+    Parameters
+    ----------
+    source : str
+        The source key from :func:`parse_latlon_with_source`.
+
+    Returns
+    -------
+    bool
+        True for :data:`LATLON_UNKNOWN_SOURCE`.
+    """
     return source == LATLON_UNKNOWN_SOURCE
 
 
@@ -184,28 +182,21 @@ def parse_latlon_with_source(
 ) -> tuple[float, float, str]:
     """Return (lat, lon, source_key) from a loaded mooring YAML.
 
-    source_key is the YAML key pair used, e.g. ``'seabed_latitude/seabed_longitude'``,
-    or :data:`LATLON_UNKNOWN_SOURCE` if none found.
-
-    Latitude and longitude always come from the same key pair. Zero values
-    (lat == 0 and lon == 0) are treated as unfilled placeholders, and a pair with
-    a value that does not parse or is not finite (``nan``) as unknown; either way
-    the pair is skipped so that a later pair with a real location is used instead.
+    Both come from one key pair of :data:`LATLON_KEY_PAIRS`, in order; a pair at
+    (0, 0), unparseable or not finite is skipped and a later pair used instead.
 
     Parameters
     ----------
     mooring_dict : Mapping
-        The loaded mooring YAML (a ``*.mooring.yaml`` file), or any mapping with
-        its position keys (a product's attributes).
+        The loaded mooring YAML, or a product's attributes.
     cfg : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
     Returns
     -------
     tuple[float, float, str]
-        ``(latitude, longitude, source_key)`` where source_key identifies which
-        YAML key pair was used.
-
+        ``(latitude, longitude, source_key)``, e.g. ``'seabed_latitude/seabed_longitude'``;
+        ``(0.0, 0.0, LATLON_UNKNOWN_SOURCE)`` when none is found.
     """
     mooring_dict = _deprecated.resolve_keyword(
         "oceanarray.mooring.location.parse_latlon_with_source(cfg=)",

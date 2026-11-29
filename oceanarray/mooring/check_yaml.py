@@ -57,21 +57,7 @@ def _parse(source: str | PathLike | Mapping) -> dict | None:
 
 
 def _resolve_relative_paths(data: object, path: Path) -> None:
-    """Make the mooring YAML's relative paths absolute, from the file's real folder.
-
-    A relative path written in a mooring YAML (``sensor_catalog``) is relative to
-    the file as its author wrote it, so it is taken from the folder of the file a
-    link points to, not the folder of the link: a processing folder may hold a
-    link to a mooring YAML kept elsewhere.  The link's folder still names the
-    mooring and holds its stage files.
-
-    Parameters
-    ----------
-    data : object
-        The parsed mooring YAML; changed in place when it is a dict.
-    path : pathlib.Path
-        The mooring YAML file as given (possibly a link).
-    """
+    """Make relative paths (``sensor_catalog``) absolute from the folder of the file a link points to."""
     if isinstance(data, dict) and data.get("sensor_catalog"):
         data["sensor_catalog"] = str(
             (path.resolve().parent / str(data["sensor_catalog"])).resolve()
@@ -86,21 +72,33 @@ def check(
 ) -> list[ValidationIssue]:
     """Validate a mooring YAML without raising.
 
+    Among the rules (ERROR unless marked):
+
+    - ``name`` must match the folder, case-sensitively (WARNING);
+    - ``instrument`` must not be a model alias such as ``sbe37``;
+    - ``file_type`` must be recognised (WARNING otherwise) and is required with
+      ``filename``;
+    - an entry with no ``filename`` is not yet staged (WARNING);
+    - a stacked entry with a ``filename`` but no ``hab`` is omitted from the stack
+      (WARNING; ERROR when it has an ``orientation``);
+    - ``depth:`` is not read (WARNING; see
+      :func:`~oceanarray.mooring.validation.check_depth_key`);
+    - serials must be unique (see :func:`serial_collision_errors`);
+    - an unknown top-level key is a WARNING.
+
     Parameters
     ----------
     mooring_path : str or os.PathLike
         The ``*.mooring.yaml`` file. A loaded mapping is deprecated; removed in 0.8.0.
     dir_name : str or None, optional
-        The folder name the ``name`` field is compared against; default the file's
-        folder.
+        The folder name ``name`` is compared against; default the file's folder.
     mooring : str or os.PathLike or Mapping, optional
         Deprecated name of *mooring_path*; removed in 0.8.0.
 
     Returns
     -------
     list of ValidationIssue
-        Every finding (ERROR and WARNING); an empty list means it passed. An
-        unknown top-level key is reported as a WARNING.
+        Every ERROR and WARNING; empty when it passed.
     """
     mooring_path = _deprecated.resolve_keyword(
         "oceanarray.mooring.check(mooring=)",
@@ -352,11 +350,7 @@ def _check_qc_block(  # noqa: C901
 
 
 def _check_qc_overrides(data: Mapping) -> list[ValidationIssue]:
-    """Check the QC override blocks at mooring level and in every instrument entry.
-
-    A misspelt field or a malformed span would otherwise be dropped silently by
-    the threshold merge, and QC would run with the defaults.
-    """
+    """Check the QC override blocks, which the threshold merge would otherwise drop silently."""
     issues: list[ValidationIssue] = []
     for block in _QC_BLOCKS:
         if block in data:
@@ -384,11 +378,7 @@ _CALDIP_OVERRIDE_KEYS = frozenset({"method", "use"})
 
 
 def _check_caldip(data: Mapping) -> list[ValidationIssue]:  # noqa: C901
-    """Check the ``caldip:`` block: its keys, its two ends, the scheme and any override.
-
-    Every shape mistake is an ERROR: a misspelt key or an unknown method would
-    otherwise change which correction runs, silently.
-    """
+    """Check the ``caldip:`` block; a shape mistake would silently change the correction, so it is an ERROR."""
     from oceanarray.config import parameters as params
 
     if "caldip" not in data:
@@ -652,12 +642,7 @@ def _check_settings(data: Mapping) -> list[ValidationIssue]:  # noqa: C901
 
 
 def _check_report_sections(data: Mapping) -> list[ValidationIssue]:
-    """Return ERRORs for a malformed ``report_sections`` block (optional).
-
-    A mapping of page -> list of optional section names.  A page with no optional
-    sections, or a section name that is not optional for that page, is an ERROR naming
-    the sections the page does have (today only ``overflow`` on ``grid``).
-    """
+    """Return ERRORs for a ``report_sections`` page or section that is not optional for that page."""
     issues: list[ValidationIssue] = []
     block = data.get("report_sections")
     if block is None:
@@ -707,11 +692,7 @@ def _check_report_sections(data: Mapping) -> list[ValidationIssue]:
 
 
 def _check_spectrum_markers(data: Mapping) -> list[ValidationIssue]:
-    """Return ERRORs for a malformed ``spectrum_markers`` block (optional).
-
-    A mapping of label -> period with its unit (``s``, ``min``, ``h`` or ``d``),
-    e.g. ``{"4 d": "4 d", "S2": "12 h"}``.
-    """
+    """Return ERRORs for ``spectrum_markers`` periods without a unit (``s``, ``min``, ``h``, ``d``)."""
     block = data.get("spectrum_markers")
     if block is None:
         return []
@@ -735,32 +716,30 @@ def _check_spectrum_markers(data: Mapping) -> list[ValidationIssue]:
 
 
 def serial_collision_errors(
-    mooring: str | Path | Mapping | None = None,
+    mooring: str | PathLike | Mapping | None = None,
     *,
-    mooring_config: str | Path | Mapping | None = None,
+    mooring_config: str | PathLike | Mapping | None = None,
 ) -> list[str]:
     """Return the serial-collision ERROR messages for a mooring YAML, or ``[]``.
 
-    The pre-flight guard the processing path runs before any stage writes: it
-    builds the combined instrument list (``clamp`` + ``instruments`` + inline, same
-    rule as ``_validate_mooring``) and returns only the
-    ``_check_serials``
-    ERROR messages.  It parses leniently through :func:`_parse`
-    — a missing or unparseable file returns ``[]`` (those are reported by the normal
-    validator, not this guard) — rather than :func:`load`, which
-    would raise on the very collision this guard reports and swallow it.
+    Processing runs this guard before any stage writes. It reads the ``clamp``,
+    ``instruments`` and inline entries and compares serials on
+    :func:`oceanarray.paths.safe_serial`, so ``9920``, ``9920*`` and ``9920, R01`` are
+    one instrument. Shared safe serials collide on report pages, and on stage files
+    when the instrument types match. A missing or unreadable file gives ``[]`` and is
+    left to the validator (:func:`load` would raise on the collision itself).
 
     Parameters
     ----------
-    mooring : str or pathlib.Path or Mapping
-        A mooring YAML path, or an already-parsed mapping.
-    mooring_config : str or pathlib.Path or Mapping, optional
+    mooring : str or os.PathLike or Mapping
+        A mooring YAML path, or a parsed mapping.
+    mooring_config : str or os.PathLike or Mapping, optional
         Deprecated name of *mooring*; removed in 0.8.0.
 
     Returns
     -------
     list of str
-        One message per serial collision; empty when the serials are safe.
+        One message per collision, missing or reserved serial.
     """
     mooring = _deprecated.resolve_keyword(
         "oceanarray.mooring.serial_collision_errors(mooring_config=)",

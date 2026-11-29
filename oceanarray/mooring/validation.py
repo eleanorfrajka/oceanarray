@@ -1,19 +1,23 @@
-"""Validation of mooring YAMLs.
+"""Validation of mooring YAMLs: keys, instrument names, depths, serials and clock corrections.
 
-The ``instrument`` field names the subfolder of the raw and processed files
-(``<dir>/<mooring>/<instrument>/``): ``microcat``, ``sbe56``, ``sbe16``, ``rbrsolo``,
-``rbrduet``, ``aquadopp``, ``currentmeter``, ``adcp`` or ``tr1050`` (not model names
-such as ``sbe37`` or ``nortek``).
+The ``instrument`` field names the raw/processed subfolder: ``microcat``, ``sbe56``,
+``sbe16``, ``rbrsolo``, ``rbrduet``, ``seapoint``, ``aquadopp``, ``currentmeter``,
+``thermistor``, ``adcp`` or ``tr1050`` (not a model name such as ``sbe37`` or
+``nortek``).
 
-Clock corrections (stage 2, before trimming to the deployment) are seconds **added**
-to instrument time, positive when the instrument clock was slow: ``clock_offset`` at
-deployment, ramping linearly to the correction at recovery, from
-``clock_drift_seconds`` or, preferred, the pair ``computer_clock_at_recovery`` /
-``instrument_clock_at_recovery`` (computer − instrument). A pair read as ``unknown``
-(or left empty) is a warning: that instrument's drift is not corrected. A recovery
-correction far from those of the other instruments on the mooring is a warning too
-(``parameters.CLOCK_DRIFT_OUTLIER_SECONDS``). The uncorrected time is kept as
-``time_orig``. See :doc:`/yaml_configuration`.
+Clock corrections (stage 2) are seconds added to instrument time, positive when the
+clock was slow:
+
+- ``clock_offset`` at deployment ramps linearly to the correction at recovery;
+- at recovery the ``computer_clock_at_recovery`` / ``instrument_clock_at_recovery``
+  pair (computer − instrument) is preferred over ``clock_drift_seconds``; a pair read
+  as ``unknown`` or empty falls back to it, and with no drift is a WARNING (not
+  corrected);
+- a recovery correction far from the other instruments'
+  (``parameters.CLOCK_DRIFT_OUTLIER_SECONDS``) is a WARNING;
+- the uncorrected time is kept as ``time_orig``.
+
+See :doc:`/yaml_configuration`.
 """
 
 import re
@@ -40,12 +44,8 @@ from oceanarray.mooring.instruments import (
 # import it from validation.
 
 
-def _recovery_correction(entry: dict) -> float | None:
-    """Return the clock correction applied at recovery (s), or None if there is none.
-
-    The same :func:`~oceanarray.mooring.instruments.resolve_clock_correction` stage 2 applies,
-    so the outlier check compares the values the pipeline actually uses.
-    """
+def _recovery_correction(entry: dict[str, Any]) -> float | None:
+    """Return the clock correction stage 2 applies at recovery (s), or None if there is none."""
     correction = resolve_clock_correction(entry)
     if correction.source in ("recovery readings", "clock_drift_seconds"):
         return correction.seconds
@@ -105,27 +105,29 @@ RECOMMENDED_MOORING_KEYS = ["deployment_time", "recovery_time"]
 _RESERVED_SERIALS = frozenset({"stack", "grid"})
 
 
-def check_depth_key(entry: dict, waterdepth: Any = None) -> list[ValidationIssue]:
+def check_depth_key(
+    entry: dict[str, Any], waterdepth: Any = None
+) -> list[ValidationIssue]:
     """Return the issues with an instrument entry's depth keys.
 
-    A negative ``nominal_depth`` is an ERROR (depth is positive down). ``depth:``, as
-    moordiag's enrich writes it (``-(waterdepth - hab)``), is never read: a WARNING when
-    it no longer matches the entry's hab and *waterdepth* (stale), or when there is no
-    hab to check it against. A ``nominal_depth`` that differs from ``waterdepth - hab`` is
-    a WARNING too: the hab wins (:func:`~oceanarray.mooring.instruments.resolve_nominal_depth`).
-    Differences up to ``config.parameters.NOMINAL_DEPTH_TOLERANCE_M`` are ignored.
+    - Depth is positive down, so a negative ``nominal_depth`` is an ERROR.
+    - ``depth:`` (written by moordiag's enrich) is never read: one that no longer
+      matches ``-(waterdepth - hab)``, or has no hab to check it against, is a WARNING.
+    - A ``nominal_depth`` that differs from ``waterdepth - hab`` is a WARNING; the hab
+      wins (see :func:`~oceanarray.mooring.instruments.resolve_nominal_depth`).
+    - Differences up to ``parameters.NOMINAL_DEPTH_TOLERANCE_M`` (1 m) are ignored.
 
     Parameters
     ----------
     entry : dict
         One instrument entry of the mooring YAML.
     waterdepth : float or None, optional
-        The mooring's water depth (m, from the bathymetry).
+        The mooring's water depth (m).
 
     Returns
     -------
     list of ValidationIssue
-        The ERRORs and WARNINGs; empty when the depth keys agree with the hab.
+        Empty when the depth keys agree with the hab.
     """
     nominal = _as_metres(entry.get("nominal_depth"))
     if nominal is not None and nominal < 0:
@@ -155,7 +157,7 @@ def check_depth_key(entry: dict, waterdepth: Any = None) -> list[ValidationIssue
 
 
 def _check_enrich_depth(
-    entry: dict, waterdepth: Any, depth: float | None
+    entry: dict[str, Any], waterdepth: Any, depth: float | None
 ) -> list[ValidationIssue]:
     """Return the WARNING for an entry's ``depth:`` that is not ``-(waterdepth - hab)``."""
     has_hab = _as_metres(hab_for(entry)) is not None
@@ -181,26 +183,7 @@ def _check_enrich_depth(
 
 
 def _check_serials(entries: list[dict]) -> list[ValidationIssue]:
-    """Return ERRORs for serials whose output files would silently overwrite.
-
-    Serials are compared on :func:`oceanarray.paths.safe_serial` — the exact token
-    the pipeline uses to build filenames — so ``9920``, ``9920*`` and ``9920, R01``
-    are the same instrument as far as files go (the trailing ``*`` diagram marker
-    never makes two serials distinct).  Flags a missing or empty-after-stripping
-    serial, a serial reserved for a report page (:data:`_RESERVED_SERIALS`), and two
-    entries sharing a safe serial (their per-instrument report pages always collide;
-    their stage NetCDF files also collide when the instrument types match).
-
-    Parameters
-    ----------
-    entries : list of dict
-        The mooring's instrument entries (``clamp`` + ``instruments`` + inline).
-
-    Returns
-    -------
-    list of ValidationIssue
-        One ERROR per problem; empty when every serial is unique and filename-safe.
-    """
+    """Return ERRORs for missing, reserved or duplicate (by ``safe_serial``) serials."""
     issues: list[ValidationIssue] = []
     by_safe: dict[str, list[tuple[str, str]]] = {}
     for i, entry in enumerate(entries):
@@ -259,36 +242,7 @@ def _check_serials(entries: list[dict]) -> list[ValidationIssue]:
 def _validate_mooring(  # noqa: C901
     data: object, *, dir_name: str | None = None
 ) -> list[ValidationIssue]:
-    """Validate a parsed mooring configuration mapping.
-
-    Checks:
-
-    - Required top-level keys are present
-    - The ``name`` matches *dir_name* when both are given (output filenames use
-      the directory name, so a mismatch loads zero files on a case-sensitive
-      filesystem)
-    - Each instrument entry uses a valid ``instrument`` name (not a model alias)
-    - Each instrument entry with a ``file_type`` uses a recognised value
-    - Instruments with ``filename`` also have ``file_type``
-    - Instruments without ``filename`` are flagged as warnings (not yet staged)
-    - Stacked instruments with a ``filename`` (not ``skip``, not ``stack: false``)
-      and no ``hab`` are flagged as warnings (the stack omits them)
-    - A ``depth`` key, which is not read, is a warning, or an error without
-      ``nominal_depth`` or ``hab``
-
-    Parameters
-    ----------
-    data : object
-        The parsed YAML root; an ERROR is returned if it is not a mapping.
-    dir_name : str, optional
-        The name of the directory the config was read from. When given, the
-        ``name`` field is compared against it (case-sensitively).
-
-    Returns
-    -------
-    list of ValidationIssue
-        One issue per finding; an empty list means the config passed all checks.
-    """
+    """Validate a parsed mooring configuration mapping."""
     issues: list[ValidationIssue] = []
 
     if not isinstance(data, dict):
