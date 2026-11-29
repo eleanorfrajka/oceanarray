@@ -1,9 +1,6 @@
-"""``mask_flags`` rules: which flag values are hidden, per variable.
+"""``mask_flags`` rules: which flag values are hidden, per variable (``"default"``, a name, ``"velocity"``).
 
-A rule maps ``"default"`` and optional per-variable keys (``"velocity"`` for the
-velocity group) to the flag values hidden. This module parses, combines, describes
-and records rules; it never reads data. Applying a rule to a dataset is
-:mod:`oceanarray.pipeline.masking`.
+Parsed, combined and recorded here; applied to data in :mod:`oceanarray.pipeline.masking`.
 """
 
 from __future__ import annotations

@@ -1,8 +1,6 @@
-"""Reader for RODB text files (``.microcat``, ``.edt``, ``.lowedt``).
+"""Reader for RODB text files (``.microcat``, ``.edt``, ``.lowedt``), RAPID/OSNAP originator series.
 
-These are originator-processed RODB-format time series (RAPID/OSNAP).  Column
-codes are mapped to oceanarray names through :data:`RODB_COLUMNS`.  An ADCP
-delivered as one ``.edt`` file per bin is joined by :func:`read_rodb_bins`.
+Columns map through :data:`RODB_COLUMNS`; :func:`read_rodb_bins` joins an ADCP's per-bin files.
 """
 
 import logging
@@ -67,16 +65,12 @@ def _rodb_position(text: str) -> float:
 def read_rodb(path: str | Path) -> xr.Dataset:  # noqa: C901
     """Read a RODB text file (``.microcat``, ``.edt``, ``.lowedt``).
 
-    The header (``Key = value`` lines) is kept as ``originator_*`` attributes; the
-    ``Columns`` line names the data columns.  ``YY MM DD HH`` (decimal hours) build
-    ``time``, rounded to the nearest second.  Other columns are renamed through
-    :data:`RODB_COLUMNS` with their documented units; :data:`RODB_FILL_VALUES` become
-    NaN; a record with a fill in ``YY MM DD HH`` gets a ``NaT`` time (dropped, with
-    the count, by :func:`oceanarray.readers.read` and stage 1).  An
-    ``.edt``/``.lowedt`` header's ``MagDeviation`` (already applied by the
-    originator) is recorded as ``originator_magnetic_declination`` and the
-    velocities marked ``coordinate_system = "ENU"``.  A ``.lowedt`` file is marked
-    ``originator_low_passed``.
+    The header becomes ``originator_*`` attributes; ``YY MM DD HH`` builds ``time`` (to the
+    second), with ``HH`` in decimal hours; :data:`RODB_FILL_VALUES` become NaN.
+
+    - ``.edt`` velocities are ``ENU``; ``MagDeviation`` has already been applied by the
+      originator and is recorded as ``originator_magnetic_declination``.
+    - A ``.lowedt`` file is marked ``originator_low_passed``.
 
     Parameters
     ----------
@@ -86,15 +80,12 @@ def read_rodb(path: str | Path) -> xr.Dataset:  # noqa: C901
     Returns
     -------
     xarray.Dataset
-        One ``time`` dimension, oceanarray variable names and ``originator_*``
-        attributes.
+        One ``time`` dimension, oceanarray variable names and ``originator_*`` attributes.
 
     Raises
     ------
     ReaderError
-        If the header has no ``Columns`` line, a column is not in
-        :data:`RODB_COLUMNS`, ``YY:MM:DD:HH`` are missing, or no data rows follow
-        the header.
+        If there is no ``Columns`` line, an unknown column, no time columns, or no data rows.
     """
     path = Path(path)
     lines = path.read_text().splitlines()
@@ -175,14 +166,10 @@ def read_rodb(path: str | Path) -> xr.Dataset:  # noqa: C901
 def read_rodb_bins(paths: list[str | Path]) -> xr.Dataset:  # noqa: C901
     """Read one ADCP's RODB ``.edt`` files, one per bin, as one dataset on ``(time, N_BINS)``.
 
-    The bin number comes from ``_bin<NN>`` in each name; a missing number is
-    warned about and the bins present are kept, numbered by a ``bin_number``
-    coordinate. ``Z`` (bin depth) becomes ``bin_depth`` and ``bin_pressure``
-    (``gsw.p_from_z`` at the header latitude, kept as the originator's); ``range``
-    is the median distance from the head, placed one bin spacing before bin 1. Head variables are
-    taken from the first bin. The beam columns become ``amplitude``,
-    ``correlation`` and ``percent_good`` on ``(time, N_BINS, beam)``, ``beam``
-    numbered from the column names.
+    Bins are numbered from ``_bin<NN>`` in each name (a gap is warned about); ``Z`` gives
+    ``bin_depth`` and ``bin_pressure``; head variables come from the first bin. The beam
+    columns become ``amplitude``, ``correlation`` and ``percent_good`` on
+    ``(time, N_BINS, beam)``.
 
     Parameters
     ----------

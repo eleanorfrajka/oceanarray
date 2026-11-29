@@ -1,7 +1,6 @@
 """Deprecated: moved to :mod:`oceanarray.mooring.location`; removed in 0.8.0.
 
-Every name of the moved module still imports from here, with a DeprecationWarning
-naming its new home.
+Every name still imports from here, with a DeprecationWarning naming its new home.
 """
 
 from oceanarray import _deprecated

@@ -1,9 +1,6 @@
 """Filesystem path and filename conventions for the oceanarray pipeline.
 
-Single source of truth for folder resolution (:class:`Paths`, read from a
-``paths.yaml``), the stage output-filename pattern, and turning instrument serial
-numbers into filename-safe tokens. Every processing stage derives its read/write
-locations from here so the logic is defined once rather than copied per stage.
+Folder resolution (:class:`Paths`, from ``paths.yaml``), stage filenames and filename-safe serials.
 """
 
 import dataclasses
@@ -159,9 +156,8 @@ class Paths:
     def from_file(cls, path: _PathLike) -> "Paths":  # noqa: C901
         """Read a paths file (``paths.yaml``).
 
-        The keys are those of :data:`PATHS_FIELDS`, each a folder, and an optional
-        ``moorings:`` section giving exact folders for moorings that differ. A
-        relative folder is relative to the paths file's folder; ``~`` is expanded.
+        Keys are :data:`PATHS_FIELDS`, each a folder, plus an optional ``moorings:`` section of
+        exact folders. A relative folder is relative to the paths file's folder; ``~`` is expanded.
 
         Parameters
         ----------
@@ -177,14 +173,6 @@ class Paths:
         MooringError
             The file is missing or not YAML, or a key is not one of
             :data:`PATHS_FIELDS` (or ``moorings``), or a value is not a folder.
-
-        Examples
-        --------
-        Not run as a test: it needs a paths file on disk.
-
-        >>> paths = Paths.from_file("paths.yaml")  # doctest: +SKIP
-        >>> paths.mooring_path("M2_2016")  # doctest: +SKIP
-        PosixPath('config/moorings/M2_2016.mooring.yaml')
         """
         path = Path(path).expanduser()
         if not path.is_file():

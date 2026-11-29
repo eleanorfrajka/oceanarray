@@ -1,11 +1,6 @@
-"""Exception types for oceanarray.
+"""Exception types for oceanarray: every user-input error derives from :class:`OceanarrayError`.
 
-Every error the package raises about the user's input (the mooring YAML, a file,
-its data or stage) derives from :class:`OceanarrayError`, so ``except
-OceanarrayError`` catches them all; each also keeps its built-in base (``ValueError``,
-``RuntimeError``), so existing ``except`` clauses still work. A bug in the package
-itself, such as an inconsistent table shipped with it, raises a built-in error and
-shows a traceback.
+Each keeps its built-in base (``ValueError`` ...); a package bug raises a plain built-in error.
 """
 
 from typing import NamedTuple
@@ -23,18 +18,14 @@ class OceanarrayError(Exception):
 
 
 class MooringError(OceanarrayError, ValueError):
-    """Raised when a mooring YAML fails validation.
-
-    Carries the full list of validation issues so a caller can inspect every
-    finding, not only the summary message.
+    """Raised when a mooring YAML fails validation, carrying every finding.
 
     Parameters
     ----------
     message : str
         A human-readable summary of why the mooring YAML was rejected.
     issues : list of ValidationIssue, optional
-        The individual validation findings (errors and warnings) that led to
-        the failure. Defaults to an empty list.
+        The validation findings (errors and warnings); default empty.
     """
 
     def __init__(

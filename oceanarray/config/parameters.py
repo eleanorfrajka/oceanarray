@@ -1,10 +1,6 @@
-"""Package-level defaults for oceanarray: what the mplstyle cannot express.
+"""Package-level defaults for oceanarray: what ``report.mplstyle`` (:data:`MPLSTYLE`) cannot express.
 
-Matplotlib appearance lives in the vendored ``report.mplstyle`` (:data:`MPLSTYLE`).
-Values are read at call time, so reassigning one overrides it globally::
-
-    from oceanarray.config import parameters as params
-    params.DOWNSAMPLE_SECONDS = 60
+Values are read at call time: ``params.DOWNSAMPLE_SECONDS = 60`` overrides it globally.
 """
 
 from pathlib import Path
@@ -422,11 +418,7 @@ _KNOWN_INSTRUMENT_TYPES_LOWER: frozenset = frozenset(
 
 
 def is_known_instrument_type(instrument: str) -> bool:
-    """Return whether *instrument* names a known instrument class.
-
-    The match ignores case: the YAML spelling of an ADCP is upper-case
-    (``ADCP``) and every other type is lower-case, so ``adcp`` and ``ADCP`` are
-    one type.
+    """Return whether *instrument* names a known instrument class, ignoring case (``ADCP`` is ``adcp``).
 
     Parameters
     ----------
@@ -884,10 +876,7 @@ VAR_COLOR_DEFAULT: str = "#000000"
 
 
 def var_color(var: str) -> str:
-    """Return the line/marker colour for *var* from :data:`VAR_COLORS`.
-
-    Falls back to :data:`VAR_COLOR_DEFAULT` for an unregistered variable, so every
-    caller shares one default rather than hard-coding its own.
+    """Return the line/marker colour for *var* from :data:`VAR_COLORS`, else :data:`VAR_COLOR_DEFAULT`.
 
     Parameters
     ----------
@@ -898,7 +887,6 @@ def var_color(var: str) -> str:
     -------
     str
         A hex colour string.
-
     """
     return VAR_COLORS.get(var, VAR_COLOR_DEFAULT)
 

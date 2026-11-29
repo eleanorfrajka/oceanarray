@@ -43,12 +43,7 @@ class _CallbackHandler(logging.Handler):
         self._in_callback = False
 
     def emit(self, record: logging.LogRecord) -> None:
-        """Hand the record's message to the callback.
-
-        A legacy ``log_fn`` may itself log to the ``oceanarray`` logger (the old
-        wrappers did); the reentrancy guard stops that re-emitted record from
-        being forwarded again, which would otherwise loop.
-        """
+        """Hand the record's message to the callback (a reentrancy guard stops a re-logged record looping)."""
         if self._in_callback:
             return
         self._in_callback = True
@@ -63,11 +58,8 @@ def deprecated_log_fn(
 ) -> contextlib.AbstractContextManager:
     """Warn on a legacy ``log_fn`` and forward the package's records to it in the block.
 
-    The public transform functions (``to_canonical_units``, ``interpolate_pressure``,
-    the ADCP-QC functions, …) used to take a ``log_fn`` callback. They now log through
-    their module logger; this keeps a caller that still passes ``log_fn`` working for
-    one release — every record is also handed to the callback — while raising a
-    :class:`DeprecationWarning`. A ``None`` callback warns nothing and forwards nothing.
+    The transform functions now log through their module logger; this keeps a caller
+    that still passes ``log_fn`` working for one release. ``None`` warns nothing.
 
     Parameters
     ----------
@@ -102,8 +94,7 @@ def _forward_to_callback(log_fn: Callable[[str], None] | None) -> Iterator[None]
 def count_warnings(name: str) -> Iterator[list[logging.LogRecord]]:
     """Collect the WARNING-or-worse records logger *name* logs in the block.
 
-    The records still go to every handler as usual; this only collects them, so a
-    caller can count them. Records logged by child loggers are not included.
+    The records still reach every handler. Child loggers' records are not included.
 
     Parameters
     ----------
@@ -142,9 +133,8 @@ def enable_logging() -> None:
     """Re-enable the ``oceanarray`` logger.
 
     .. deprecated:: 0.6.1
-        Removed in 0.7.0. The library no longer gates logging on a global flag;
-        the ``oceanarray`` logger is enabled by default. Configure it (or
-        :func:`logging.disable`) directly instead.
+        Removed in 0.7.0. The logger is enabled by default; configure it (or
+        :func:`logging.disable`) directly.
     """
     warnings.warn(
         "enable_logging() is deprecated and removed in 0.7.0; the 'oceanarray' "
@@ -174,11 +164,8 @@ def disable_logging() -> None:
 def configure_console(level: int | None = None) -> logging.Handler:
     """Attach a console handler (stderr, level-tagged) to the package logger.
 
-    The CLI calls this once so every command's messages reach the terminal; the
-    Python API configures logging itself (the library adds only a
-    :class:`~logging.NullHandler`). Progress goes to stderr so a command's result
-    on stdout stays pipeable. Idempotent: it replaces the console handler a prior
-    call attached, so ``-q`` / ``-v`` can set the level without stacking handlers.
+    The CLI calls this; the library itself adds only a :class:`~logging.NullHandler`.
+    Stderr keeps stdout pipeable. It replaces a handler a prior call attached.
 
     Parameters
     ----------
@@ -205,9 +192,7 @@ def configure_console(level: int | None = None) -> logging.Handler:
 def attach_stage_handlers(log_file: Path | None) -> list[logging.Handler]:
     """Attach a DEBUG file handler for a processing stage's own log.
 
-    The stage log keeps the full DEBUG detail with the bare message. The console
-    is configured separately (:func:`configure_console`, by the CLI or an API
-    caller), so a stage does not add its own console handler and running one never
+    No console handler is added (:func:`configure_console` does that), so a stage never
     doubles console output. Detach with :func:`detach_handlers`.
 
     Parameters
@@ -259,9 +244,7 @@ def _detach(handler: logging.Handler) -> None:
 class StageLog:
     """One stage's log, open for the length of a ``with`` block.
 
-    On entry the package handlers are attached (:func:`attach_stage_handlers`);
-    calling the instance prints to stdout and appends the same line to the log
-    file; on exit the handlers are detached.
+    Calling the instance prints to stdout and appends the line to the log file.
 
     Parameters
     ----------
@@ -325,15 +308,14 @@ def load_logging_config() -> dict:
     Returns
     -------
     dict
-        Logging configuration dictionary
+        Logging configuration dictionary.
 
     Raises
     ------
     FileNotFoundError
-        If logging.yaml is not found
+        If logging.yaml is not found.
     yaml.YAMLError
-        If logging.yaml cannot be parsed
-
+        If logging.yaml cannot be parsed.
     """
     import yaml
 
@@ -349,28 +331,22 @@ def load_logging_config() -> dict:
 
 
 def setup_stage_logging(mooring_name: str, stage_name: str, proc_dir: Path) -> Path:
-    """Set up logging for a processing stage using global configuration.
-
-    This creates simple file-based logging for processing stages (stage1, stage2, etc.)
-    using the configuration from config/logging.yaml.
+    """Set up file logging for a processing stage from config/logging.yaml.
 
     Parameters
     ----------
     mooring_name : str
-        Name of the mooring (e.g., 'dsE_1_2018')
+        Name of the mooring (e.g., 'dsE_1_2018').
     stage_name : str
-        Name of the processing stage (e.g., 'stage1', 'stage2', 'stack')
+        Name of the processing stage (e.g., 'stage1', 'stack').
     proc_dir : Path
-        Processing directory for the mooring
+        Processing directory for the mooring.
 
     Returns
     -------
     Path
-        Full path to the log file.  When the logging configuration file
-        (``config/logging.yaml``) is missing or unparseable, falls back to
+        The log file. Never raises: with no usable config it falls back to
         ``{proc_dir}/processing_logs/{mooring_name}_{timestamp}_{stage_name}.mooring.log``.
-        This function does not raise; config failures are handled silently.
-
     """
     import yaml
 
@@ -417,21 +393,16 @@ def setup_stage_logging(mooring_name: str, stage_name: str, proc_dir: Path) -> P
 def status(kind: str, msg: str, *, char: str = "=") -> None:
     """Log a formatted status line through the package logger.
 
-    A section/instrument heading or an output-kept note is INFO; an output file
-    being created is DEBUG (one per file); an error is ERROR. The console shows
-    these when a stage or the CLI has configured the ``oceanarray`` logger.
+    Headings and output-kept notes are INFO, an output file is DEBUG, an error is ERROR.
 
     Parameters
     ----------
     kind : str
-        ``"section"`` (a bordered heading), ``"instr"`` (an instrument sub-heading),
-        ``"file"`` (an output file being created), ``"skip"`` (an output kept because it
-        exists) or ``"error"``.
+        ``"section"`` (heading), ``"instr"`` (sub-heading), ``"file"``, ``"skip"`` (output kept), ``"error"``.
     msg : str
         The text of the line.
     char : str, optional
-        Border character for ``"section"`` lines; ``"*"`` tells mooring runs apart in a
-        multi-mooring script (``*** Stage 1: dsG3_2_2026 ***``).
+        Border character for ``"section"`` lines; ``"*"`` marks a mooring run.
     """
     if kind == "section":
         border = char * 3

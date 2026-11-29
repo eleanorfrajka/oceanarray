@@ -1,9 +1,6 @@
-"""Reader for oceanarray's own netCDF files.
+"""Reader for oceanarray's own netCDF files (stage, stack, grid): a plain :func:`xarray.open_dataset`.
 
-An oceanarray product (a stage, stack or grid file) is already a canonical
-dataset, so reading it is a plain :func:`xarray.open_dataset`.  OceanSITES and
-other originator netCDF go through :mod:`oceanarray.readers.oceansites`, not
-here.
+Originator netCDF goes through :mod:`oceanarray.readers.oceansites`.
 """
 
 from pathlib import Path

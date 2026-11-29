@@ -1,9 +1,6 @@
 """Writing datasets to disk (encoding, compression, storage dtypes); writers do not change data.
 
-Submodules
-----------
-netcdf : Single :func:`~oceanarray.writers.netcdf.write` seam — compressed
-    CF-NetCDF, seasenselib-compatible attributes, atomic write.
+:func:`~oceanarray.writers.netcdf.write` is the one netCDF seam.
 """
 
 from __future__ import annotations

@@ -1,7 +1,6 @@
 """Deprecated: moved to :mod:`oceanarray.mooring.validation`; removed in 0.8.0.
 
-Every name of the moved module still imports from here, with a DeprecationWarning
-naming its new home.
+Every name still imports from here, with a DeprecationWarning naming its new home.
 """
 
 from oceanarray import _deprecated
@@ -22,9 +21,8 @@ def validate_mooring_yaml(yaml_path: str) -> list[_ValidationIssue]:
     """Validate a mooring YAML configuration file by path.
 
     .. deprecated::
-        Use :func:`oceanarray.mooring.check`, which reads the file once and adds
-        the unknown-key check. This wrapper delegates to it and is removed in
-        0.7.0.
+        Use :func:`oceanarray.mooring.check`; this wrapper delegates to it and is
+        removed in 0.7.0.
 
     Parameters
     ----------

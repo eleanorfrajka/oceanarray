@@ -1,10 +1,6 @@
 """Reader for single-instrument OceanSITES-style netCDF time series and ADCP profiles.
 
-Originator-processed files (OceanSITES 1.3 and the OSNAP variant).  Known
-parameter codes (:data:`OCEANSITES_VARIABLES`) are renamed to oceanarray names;
-``<CODE>_QC`` companions are kept as ``<name>_qc_originator``; a file with no
-``<CODE>_QC`` but a ``<CODE>_flag`` flag variable (the OSNAP egM 2018 files) has that
-kept instead.
+OceanSITES 1.3 and the OSNAP variant; codes in :data:`OCEANSITES_VARIABLES` become oceanarray names.
 """
 
 import logging
@@ -94,12 +90,9 @@ _PACKED_BOUNDS = ("valid_min", "valid_max", "valid_range")
 
 
 def _unpacked(da: xr.DataArray) -> dict:
-    """Return a variable's attributes with packed bounds in the decoded units.
-
-    CF gives ``valid_min`` / ``valid_max`` / ``valid_range`` of a packed variable
-    in its stored units; the values are decoded (``scale_factor``, ``add_offset``),
-    so the bounds are too, or they would not describe the values kept.
-    """
+    """Return a variable's attributes with packed bounds in the decoded units."""
+    # CF gives valid_min/valid_max/valid_range of a packed variable in stored units;
+    # the values are decoded, so the bounds must be too.
     attrs = dict(da.attrs)
     scale = da.encoding.get("scale_factor", 1)
     offset = da.encoding.get("add_offset", 0)
@@ -121,32 +114,11 @@ POSITIONAL_VARIABLES = frozenset({"BINDEPTH", "DEPTH", "PRES", "INSTRDEPTH"})
 def _outside_valid_range(
     src: xr.Dataset, fname: str
 ) -> tuple[xr.Dataset, dict[str, int], dict[str, int]]:
-    """Set positions outside ``valid_min``/``valid_max`` missing; count the rest.
-
-    Only :data:`POSITIONAL_VARIABLES` are masked: xarray does not apply the CF
-    valid range, and some files mark a missing position only this way
-    (``BINDEPTH`` 99999 with no ``_FillValue``).  Other variables keep their
-    values, since an originator's range can be wrong (``ROLL`` ``valid_min`` 0;
-    ``CNDC`` ``valid_max`` in S/m with units mS/cm).  Integer positions are
-    checked too (as float once masked); other integer variables (flags) are not.
-    A ``valid_range`` that is not two values is ignored.
-
-    Parameters
-    ----------
-    src : xarray.Dataset
-        The open originator file.
-    fname : str
-        The file name, for messages.
-
-    Returns
-    -------
-    xarray.Dataset
-        *src* with positions outside the range missing.
-    dict of str to int
-        Per positional variable, the number of values set missing.
-    dict of str to int
-        Per other variable, the number of values outside the range and kept.
-    """
+    """Set positions outside ``valid_min``/``valid_max`` missing; return it and per-variable counts masked and kept."""
+    # Only POSITIONAL_VARIABLES are masked: some files mark a missing position only this
+    # way (BINDEPTH 99999, no _FillValue), while other ranges can be wrong (ROLL valid_min 0;
+    # CNDC valid_max in S/m with units mS/cm). Integer flags are not checked; a valid_range
+    # that is not two values is ignored.
     missing, kept = {}, {}
     for name in list(src.variables):
         da = src[name]
@@ -229,37 +201,10 @@ def _originator_flags(da: xr.DataArray) -> xr.DataArray:
 def _add_bin_geometry(  # noqa: C901
     out: xr.Dataset, src: xr.Dataset, prof: str, name: str
 ) -> xr.Dataset:
-    """Add an ADCP profile's ``range`` coordinate, bin depths and orientation.
-
-    The originator's per-time bin depths (``DEPTH`` or a 2-D ``BINDEPTH``) are kept
-    as ``bin_depth`` and, when the file has no per-bin ``PRES``, converted to
-    ``bin_pressure`` (TEOS-10, file latitude). A file with only static bin depths
-    gets ``range`` alone; stage 3 then places the bins from the head pressure.
-    ``range`` is the median distance from the head, for the stack row and plots.
-
-    Parameters
-    ----------
-    out : xarray.Dataset
-        The dataset being built, with ``time`` and ``N_BINS``.
-    src : xarray.Dataset
-        The open originator file.
-    prof : str
-        The file's bin dimension.
-    name : str
-        The file name, for messages.
-
-    Returns
-    -------
-    xarray.Dataset
-        *out* with ``range``, ``orientation_instrument`` and, when per-time bin depths
-        exist, ``bin_depth`` / ``bin_pressure``.
-
-    Raises
-    ------
-    ReaderError
-        If the file has no bin depths, no head depth to place them from, no bin
-        with a depth, or a stated orientation that contradicts them.
-    """
+    """Add an ADCP profile's ``range``, ``orientation_instrument`` and per-time ``bin_depth`` / ``bin_pressure``."""
+    # Per-time DEPTH or 2-D BINDEPTH is kept as bin_depth, and becomes bin_pressure
+    # (TEOS-10) when the file has no per-bin PRES. Static depths give range alone; stage 3
+    # then places the bins from the head pressure. range is the median distance from the head.
     lat = float(np.ravel(src["LATITUDE"].values)[0])
     head = float(np.ravel(src["INSTRDEPTH"].values)[0]) if "INSTRDEPTH" in src else None
     if head is not None and not np.isfinite(head):
@@ -337,13 +282,8 @@ def _add_bin_geometry(  # noqa: C901
 def read_oceansites(path: str | Path) -> xr.Dataset:  # noqa: C901
     """Read a single-instrument OceanSITES netCDF time series onto a ``time`` dimension.
 
-    Takes the OceanSITES 1.3 layout (``(TIME, DEPTH)``) and the OSNAP one (``(TIME,)``,
-    position on ``DEPTH``). Known codes (:data:`OCEANSITES_VARIABLES`) are renamed, keeping
-    their ``units`` for the units pass; ``<CODE>_QC`` (else a flag-variable ``<CODE>_flag``,
-    named in ``originator_flag_variable``) becomes ``<name>_qc_originator``. Variable and
-    global attributes are kept as ``originator_*``. CF east/north velocities are geographic,
-    so the file is ``coordinate_system = "ENU"`` with ``originator_magnetic_declination``.
-    ``NaT`` records are kept here (dropped by :func:`oceanarray.readers.read` and stage 1).
+    ``<CODE>_QC`` (else a ``<CODE>_flag`` variable) becomes ``<name>_qc_originator``;
+    attributes are kept as ``originator_*``; velocities are ``ENU``. ``NaT`` records are kept.
 
     Parameters
     ----------

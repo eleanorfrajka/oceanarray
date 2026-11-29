@@ -1,16 +1,6 @@
-"""Single netCDF writer for oceanarray processing stages.
+"""Single netCDF writer for oceanarray processing stages: compressed CF-NetCDF, written atomically.
 
-One :func:`write` seam replaces the six write paths the stages used before
-(three via seasenselib's ``NetCdfWriter``, three via bare ``to_netcdf``).  It
-reproduces seasenselib's attribute and name handling — dict attributes to JSON,
-slash names to underscores — and cleans attributes: a ``None`` value is dropped
-with a warning (never written as ``""``).  Every numeric variable with at least
-one dimension, coordinates included, is written with zlib level 4 and the shuffle
-filter.
-
-Every ``datetime64`` variable is pinned to ``seconds since 1970-01-01T00:00:00``,
-float64, ``proleptic_gregorian`` (``_TIME_ENCODING``) rather than xarray's
-per-file guess.  Decoded instants are unchanged; raw stored values change.
+Times are pinned to ``_TIME_ENCODING`` rather than xarray's per-file guess.
 """
 
 from __future__ import annotations
@@ -229,11 +219,8 @@ def _prepare(ds: xr.Dataset, *, compress: bool = True) -> xr.Dataset:
 def as_stored(ds: xr.Dataset) -> xr.Dataset:
     """Return *ds* holding the values its file will hold, so it equals the file read back.
 
-    Casts to the storage dtypes (:func:`~oceanarray.writers.dtypes.cast_output_dtypes`:
-    float64 to float32 but for time and position) and rounds every datetime to what
-    :data:`_TIME_ENCODING` (float64 seconds) can represent, by encoding and decoding
-    it with xarray's own time coder. A stage applies it to its output, so a dataset
-    passed on in memory and the same dataset written and read back agree exactly.
+    Storage dtypes, and datetimes rounded through :data:`_TIME_ENCODING`, so a dataset
+    passed on in memory and the same dataset read back from its file agree exactly.
 
     Parameters
     ----------
@@ -264,20 +251,18 @@ def as_stored(ds: xr.Dataset) -> xr.Dataset:
 
 def write(
     ds: xr.Dataset,
-    path: Path | str,
+    path: str | Path,
     *,
     overwrite: bool = False,
     chunks: Mapping[str, int] | None = None,
 ) -> Path:
     """Write *ds* to *path* as compressed CF-NetCDF, one seam for every stage.
 
-    Casts variables to their storage dtypes, sanitizes names and attributes to
-    match seasenselib, applies zlib level 4 with the shuffle filter to every
-    numeric variable that has at least one dimension (coordinates included), and
-    writes atomically via a temporary file in the target directory.  Every
-    ``datetime64`` variable is pinned to ``seconds since 1970-01-01T00:00:00``
-    (float64); decoded instants are unchanged to sub-microsecond, raw stored values
-    change.
+    Storage dtypes, seasenselib's names and attributes (a ``None`` attribute dropped with a
+    warning), zlib 4 with shuffle, times as float64 seconds since 1970; written atomically.
+
+    - Every numeric variable with at least one dimension is compressed, coordinates included.
+    - Dict attributes are written as JSON.
 
     Parameters
     ----------
@@ -286,13 +271,9 @@ def write(
     path : pathlib.Path or str
         Output netCDF path.  The parent directory is created if absent.
     overwrite : bool, optional
-        When False (the default), refuse to replace an existing *path*; the
-        processing stages pass ``overwrite=True`` so re-running a stage replaces
-        its output.
+        Replace an existing *path*; default False (the stages pass True).
     chunks : Mapping of str to int, optional
-        Chunk length along a dimension, e.g. ``{"time": 8760}``: every compressed
-        variable with that dimension is stored in chunks that long (the whole
-        length along its other dimensions). Default: netCDF4's own chunking.
+        Chunk length along a dimension, e.g. ``{"time": 8760}``; default netCDF4's own.
 
     Returns
     -------

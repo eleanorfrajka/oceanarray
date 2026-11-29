@@ -39,6 +39,13 @@ def is_position(name: str) -> bool:
 def find_best_dtype(var_name: str, da: xr.DataArray) -> type:
     """Determine the optimal storage dtype for a variable.
 
+    The rules are name-based and applied in order:
+
+    - Non-numeric variables, and any name containing ``time``: unchanged.
+    - An ``_qc`` suffix or ``flag`` anywhere in the name: int8.
+    - Positions (:func:`is_position`): float64.
+    - Only int64 integers shrink, to int32; float64 becomes float32.
+
     Parameters
     ----------
     var_name : str
@@ -50,19 +57,6 @@ def find_best_dtype(var_name: str, da: xr.DataArray) -> type:
     -------
     type
         Recommended numpy dtype.
-
-    Notes
-    -----
-    Rules applied in order:
-
-    - String / datetime / timedelta / object variables: unchanged.
-    - ``time`` in name: unchanged (preserve datetime64 / float encoding).
-    - ``*_qc`` suffix or ``flag`` in name: ``int8``.
-    - ``latitude`` / ``longitude`` in name: ``float64``.
-    - Integer input: downsize to ``int32`` if stored as ``int64``, else unchanged.
-    - ``float64`` input: ``float32``.
-    - Anything else: unchanged.
-
     """
     input_dtype = da.dtype.type
     if da.dtype.kind in ("U", "S", "O", "M", "m"):
@@ -81,12 +75,9 @@ def find_best_dtype(var_name: str, da: xr.DataArray) -> type:
 
 
 def cast_output_dtypes(ds: xr.Dataset) -> xr.Dataset:
-    """Cast every variable in *ds* to its optimal storage dtype.
+    """Cast every variable in *ds* to its :func:`find_best_dtype` storage dtype.
 
-    Calls :func:`find_best_dtype` per variable and rebuilds only those that
-    change.  Attributes are preserved, ``valid_min`` / ``valid_max`` /
-    ``valid_range`` cast to their variable's dtype.  The input dataset is not
-    modified.
+    Attributes are kept, valid-range ones cast to their variable's dtype.
 
     Parameters
     ----------
@@ -96,8 +87,7 @@ def cast_output_dtypes(ds: xr.Dataset) -> xr.Dataset:
     Returns
     -------
     xr.Dataset
-        New dataset with optimised dtypes, ready for NetCDF output.
-
+        New dataset with optimised dtypes; *ds* is not modified.
     """
     updates: dict[str, xr.Variable] = {}
     for vname in ds.data_vars:
@@ -139,10 +129,8 @@ def _as_dtype(value: Any, dtype: np.dtype) -> Any:  # a number or a pair
 def cast_attr(name: str, value: Any) -> Any:  # any attribute value
     """Return an attribute value at its storage precision, as variables are stored.
 
-    A double becomes ``float32`` and a 64-bit integer ``int32`` (when it fits), so a
-    global attribute such as ``dp_dbar`` is not written at a precision its variable
-    counterparts are not. Positions (``latitude``, ``geospatial_lat_min`` ...) and
-    anything not numeric are returned unchanged.
+    A double becomes ``float32`` and an int64 ``int32`` (when it fits); positions and
+    non-numbers are unchanged.
 
     Parameters
     ----------
@@ -225,9 +213,7 @@ def changed_attr(
 ) -> str | None:
     """Return the first attribute (in name order) a product holds differently, or None.
 
-    Values are compared at the precision the writer stores them
-    (:func:`same_attr`), so a float32 ``dp_dbar`` or a NaN
-    position read back is not a change.
+    Compared at storage precision (:func:`same_attr`).
 
     Parameters
     ----------

@@ -1,17 +1,6 @@
-"""Quick dataset inspection helpers for interactive use.
+"""Quick dataset inspection helpers for notebooks: :func:`variables` and :func:`attributes` tables.
 
-``inspect.variables(ds)`` returns a styled table of an xarray Dataset's (or a netCDF
-file's) variables — dims, units, standard name, dtype — and ``inspect.attributes(ds)``
-returns its global attributes. Handy in notebooks; no plotting involved.
-
-Examples
---------
-Not run as tests: they need a dataset ``ds`` opened from a stage file.
-
->>> from oceanarray import inspect
->>> inspect.variables(ds)   # styled variable table  # doctest: +SKIP
->>> inspect.attributes(ds)  # global-attribute table  # doctest: +SKIP
-
+Each takes an xarray Dataset or a netCDF path; no plotting involved.
 """
 
 from typing import Any

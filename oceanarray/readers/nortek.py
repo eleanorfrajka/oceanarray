@@ -1,9 +1,6 @@
 """Nortek (Aquadopp / AquaPro) header parsers and variable normalisers.
 
-The ``.hdr`` parsers read the coordinate system, transformation matrix and
-pressure calibration from a Nortek header file; :func:`_to_canonical_nortek`
-tidies the dataset seasenselib produces; :func:`load_nortek_csv` reads the
-AquaPro CSV export directly.
+The ``.hdr`` parsers, :func:`_to_canonical_nortek` and :func:`load_nortek_csv` (the AquaPro CSV).
 """
 
 import logging
@@ -144,24 +141,9 @@ def _parse_nortek_pressure_cal(hdr_path: Path) -> dict:
 
 
 def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.Dataset:  # noqa: C901
-    """Normalise variable names produced by the seasenselib nortek readers.
-
-    The Nortek .hdr file describes columns for both the main .dat file and the
-    diagnostics .dia file in the same "Data file format" block.  seasenselib's
-    header reader captures all of them, causing the pipeline's smart-numbering
-    logic to produce phantom _1 / _2 / … duplicates for every variable (the _1
-    columns are always NaN because the .dat file only has the plain columns).
-
-    This method:
-      1. Rescues pressure_1 → pressure and pressure_2 → depth (Nortek has two
-         pressure columns: dbar and m).
-      2. Drops ALL _{n} phantom duplicates of known physics variables.
-      3. Renames velocity variables to reflect the instrument's coordinate system:
-           BEAM → velocity_beam1 / velocity_beam2 / velocity_beam3
-           XYZ  → x_velocity    / y_velocity    / z_velocity
-           ENU  → east_velocity / north_velocity / up_velocity  (no rename)
-      4. Stores ``coordinate_system`` as a dataset attribute.
-    """
+    """Normalise the variable names seasenselib's Nortek readers produce."""
+    # The .hdr lists .dat and .dia columns together, so seasenselib makes phantom
+    # _1/_2 duplicates of every variable (always NaN); the steps below undo that.
     # ── 1. Pressure: first occurrence is dbar, second is metres ──────────
     if "pressure_1" in dataset.data_vars and "pressure" not in dataset.data_vars:
         dataset = dataset.rename_vars({"pressure_1": "pressure"})
@@ -477,9 +459,7 @@ def load_nortek_csv(
     Returns
     -------
     xr.Dataset
-        Dataset with time coordinate and variables for velocity beams,
-        amplitude, correlation, and environmental channels.
-
+        Time, velocity beams, amplitude, correlation and environmental channels.
     """
     file_path = Path(file_path)
     if not file_path.exists():

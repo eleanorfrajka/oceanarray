@@ -7,12 +7,9 @@ from pathlib import Path
 
 
 def repair_sbe_ascii(file_path: Path) -> Path:
-    """Return path to file with SBE ASCII format issues fixed.
-
-    Fixes two issues produced by some SBE software versions:
-    - Dates in MM-DD-YYYY format instead of DD Mon YYYY
-    - Missing space after comma when a value is negative (e.g. '1.23,-0.01')
-    """
+    """Return path to file with SBE ASCII format issues fixed."""
+    # Some SBE software writes MM-DD-YYYY dates instead of DD Mon YYYY, and no space after
+    # a comma before a negative value (e.g. '1.23,-0.01').
     MONTHS = {f"{i:02d}": calendar.month_abbr[i] for i in range(1, 13)}
     content = file_path.read_text()
 

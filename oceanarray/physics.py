@@ -1,8 +1,6 @@
 """Seawater and current formulas shared by the readers, the pipeline and the report pages.
 
-Imports nothing from oceanarray, so :mod:`oceanarray.readers`, :mod:`oceanarray.pipeline`
-(writing the products) and :mod:`oceanarray.analysis` (the figures) share one
-implementation.
+Imports nothing from oceanarray, so all three share one implementation.
 """
 
 from __future__ import annotations
@@ -73,14 +71,11 @@ def tilt(pitch: Any, roll: Any) -> Any:
     return np.degrees(np.arccos(np.clip(cos_t, -1.0, 1.0)))
 
 
-def instrument_tilt(ds: Any) -> Any:
+def instrument_tilt(ds: Any) -> np.ndarray | None:
     """Return the geometric tilt of an instrument dataset, in degrees.
 
-    :func:`tilt` of the dataset's pitch and roll (a missing one counts as 0). An RDI
-    ADCP (``file_type == "rdi-raw"`` or a ``firmware_coordinate_system`` attr) records
-    pitch as the raw tilt-1 reading; its true pitch is ``arctan(tan(tilt1)·cos(roll))``
-    (RDI ADCP Coordinate Transformation manual), used here in place of the recorded pitch.
-    Other instruments' pitch is used as recorded.
+    :func:`tilt` of pitch and roll (a missing one counts as 0); an RDI ADCP's recorded
+    pitch is corrected to its true pitch first.
 
     Parameters
     ----------
@@ -101,6 +96,8 @@ def instrument_tilt(ds: Any) -> Any:
         ds.attrs.get("file_type") == "rdi-raw"
         or "firmware_coordinate_system" in ds.attrs
     ):
+        # RDI records the raw tilt-1 reading as pitch; true pitch is
+        # arctan(tan(tilt1)·cos(roll)) (RDI ADCP Coordinate Transformation manual).
         pitch = np.degrees(
             np.arctan(np.tan(np.radians(pitch)) * np.cos(np.radians(roll)))
         )

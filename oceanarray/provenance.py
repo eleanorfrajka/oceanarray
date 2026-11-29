@@ -1,15 +1,7 @@
-"""Which oceanarray wrote a file: the version, with the commit for a source checkout, on every file.
+"""Which oceanarray wrote a file: ``oceanarray_version``, with the commit for a git checkout.
 
-Every file oceanarray writes carries ``oceanarray_version``. When the package
-runs from a git checkout, the version names the commit that ran as a local
-version label, ``0.6.0.post1.dev5+gf52121d`` (``.dirty`` appended when the tree
-has uncommitted changes). The hash is read from git at run time: the installed
-version string is written when the package is installed, so with an editable
-install it would otherwise name the last reinstall. Each stage also keeps the
-version that wrote it as ``stage<n>_oceanarray_version``, so a stage-3 file
-still says which code ran stage 1. :func:`requires_version` is the one check
-of "written by an oceanarray that already did X"; :func:`public_version`
-compares versions without the commit.
+The commit is read from git at run time, because the installed version string is fixed at
+install; each stage also keeps ``stage<n>_oceanarray_version``.
 """
 
 from __future__ import annotations
@@ -115,18 +107,13 @@ def requires_version(
     minimum : str
         The first version that does what the caller needs.
     key : str, optional
-        The attribute to read (``oceanarray_version``, or
-        ``stage1_oceanarray_version`` for what stage 1 did).
+        The attribute to read (``oceanarray_version``, or ``stage1_oceanarray_version``).
 
     Returns
     -------
     bool
-        False when the attribute is absent (written before versions were
-        recorded) or names a release older than *minimum*. A development build
-        (``.devN``) passes: its number counts commits since the last tag, which
-        differs between a branch and ``main`` (and is ``0.0`` in a checkout
-        without tags), so it cannot be ordered against *minimum*; the attribute
-        being there is the evidence.
+        False when the attribute is absent or older than *minimum*. A ``.devN`` build
+        passes: its commit count cannot be ordered against a release.
     """
     value = attrs.get(key)
     if value in (None, ""):
@@ -161,9 +148,8 @@ def sha256(path: str | Path) -> str:
 def release_change_reason(attrs: Mapping[str, object]) -> str | None:
     """Return why a product's oceanarray release differs from this one, or None.
 
-    Only the public version counts: a commit hash or ``.dirty`` added in a git
-    checkout does not make a product stale (rebuild with ``force`` after changing
-    the code without a new version).
+    Only the public version counts: a commit hash or ``.dirty`` does not make a product
+    stale (rebuild with ``force`` after changing the code without a new version).
 
     Parameters
     ----------

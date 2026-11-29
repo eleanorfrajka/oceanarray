@@ -1,14 +1,6 @@
-"""oceanarray's view of the family units tables.
+"""oceanarray's view of the family units tables: :data:`TABLES`, the defaults plus overrides.
 
-The one place oceanarray speaks about units.  Three override dicts are folded over the
-vendored family defaults (:data:`oceanarray.reports._vendored.units.DEFAULT_TABLES`)
-into :data:`TABLES`, which the storage pass
-(:func:`oceanarray.pipeline.units.to_canonical_units`) and the display entry point
-(:func:`unit_label`) both take.
-
-An override entry identical to the family default is a no-op and ``merge_tables`` warns
-about it, so a restatement cannot silently shadow a later change to the base; only
-oceanarray's real differences from the family are live here.
+An override identical to the family default makes ``merge_tables`` warn, so only real differences stay.
 """
 
 from __future__ import annotations
@@ -176,12 +168,8 @@ TABLES: Tables = merge_tables(
 def unit_label(units: str, standard_name: str | None = None) -> str:
     """Return the display label for a units string, with oceanarray's overrides applied.
 
-    The single display-unit entry point:
-    :func:`oceanarray.reports._vendored.units.format_units` against :data:`TABLES`.
-    Converts the stored CF/UDUNITS spelling to the slash form used on plot axes (``mS
-    cm-1`` → ``mS/cm``, ``kg m-3`` → ``kg/m³``, ``s-2`` → ``s⁻²``, ``degree_Celsius`` →
-    ``°C``); dimensionless practical salinity renders ``PSU`` and dimensionless
-    turbidity ``NTU``.
+    The stored CF spelling in slash form for axes (``mS cm-1`` → ``mS/cm``, ``degree_Celsius``
+    → ``°C``); dimensionless salinity is ``PSU`` and turbidity ``NTU``.
 
     Parameters
     ----------
@@ -207,10 +195,7 @@ def unit_label(units: str, standard_name: str | None = None) -> str:
 def var_unit_label(da: Any) -> str:
     """Return the display unit for a variable, read from its stored ``units`` attribute.
 
-    Unlike passing a literal unit string to :func:`unit_label`, this reads the unit the
-    data actually carries, so a stored-unit change (or a conversion on write) flows
-    through to the axis label — a label can never silently claim a unit the data no
-    longer has.  Returns ``""`` when the variable carries no ``units`` attribute.
+    Reading the stored unit means a label never claims a unit the data no longer has.
 
     Parameters
     ----------
@@ -228,25 +213,18 @@ def var_unit_label(da: Any) -> str:
 def warn_if_not_canonical(da: Any, expected: str, *, quantity: str) -> None:
     """Warn when *da* does not carry the canonical units a derivation assumes.
 
-    A derived display — displacement in km, height-above-seabed in m, a spectral
-    density, a period — hard-codes the unit of its *output*, which is only correct if
-    the *source* variable carries the unit the derivation was written for.  The storage
-    pass (:func:`oceanarray.pipeline.units.to_canonical_units`) canonicalises every
-    registered variable, so this never fires on an oceanarray-written file; it catches a
-    foreign or hand-edited file whose units the derivation would otherwise silently
-    mislabel.  A spelling that resolves to *expected* at factor 1 is not flagged; a
-    variable with no ``units`` attribute is not flagged (nothing to check against).
+    It only fires on a foreign or hand-edited file, because oceanarray writes canonical
+    units. A spelling equal to *expected* at factor 1, or no ``units`` at all, is not
+    flagged.
 
     Parameters
     ----------
     da : xarray.DataArray
         The source variable whose ``units`` the derivation depends on.
     expected : str
-        The canonical units the derivation was written for (e.g. ``"m s-1"``, ``"dbar"``,
-        ``"degree_Celsius"``).
+        The canonical units the derivation was written for (e.g. ``"m s-1"``).
     quantity : str
         Short description of the derived quantity, for the warning message.
-
     """
     u = str(da.attrs.get("units", "")).strip()
     if not u or u == expected:

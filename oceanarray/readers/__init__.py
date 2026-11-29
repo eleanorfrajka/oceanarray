@@ -1,15 +1,6 @@
 """Read one raw instrument file to a canonical dataset.
 
-:func:`read` is the single entry point: given a path it sniffs the file's
-content (never its suffix) to decide the format, finds the Nortek ``.hdr``
-beside a data file, and dispatches to the per-format module. An oceanarray
-netCDF is returned unchanged; an OceanSITES netCDF is read to oceanarray names.
-The format can be forced with ``file_type=`` when the content is not one the
-sniffer recognises.
-
-One module per format: :mod:`~oceanarray.readers.sbe`,
-:mod:`~oceanarray.readers.nortek`, :mod:`~oceanarray.readers.rodb`,
-:mod:`~oceanarray.readers.oceansites`, :mod:`~oceanarray.readers.netcdf`.
+:func:`read` sniffs the content (never the suffix) and dispatches to one module per format.
 """
 
 import logging
@@ -48,34 +39,9 @@ N_RECORDS_WITHOUT_TIME_ATTR = "n_records_without_time"
 
 
 def _drop_missing_time(dataset: xr.Dataset, source: str) -> xr.Dataset:
-    """Drop records whose ``time`` coordinate is ``NaT``, warning with the count.
-
-    Some originators pad a record that ended early with missing timestamps, and a
-    fill in a time column leaves a record with no time.  Left in, the ``NaT``
-    entries leave the ``time`` index non-monotonic, which later breaks the
-    deployment-window ``sel(time=slice(...))`` in stage 2, so they are removed
-    here, for every format, and the count is recorded in the global attribute
-    :data:`N_RECORDS_WITHOUT_TIME_ATTR`.
-
-    Parameters
-    ----------
-    dataset : xarray.Dataset
-        A dataset on a ``time`` dimension.
-    source : str
-        File name, named in the warning so the operator sees which file was padded.
-
-    Returns
-    -------
-    xarray.Dataset
-        The input unchanged when every timestamp is valid (or the dataset has no
-        datetime ``time`` coordinate), otherwise the subset of records with a valid
-        timestamp, carrying :data:`N_RECORDS_WITHOUT_TIME_ATTR`.
-
-    Raises
-    ------
-    ReaderError
-        If no record has a valid timestamp.
-    """
+    """Drop records whose ``time`` is ``NaT``, warning with the count; ReaderError if none is left."""
+    # Originators pad short records with missing times; left in, they break stage 2's
+    # deployment-window sel(time=slice(...)). The count goes in N_RECORDS_WITHOUT_TIME_ATTR.
     if "time" not in dataset.coords:
         return dataset
     time = dataset["time"].values
@@ -244,13 +210,8 @@ def _sniff_text(path: Path) -> str | None:
 def read(path: str | Path, *, file_type: str | None = None) -> xr.Dataset:
     """Read one raw instrument file and return a canonical dataset.
 
-    The format is taken from *file_type* when given, otherwise sniffed from the
-    file's content (the suffix is never used). A netCDF is read as an OceanSITES
-    time series when it carries a ``TIME`` dimension and an OceanSITES parameter
-    code, and returned unchanged otherwise. For Nortek data the companion
-    ``.hdr`` beside the data file supplies the coordinate system. Records with no
-    time (``NaT``) are dropped from any raw file with a warning, and the count is
-    recorded in the ``n_records_without_time`` global attribute.
+    The format is *file_type* or sniffed from the content; a netCDF without OceanSITES
+    codes is returned unchanged. ``NaT`` records are dropped with a warning.
 
     Parameters
     ----------
@@ -269,8 +230,7 @@ def read(path: str | Path, *, file_type: str | None = None) -> xr.Dataset:
     MooringError
         If *file_type* is not a known type.
     ReaderError
-        If no *file_type* is given and the content is not one the sniffer
-        recognises, or no record has a time.
+        If the content is not recognised, or no record has a time.
     """
     path = Path(path)
 

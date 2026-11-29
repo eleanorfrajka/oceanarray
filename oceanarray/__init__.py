@@ -1,16 +1,6 @@
 """oceanarray: processing oceanographic mooring data, from raw instrument files to gridded products.
 
-The public API is :data:`__all__`; every name in it resolves after
-``import oceanarray``. Names load on first use, so importing the package stays
-cheap.
-
-Examples
---------
-Not run as tests: they need a mooring YAML and its files on disk.
-
->>> import oceanarray as oa
->>> paths = oa.Paths(raw_dir="raw/", proc_dir="proc/", report_dir="reports/")
->>> oa.run("proc/dune2_1_2026/dune2_1_2026.mooring.yaml", paths, report=True)  # doctest: +SKIP
+The public API is :data:`__all__`; names load on first use, so importing stays cheap.
 """
 
 from __future__ import annotations

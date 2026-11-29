@@ -1,8 +1,6 @@
 """The ``history`` attribute: one timestamped entry per event, in one form.
 
-Every stage and reader that records what it did appends to ``history``
-through :func:`append_history`, so the timestamp format and the separator between
-entries live in one place.
+Everything appends through :func:`append_history`, so the format lives in one place.
 """
 
 import datetime
@@ -28,10 +26,7 @@ HISTORY_SEPARATOR = "; "
 def clean_history_note(note: str) -> str:
     """Return *note* without the entry separator, so it reads back as one entry.
 
-    ``history`` is read back by splitting on ``"; "`` (between entries) and then on
-    the first ``": "`` (time from text); a ``"; "`` inside a note would split it
-    mid-sentence. Each one becomes ``", "``. Several events of one entry are joined
-    with ``" | "`` instead.
+    ``history`` is split on ``"; "`` when read back; join events of one entry with ``" | "``.
 
     Parameters
     ----------
@@ -47,12 +42,9 @@ def clean_history_note(note: str) -> str:
 
 
 def append_history(ds: xr.Dataset, note: str) -> None:
-    """Append a timestamped *note* to ``ds.attrs['history']`` in place.
+    """Append a timestamped *note* to ``ds.attrs['history']`` in place, ``"; "``-separated.
 
-    The one place the ``history`` timestamp format and the ``"; "`` separator
-    live, so every stage appends in the same form. A ``"; "`` inside *note* is
-    cleaned to ``", "`` (:func:`clean_history_note`) so the entry is read back
-    whole.
+    A ``"; "`` inside *note* is cleaned (:func:`clean_history_note`) so it reads back whole.
 
     Parameters
     ----------

@@ -1,9 +1,6 @@
 """Old public names kept for one release, in one table per removal release; each warns when used.
 
-Every entry in :data:`RENAMED` still works in 0.6 and is removed in
-:data:`REMOVED_IN`; every entry in :data:`RENAMED_NEXT` was deprecated during 0.7
-and is removed in :data:`REMOVED_IN_NEXT`. Each table's migration page lists every
-entry (a test checks it).
+Each table's migration page lists every entry (a test checks it).
 """
 
 from __future__ import annotations
@@ -410,9 +407,8 @@ def keyword_only(
 ) -> Callable[[_F], _F]:
     """Return a decorator that reads old calls of a function whose arguments after the first became keyword-only.
 
-    Arguments after the first given by position are read in their old *order*, and
-    an old keyword as its new one, with one warning: ``<old>(positional arguments)``
-    or ``<old>(<old keyword>=)``, keys of :data:`RENAMED_NEXT`.
+    Old positional arguments are read in their old *order*, and an old keyword as its new
+    one, with one warning keyed in :data:`RENAMED_NEXT`.
 
     Parameters
     ----------

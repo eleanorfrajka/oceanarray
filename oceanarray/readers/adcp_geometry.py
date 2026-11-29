@@ -1,9 +1,6 @@
-"""The originator's ADCP bin geometry, as read from an imported file.
+"""The originator's ADCP bin geometry (RODB, OceanSITES): orientation, ``range`` and ``bin_pressure`` attributes.
 
-An originator's file (RODB, OceanSITES) gives each bin's depth or distance from the
-head; these helpers turn that into the ADCP's orientation and ``range`` coordinate,
-and name the ``bin_pressure`` attributes of bin pressures taken from the file. The
-readers use them, and stage 3 checks ``bin_pressure_source`` against them.
+Used by the readers; stage 3 checks ``bin_pressure_source`` against them.
 """
 
 from __future__ import annotations

@@ -1,9 +1,7 @@
 """The originator flag vocabulary: an originator's flag words and our flags.
 
-An originator's flag variable pairs ``flag_values`` with ``flag_meanings``; the
-number on a sample only finds its word, and the word is looked up in one vocabulary
-(``config/flag_meanings.yaml``, packaged) to give our flag. Two originators that use
-3 for different things are therefore never confused.
+A sample's number only finds its ``flag_meanings`` word, and the word gives our flag
+(``config/flag_meanings.yaml``), so two originators' 3s are never confused.
 """
 
 from __future__ import annotations
