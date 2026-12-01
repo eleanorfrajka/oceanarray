@@ -13,6 +13,7 @@ import numpy as np
 from oceanarray import logger
 from oceanarray.analysis import site
 
+from ..config import labels
 from ..config import parameters as params
 from ..pipeline.dataset import canonical_grid_attrs
 from ..plotters import helpers as _helpers
@@ -85,7 +86,8 @@ def _captions(
     """Return the page's captions: the shared intro, then one short caption per figure."""
     s0 = ", ".join(f"{v:g}" for v in params.SITE_SIGMA0_LEVELS)
     s2 = ", ".join(f"{v:g}" for v in params.SITE_SIGMA2_LEVELS)
-    density = params.vunit("potential_density")
+    density = labels.variable_unit_text(grid, "potential_density")
+    psu = labels.variable_unit_text(grid, "salinity")
     hydro = ["temperature", "salinity"]
     velocity = ["east_velocity", "north_velocity"]
     flags_ts = _captions_mod.flag_sentence(grid.attrs, hydro)
@@ -131,9 +133,9 @@ def _captions(
         )
     return {
         "intro": intro,
-        "sections_ts": "Temperature and salinity (PSU)." + contours,
+        "sections_ts": f"Temperature and salinity ({psu})." + contours,
         "anomalies_ts": (
-            "Temperature and salinity (PSU) minus their median over the whole "
+            f"Temperature and salinity ({psu}) minus their median over the whole "
             "record at each level. Red/brown: warmer/saltier than usual; colours "
             "symmetric about zero, to ± the larger of the 2nd and 98th percentiles."
             + contours
@@ -166,7 +168,7 @@ def _captions(
             f"shorter in proportion. {flags_uv}"
         ),
         "site_ts": (
-            "Potential temperature against salinity (PSU) of each deployment's "
+            f"Potential temperature against salinity ({psu}) of each deployment's "
             "median profile, one line per deployment; a median is not moved by a "
             f"spike. Levels with values for less than {fraction} the deployment's "
             "time are left out. Axes span the full range of the medians. Circles: each "
@@ -175,7 +177,7 @@ def _captions(
             f"Contours: σ₀ {s0} dashed and σ₂ {s2} solid {density} (they cross on "
             "this diagram, so they are drawn differently)."
             if positioned
-            else "Median in-situ temperature and salinity (PSU) at each grid level, "
+            else f"Median in-situ temperature and salinity ({psu}) at each grid level, "
             "one line per deployment. Circles: each deployment's instruments "
             "measuring both T and S, at their mean pressure. No deployment has a "
             "position, so no potential temperature and no isopycnals."
@@ -302,7 +304,7 @@ def _figures(  # noqa: C901
         {
             "data": shown[v].values,
             "title": title,
-            "units": params.vunit(v),
+            "units": labels.variable_unit_text(grid, v),
             "cmap": section_cmap(v),
             "instruments": instruments(v),
             "isopycnals": True,
@@ -316,7 +318,7 @@ def _figures(  # noqa: C901
             {
                 "data": data,
                 "title": f"{title} anomaly",
-                "units": params.vunit(v),
+                "units": labels.variable_unit_text(grid, v),
                 "cmap": section_cmap(v, anomaly=True),
                 "limit": symmetric_limit(data),
                 "instruments": instruments(v),
@@ -325,11 +327,12 @@ def _figures(  # noqa: C901
         )
     velocity = [(v, t) for v, t in _velocity_titles(angle, given) if v in shown]
     limit = symmetric_limit(*(shown[v].values for v, _ in velocity))
+    vel_unit = labels.variable_unit_text(grid, "east_velocity")
     vel_sections = [
         {
             "data": shown[v].values,
             "title": title,
-            "units": params.vunit("east_velocity"),
+            "units": vel_unit,
             "cmap": section_cmap("east_velocity"),
             "limit": limit,
             "instruments": instruments(v),
@@ -416,7 +419,7 @@ def _figures(  # noqa: C901
         "sections_uv": sections_b64(vel_sections, [], crop=True),
         "profiles_ts": profiles_b64(
             [
-                {"medians": hydro_medians[v], "title": params.vlabel(v)}
+                {"medians": hydro_medians[v], "title": labels.label_text(grid, v)}
                 for v, _ in hydro
             ],
             "twothirds",
@@ -425,7 +428,7 @@ def _figures(  # noqa: C901
             [
                 {
                     "medians": medians(v),
-                    "title": f"{t} ({params.vunit('east_velocity')})",
+                    "title": f"{t} ({vel_unit})",
                 }
                 for v, t in velocity
                 if v != "cross_direction"

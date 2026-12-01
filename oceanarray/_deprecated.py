@@ -155,6 +155,12 @@ RENAMED_NEXT: dict[str, str] = {
     "oceanarray.reports.MooringReport.generate(yaml_path=)": (
         "the mooring_path= keyword"
     ),
+    "oceanarray.config.parameters.vlabel": (
+        "oceanarray.config.labels.registry_label as registry_label(var, prefix=...), "
+        "or label_text(ds, var) when you have the data"
+    ),
+    "oceanarray.config.parameters.vunit": "oceanarray.config.labels.registry_unit",
+    "oceanarray.config.unit_tables.var_unit_label": "oceanarray.config.labels.variable_unit_text",
     "oceanarray.plotters.helpers.masked": "oceanarray.pipeline.masking.masked",
     "oceanarray.plotters.helpers.ruled": "oceanarray.mask_rules.STACK_ATTR in ds.attrs",
     "oceanarray.pipeline.read_mooring.header_attrs(cfg=)": "the mooring_dict= keyword",

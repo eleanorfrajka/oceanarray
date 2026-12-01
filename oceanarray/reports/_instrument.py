@@ -13,7 +13,8 @@ from oceanarray import paths
 from oceanarray.paths import should_skip_regeneration
 
 from .. import mask_rules
-from ..config import parameters as params
+from ..config import labels
+from ..config.unit_tables import unit_label
 from ..paths import safe_serial
 from . import _captions, _html_helpers, _instrument_text, _qcflags
 from ._breadcrumb import page_crumbs
@@ -78,9 +79,9 @@ log = logging.getLogger(__name__)
 INSTRUMENT_CAPTIONS: dict[str, str] = {
     "adcp_velocity": (
         "Time–range colour plots of the four velocity components (east, north, "
-        "up, error). Y-axis: range from transducer (m). Colour scale: symmetric "
-        "about zero; percentile 2/98 of all components combined. Magnetic "
-        "declination is applied when the record is checked."
+        f"up, error). Y-axis: range from transducer ({unit_label('m')}). Colour "
+        "scale: symmetric about zero; percentile 2/98 of all components combined. "
+        "Magnetic declination is applied when the record is checked."
     ),
     "ts_diagram": "",
     "adcp_rose": (
@@ -98,7 +99,7 @@ INSTRUMENT_CAPTIONS: dict[str, str] = {
         "by temperature; axes in metres from the start."
     ),
     "hodograph": (
-        f"East vs north velocity ({params.vunit('east_velocity')}). Left: full "
+        f"East vs north velocity ({labels.registry_unit('east_velocity')}). Left: full "
         "record. Right: eddy component — raw minus 4-day low-pass (rolling mean)."
     ),
     "dist": "",

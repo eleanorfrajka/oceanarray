@@ -49,6 +49,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Deprecated
 
+- `config.parameters.vlabel`, `vunit` and `config.unit_tables.var_unit_label` warn until 0.8.0; use `config.labels.label_text`, `variable_unit_text`, `registry_label` or `registry_unit` (#185).
 - `logger.with_stage_handlers` warns until 0.8.0; use `StageLog` as a `with` block (#181).
 - Internal names that only oceanarray uses start with `_` (old names warn until 0.8.0): `pipeline.attribution`, `cli.cmd_*` and 25 helpers and classes (#180).
 - `export`, `concat_moorings` and `grid_site` take `force=` like the other verbs; `overwrite=` warns until 0.8.0 and stays on the writers (#180).
@@ -64,6 +65,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Fixed
 
+- Figure labels and captions show the unit the data carry, not the registry's: an imported record in cm/s or turbidity in FTU no longer reads m/s or NTU (#185).
 - `oceanarray stamp` on a missing file reports it instead of creating an empty file (#161).
 - Deployment and array pages: an instrument's pressure range leaves out what the mooring's `stack: mask_flags` hides, like its figures (it used the default rule, so a mooring hiding suspect values showed suspect pressures in its range) (#156).
 - Clock: a recovery reading of `unknown` (or empty) is a warning, not an error; the instrument's drift is not corrected and its stage-2 history says so (#157).

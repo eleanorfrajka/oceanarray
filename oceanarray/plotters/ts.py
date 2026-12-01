@@ -14,7 +14,7 @@ from oceanarray.pipeline.masking import masked
 from oceanarray.plotters.primitives import nice_colorbar_ticks
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
-from ..config import parameters as params
+from ..config import labels
 from .helpers import QC_MARKER as _QC_MARKER
 from .helpers import as_dataset
 from .primitives import colorbar_norm, plot_title, square_axes_grid, unit_colorbar
@@ -28,7 +28,7 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 #: x-axis label of every T-S panel: ``"Salinity (PSU)"`` (practical salinity, PSS-78).
-SALINITY_LABEL: str = params.vlabel("salinity")
+SALINITY_LABEL: str = labels.registry_label("salinity")
 
 
 def _theta(
@@ -73,13 +73,13 @@ def _theta(
             values = np.where(
                 np.isfinite(temperature), np.asarray(theta, float), np.nan
             )
-            return values, (lat, lon), params.vlabel("potential_temperature")
+            return values, (lat, lon), labels.label_text(ds, "potential_temperature")
     else:
         lat, lon = mooring_position(ds)
     if pressure is not None and lat is not None and lon is not None:
         values = potential_temperature_of(temperature, salinity, pressure, lat, lon)
-        return values, (lat, lon), params.vlabel("potential_temperature")
-    return temperature, None, params.vlabel("temperature")
+        return values, (lat, lon), labels.label_text(ds, "potential_temperature")
+    return temperature, None, labels.label_text(ds, "temperature")
 
 
 @dataclass(frozen=True)
@@ -359,10 +359,6 @@ def _ts_heatmap_panel(
     """
     import matplotlib.pyplot as plt
 
-    from oceanarray.plotters.primitives import nice_colorbar_ticks
-
-    from .primitives import unit_colorbar
-
     # s_lim/t_lim, when given, set bins and limits so the heatmap shares the
     # dot-plot's axes exactly; otherwise use a percentile range.
     s_lo, s_hi = (
@@ -402,7 +398,7 @@ def _ts_heatmap_panel(
     ax.set_xlim(s_lo, s_hi)
     ax.set_ylim(t_lo, t_hi)
     ax.set_xlabel(SALINITY_LABEL)
-    ax.set_ylabel(t_label or params.vlabel("temperature"))
+    ax.set_ylabel(t_label or labels.registry_label("temperature"))
     plot_title(ax, "T-S heat map")
     return interval
 
@@ -464,7 +460,7 @@ def draw_ts_diagram(  # noqa: C901
 
         if "pressure" in ds.data_vars:
             C = ds["pressure"].values.astype(float)
-            _cbar_unit = params.vunit("pressure")
+            _cbar_unit = labels.variable_unit_text(ds, "pressure")
             cmap_sc = "viridis_r"
         else:
             C = np.arange(len(T), dtype=float)
@@ -740,7 +736,7 @@ def draw_stack_ts_diagram(
         unit_colorbar(
             _cax[0, 0],
             sc_p,
-            unit=params.vunit("pressure"),
+            unit=labels.variable_unit_text(ds, "pressure"),
             ticks=nice_colorbar_ticks(float(bounds_p[0]), float(bounds_p[-1])),
         )
         _cax[0, 0].invert_yaxis()  # shallow at the top
@@ -984,7 +980,7 @@ def draw_grid_ts_diagram(
             draw_sigma0_contours(axes[1], contours)
             axes[1].set_xlim(s_lo, s_hi)
             axes[1].set_ylim(t_lo, t_hi)
-        axes[1].set_xlabel(params.vlabel("salinity"))
+        axes[1].set_xlabel(labels.label_text(ds, "salinity"))
         axes[1].set_ylabel(t_label)
         plot_title(axes[1], "Median O₂ saturation per T-S bin")
 

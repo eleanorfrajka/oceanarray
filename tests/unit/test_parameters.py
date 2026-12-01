@@ -1,10 +1,11 @@
-"""Tests for oceanarray.config.parameters: VARIABLES registry and vlabel()."""
+"""Tests for oceanarray.config.parameters: the VARIABLES registry and its lookups."""
 
 import re
 from pathlib import Path
 
 import pytest
 
+from oceanarray.config import labels
 from oceanarray.config import parameters as params
 
 
@@ -24,21 +25,12 @@ class TestVariablesRegistry:
                 f"{var!r} empty label"
             )
 
-    def test_vunit_derives_a_display_unit(self):
-        """vunit formats the canonical units through the display pipeline, never bare.
-
-        The ``label_units`` column is gone; the display unit is derived from ``units``
-        via :func:`vunit`.  Every registered variable with a non-empty ``units`` yields
-        a non-empty display unit that does not carry the variable's label text.
-        """
+    def test_every_registered_variable_has_a_display_unit(self):
+        """The registry unit, spelled for display, is never empty nor the label."""
         for var, entry in params.VARIABLES.items():
-            if not entry.get("units"):
-                continue
-            u = params.vunit(var)
-            assert isinstance(u, str) and u, f"{var!r} empty vunit"
-            assert entry["label"] not in u, (
-                f"{var!r} vunit {u!r} contains the label; units only"
-            )
+            u = labels.registry_unit(var)
+            assert isinstance(u, str) and u, f"{var!r} empty unit"
+            assert entry["label"] not in u, f"{var!r} unit {u!r} contains the label"
 
     def test_units_field_is_ascii(self):
         for var, entry in params.VARIABLES.items():
@@ -97,40 +89,6 @@ class TestVariablesRegistry:
 
     def test_cmaps_by_variable_subset_of_variables(self):
         assert params.CMAPS_BY_VARIABLE.keys() <= params.VARIABLES.keys()
-
-
-class TestVlabel:
-    def test_known_variable_returns_label(self):
-        assert params.vlabel("temperature") == "Temperature (°C)"
-
-    def test_known_variable_with_prefix(self):
-        assert params.vlabel("pressure", prefix="Gridded ") == "Gridded Pressure (dbar)"
-
-    def test_unknown_variable_returns_varname(self):
-        assert params.vlabel("nonexistent_variable") == "nonexistent_variable"
-
-    def test_unknown_variable_with_prefix(self):
-        assert params.vlabel("foo", prefix="My ") == "My foo"
-
-    def test_empty_prefix_is_default(self):
-        assert params.vlabel("salinity") == params.vlabel("salinity", prefix="")
-
-    def test_prefix_applies_to_label_not_units(self):
-        result = params.vlabel("temperature", prefix="Δ")
-        assert result == "ΔTemperature (°C)"
-        assert result.startswith("ΔT")  # prefix before label, not before "("
-
-    def test_conservative_temperature_label(self):
-        assert (
-            params.vlabel("conservative_temperature") == "Conservative temperature (°C)"
-        )
-
-    def test_absolute_salinity_label(self):
-        assert params.vlabel("absolute_salinity") == "Absolute salinity (g/kg)"
-
-    def test_return_type_is_str(self):
-        assert isinstance(params.vlabel("temperature"), str)
-        assert isinstance(params.vlabel("unknown_key"), str)
 
 
 class TestIsKnownInstrumentType:

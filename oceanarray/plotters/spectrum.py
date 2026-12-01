@@ -17,7 +17,7 @@ from oceanarray.plotters.primitives import nice_colorbar_bounds, period_axis_tic
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
 from ..analysis.spectral import gonella_rotary_spectrum
-from ..config import parameters as params
+from ..config import labels
 from ..config.unit_tables import unit_label, warn_if_not_canonical
 from .helpers import duration_words, grid_despine
 from .primitives import plot_title, square_axes_grid, unit_colorbar
@@ -461,7 +461,9 @@ def draw_spectrum(  # noqa: C901
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
     sm.set_array([])
     ticks = [float(p) for p in p_lf]
-    cb = unit_colorbar(cax, sm, unit=params.vunit("pressure"), ticks=ticks)
+    cb = unit_colorbar(
+        cax, sm, unit=labels.variable_unit_text(da_temp, "pressure"), ticks=ticks
+    )
     cb.ax.set_yticklabels([f"{p:.0f}" for p in ticks])
     cax.invert_yaxis()
     return fig
@@ -516,8 +518,6 @@ def draw_wavelet(
         import pycwt as _pycwt  # noqa: F401
     except ImportError:
         return None
-
-    import matplotlib.pyplot as plt
 
     from oceanarray.analysis.spectral import compute_cwt
     from oceanarray.plotters.spectrum import wavelet_panel
@@ -669,9 +669,6 @@ def draw_grid_rotary_spectrum(  # noqa: C901
         Figure, or None if insufficient velocity data.
 
     """
-    import matplotlib.colors as mcolors
-    import matplotlib.pyplot as plt
-    import numpy as np
     from matplotlib.lines import Line2D
     from matplotlib.transforms import blended_transform_factory
 

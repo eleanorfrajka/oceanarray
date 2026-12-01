@@ -36,6 +36,7 @@ from oceanarray.pipeline.masking import masked
 from oceanarray.plotters.primitives import nice_colorbar_ticks
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
+from ..config import labels
 from ..config import parameters as params
 from ..config.unit_tables import unit_label
 from .helpers import (
@@ -151,7 +152,6 @@ SECTION_PERCENTILES: tuple[float, float] = (1.0, 99.0)
 #: Panel titles of the grid hydrography sections.
 _HYDRO_TITLES: dict[str, str] = {
     "temperature": "Temperature",
-    "salinity": "Salinity (PSU)",
     "oxygen_saturation_pct": "Oxygen saturation",
 }
 
@@ -292,14 +292,14 @@ def draw_grid_hydro(
         key = {"temperature": "t_lim", "salinity": "s_lim"}.get(var, "o2_lim")
         passed = var_bounds.get(key)
         vmin, vmax = passed if passed is not None else _percentile_limits(data)
-        units = "" if var == "salinity" else params.vunit(var) or ""
+        units = "" if var == "salinity" else labels.variable_unit_text(ds, var)
         pcolormesh_panel(
             fig,
             ax,
             data,
             time,
             pressure,
-            title=_HYDRO_TITLES[var],
+            title=_HYDRO_TITLES.get(var) or labels.label_text(ds, var),
             cmap=params.SECTION_CMAPS.get(var, "viridis"),
             vmin=vmin,
             vmax=vmax,
@@ -445,7 +445,9 @@ def draw_grid_velocity_stacked(  # noqa: C901
         extend="both",
         ticks=nice_colorbar_ticks(float(bounds[0]), float(bounds[-1])),
     )
-    cb.ax.set_title(params.vunit("east_velocity"), fontsize=report_tokens.ANNOT_FS)
+    cb.ax.set_title(
+        labels.variable_unit_text(ds, "east_velocity"), fontsize=report_tokens.ANNOT_FS
+    )
     for ax in axes[:-1]:
         ax.tick_params(labelbottom=False)
     date_axis(axes[-1])
@@ -461,8 +463,6 @@ def draw_grid_sigma(
 
     """
     import matplotlib.pyplot as plt
-
-    from ..config import parameters as params
 
     sigma_vars = [
         v for v in ds.data_vars if v.startswith("sigma") and "pressure" in ds[v].dims
@@ -485,9 +485,7 @@ def draw_grid_sigma(
     for ax, sv in zip(axes[:, 0], sigma_vars, strict=False):
         da = ds[sv]
         data = da.transpose("pressure", "time").values
-        units = params.vunit("potential_density") or unit_label(
-            da.attrs.get("units", "kg m-3")
-        )
+        units = labels.variable_unit_text(ds, sv)
         label = da.attrs.get("long_name", sv)
         pcolormesh_panel(
             fig,
@@ -581,7 +579,7 @@ def draw_grid_potential_density(
         cmap=params.DENSITY_COLORMAP,
         vmin=vmin,
         vmax=vmax,
-        units=params.vunit("potential_density"),
+        units=labels.variable_unit_text(ds, "potential_density"),
         date_fmt=True,
         cax=caxes[0],
         extend="both",
@@ -756,7 +754,7 @@ def draw_grid_timeseries(
 
     # Panel 0: speed
     axs[0].plot(time_vals, spd_ts, color="k", linewidth=0.8)
-    axs[0].set_ylabel(params.vlabel("current_speed"))
+    axs[0].set_ylabel(labels.label_text(ds, "current_speed"))
     axs[0].set_ylim(bottom=0)
 
     # Panel 1: east and north on the same axes
@@ -772,9 +770,10 @@ def draw_grid_timeseries(
         mdates.ConciseDateFormatter(axs[-1].xaxis.get_major_locator())
     )
     date_offset_left(axs[-1])
+    dbar = labels.variable_unit_text(ds, "pressure")
     figure_title(
         fig,
-        f"Velocity time series at {p_target:.0f} dbar (depth of maximum mean speed)",
+        f"Velocity time series at {p_target:.0f} {dbar} (depth of maximum mean speed)",
     )
     return fig
 
@@ -825,9 +824,7 @@ def draw_analog_timeseries(
         for row, vname in enumerate(analog_vars):
             ax = axes[row][0]
             raw = ds[vname].values
-            units = ds[vname].attrs.get("units", "")
-            long_name = ds[vname].attrs.get("long_name", vname)
-            ylabel = f"{long_name} ({units})" if units else long_name
+            ylabel = labels.label_text(ds, vname)
 
             # Stack NC: shape (time, N_LEVELS) — plot each level with finite data
             if raw.ndim == 2:

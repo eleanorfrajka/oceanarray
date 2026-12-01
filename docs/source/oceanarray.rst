@@ -336,6 +336,13 @@ oceanarray's view of the family units tables.
 .. automodule:: oceanarray.config.unit_tables
    :members:
 
+labels
+^^^^^^
+Labels for figures and pages: the name from the registry, the unit from the data.
+
+.. automodule:: oceanarray.config.labels
+   :members:
+
 site analysis
 ^^^^^^^^^^^^^
 A site's gridded record over the years: display averaging, anomalies, medians.

@@ -25,6 +25,7 @@ from oceanarray.pipeline.concat import (
     shown_depths,
 )
 
+from ..config import labels
 from ..config import parameters as params
 from ..plotters import current as _current
 from ..plotters import helpers as _helpers
@@ -103,14 +104,13 @@ def _boundaries(gap: bool) -> str:
     return f" {marks[0].upper()}{marks[1:]}"
 
 
-def _sigma(record: dict) -> str:
+def _sigma(record: dict, ds: Any) -> str:
     """Return the σθ sentence of a T-S caption, when contours were drawn."""
     interval = record.get("sigma_interval")
     if not interval:
         return ""
-    return (
-        f" Dashed: σθ every {interval:g} {params.vunit('potential_density')}, labelled."
-    )
+    unit = labels.variable_unit_text(ds, "potential_density")
+    return f" Dashed: σθ every {interval:g} {unit}, labelled."
 
 
 def _left_out(short: dict[str, list[str]], family: str) -> str:
@@ -190,6 +190,7 @@ def _page_captions(
         else f"Outlines not drawn: {n_levels} levels (more than {_ts.TS_MAX_OUTLINES}). "
     )
     shown = _bins_shown(ds)
+    psu = labels.variable_unit_text(view, "salinity")
     out = {
         "qc_strip": _STACK_CAPTIONS["qc_strip"]
         + (
@@ -214,27 +215,27 @@ def _page_captions(
             "for all samples", "for all samples of all deployments"
         ),
         "ts_points": (
-            "Potential temperature against salinity (PSU), one colour per "
+            f"Potential temperature against salinity ({psu}), one colour per "
             f"deployment: at most {_ts.TS_MAX_POINTS:,} values per deployment, "
             "picked at random (the same ones each time the page is drawn), drawn in "
             "random order so no deployment covers the others."
-            + _sigma(records.get("ts_points", {}))
+            + _sigma(records.get("ts_points", {}), view)
             + f" {flags['ts_points']}"
         ),
         "ts_by_deployment": (
-            "Potential temperature against salinity (PSU), one colour per "
+            f"Potential temperature against salinity ({psu}), one colour per "
             f"deployment. {outlines}The dot is each level's median; lines join each "
             "deployment's medians in order of pressure (a guide to the eye, not "
             f"interpolated data; levels less than {_ts.TS_COLOCATED_DBAR:g} dbar apart "
             "are averaged for the line)."
-            + _sigma(by_dep)
+            + _sigma(by_dep, view)
             + f" {flags['ts_by_deployment']} A shift between deployments at the same "
             "depth is a sensor offset or a change in the water."
         ),
         "ts_medians": (
-            "Median potential temperature and salinity (PSU) at each depth in each "
+            f"Median potential temperature and salinity ({psu}) at each depth in each "
             "deployment; whiskers: the middle 50 %."
-            + _sigma(records.get("ts_medians", {}))
+            + _sigma(records.get("ts_medians", {}), view)
             + f" {flags['ts_medians']}"
         ),
         "roses": (
@@ -1159,9 +1160,14 @@ def generate_concat_page(
             "hydro_pts": _make_stack_timeseries_b64(
                 view.assign_coords(serial=("N_LEVELS", typed[_depth_order(ds)])),
                 [
-                    ("pressure", params.vlabel("pressure"), True, {"adcp"}),
-                    ("temperature", params.vlabel("temperature"), False, None),
-                    ("salinity", params.vlabel("salinity"), False, None),
+                    ("pressure", labels.label_text(view, "pressure"), True, {"adcp"}),
+                    (
+                        "temperature",
+                        labels.label_text(view, "temperature"),
+                        False,
+                        None,
+                    ),
+                    ("salinity", labels.label_text(view, "salinity"), False, None),
                 ],
                 color_var="temperature",
                 mark_suspect=True,
@@ -1170,7 +1176,14 @@ def generate_concat_page(
             ),
             "dissolved_oxygen": _make_stack_timeseries_b64(
                 view,
-                [("dissolved_oxygen", params.vlabel("dissolved_oxygen"), False, None)],
+                [
+                    (
+                        "dissolved_oxygen",
+                        labels.label_text(view, "dissolved_oxygen"),
+                        False,
+                        None,
+                    )
+                ],
                 color_var="dissolved_oxygen",
                 **series,
             ),
@@ -1185,7 +1198,7 @@ def generate_concat_page(
             ),
             "turbidity": _make_stack_timeseries_b64(
                 view,
-                [("turbidity", params.vlabel("turbidity"), False, None)],
+                [("turbidity", labels.label_text(view, "turbidity"), False, None)],
                 color_var="turbidity",
                 dot_overlay=True,
                 **series,

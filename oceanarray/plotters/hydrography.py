@@ -20,6 +20,7 @@ if TYPE_CHECKING:
 
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
+from ..config import labels
 from ..config import parameters as params
 from ..config.unit_tables import unit_label, warn_if_not_canonical
 from .helpers import grid_despine, ordered_line_colors
@@ -107,9 +108,9 @@ def draw_isopycnal_ts(
         sm = plt.cm.ScalarMappable(cmap=_dens_cmap, norm=norm)
         sm.set_array([])
         cb = fig.colorbar(sm, ax=ax, ticks=bounds, shrink=0.85, pad=0.02)
-        cb.set_label(params.vlabel("potential_density"))
+        cb.set_label(labels.label_text(ds_iso, "potential_density"))
 
-    ax.set_ylabel("Height above seabed (m)")
+    ax.set_ylabel(f"Height above seabed ({unit_label('m')})")
     date_axis(ax)
     ax.set_xlabel("Time")
     return fig
@@ -244,7 +245,7 @@ def draw_isopycnal_coverage(  # noqa: C901
     if use_hab:
         iso_z = waterdepth - depth_from_pressure(iso_p, lat)
         iso_z[iso_z < 0] = np.nan
-        xlbl2 = "Height above seabed (m)"
+        xlbl2 = f"Height above seabed ({unit_label('m')})"
     else:
         iso_z = iso_p
         xlbl2 = f"Pressure ({unit_label('dbar')})"
@@ -432,10 +433,11 @@ def draw_overflow_temperature(
         color=params.var_color("temperature"),
         lw=1.0,
     )
-    ax.set_ylabel(params.vlabel("temperature"))
+    ax.set_ylabel(labels.label_text(ds, "temperature"))
+    dbar = labels.variable_unit_text(ds, "pressure")
     plot_title(
         ax,
-        f"{actual_p:.0f} dbar  ({p_bed - actual_p:.0f} dbar above the seabed)",
+        f"{actual_p:.0f} {dbar}  ({p_bed - actual_p:.0f} {dbar} above the seabed)",
         pad=4,
     )
     date_axis(ax)

@@ -17,6 +17,7 @@ from typing import Any
 import numpy as np
 
 from oceanarray import mask_rules, originator_flags
+from oceanarray.config import labels
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import unit_label
 from oceanarray.originator_flags import MAPPED_SUFFIX
@@ -196,8 +197,6 @@ def resolution_sentence(ds: Any, variables: Sequence[str]) -> str:
         units = _variable_texts(ds, var, "units")
         # The last is the originator's own, which their resolution is given in.
         unit = unit_label(units[-1]) if units else ""
-        if not unit and var in getattr(ds, "data_vars", ()):
-            unit = unit_label(str(ds[var].attrs.get("units", "")))
         name = var.replace("_", " ")
         parts.append(f"{name} to {values[0]}{f' {unit}' if unit else ''}")
     if not parts:
@@ -717,10 +716,11 @@ def timeseries_caption(
             recomputed = "salinity_originator" in ds.data_vars or not ds.attrs.get(
                 "originator_file"
             )
+            unit = labels.variable_unit_text(ds, "salinity")
             names.append(
-                "salinity (PSU, recomputed from C, T, P)"
+                f"salinity ({unit}, recomputed from C, T, P)"
                 if recomputed and "conductivity" in variables
-                else "salinity (PSU)"
+                else f"salinity ({unit})"
             )
         elif v == "_pitch_roll_combo":
             names.append("pitch and roll")
@@ -765,14 +765,16 @@ def ts_caption(ds: Any, record: Mapping[str, Any], counts: Mapping[int, int]) ->
         else "sample number"
     )
     text = (
-        f"{t} against salinity (PSU). Left: each sample coloured by {colour}. Right: "
+        f"{t} against salinity ({labels.variable_unit_text(ds, 'salinity')}). Left: "
+        f"each sample coloured by {colour}. Right: "
         "number of samples in each bin (log scale)."
     )
     if record.get("oxygen"):
         text += " A third panel colours each sample by oxygen saturation."
     interval = record.get("sigma_interval")
     if interval:
-        text += f" Dashed: σθ every {interval:g} {params.vunit('potential_density')}."
+        unit = labels.variable_unit_text(ds, "potential_density")
+        text += f" Dashed: σθ every {interval:g} {unit}."
     return f"{text} {marker_sentence(ds, ['temperature', 'salinity'], counts=counts)}"
 
 

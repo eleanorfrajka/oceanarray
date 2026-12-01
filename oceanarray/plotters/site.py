@@ -14,6 +14,7 @@ import numpy as np
 
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
+from ..config import labels
 from ..config import parameters as params
 from .helpers import (
     _velocity_panel_style,
@@ -278,7 +279,8 @@ def draw_site_sections(
         # One axis label for the short panels, each too short for its own, and
         # room between them for the titles.
         fig.supylabel(
-            params.vlabel("pressure"), fontsize=axes[0].yaxis.label.get_size()
+            labels.registry_label("pressure"),
+            fontsize=axes[0].yaxis.label.get_size(),
         )
         fig.get_layout_engine().set(h_pad=0.1)
     if deployments:
@@ -362,7 +364,7 @@ def draw_site_profiles(
         if zero_line:
             ax.axvline(0.0, color="k", lw=0.6, ls="--", zorder=1)
     axes[0].set_ylim(p_range[1], p_range[0])
-    axes[0].set_ylabel(params.vlabel("pressure"))
+    axes[0].set_ylabel(labels.registry_label("pressure"))
     # Below the axes, so no deployment's line is hidden behind it.
     handles, _ = axes[-1].get_legend_handles_labels()
     legend_below(fig, handles)
@@ -484,7 +486,8 @@ def draw_site_ts(
             ax.clabel(cs, fontsize="small", fmt=lambda v, n=name: f"{n} {v:g}")
     ax.set_xlim(*s_lim)
     ax.set_ylim(*t_lim)
-    ax.set_xlabel(params.vlabel("salinity"))
-    ax.set_ylabel(params.vlabel("potential_temperature" if known else "temperature"))
+    t_var = "potential_temperature" if known else "temperature"
+    ax.set_xlabel(labels.registry_label("salinity"))
+    ax.set_ylabel(labels.registry_label(t_var))
     ax.legend(fontsize=report_tokens.ANNOT_FS, ncols=2)
     return fig

@@ -21,7 +21,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
 
-from oceanarray.config.unit_tables import unit_label
+from oceanarray.config import labels
 from oceanarray.plotters.helpers import tukey_smooth
 from oceanarray.plotters.primitives import nice_colorbar_bounds
 
@@ -100,7 +100,7 @@ def animate_hodograph(
     east_raw = ds[u_var].values.astype(float).ravel()
     north_raw = ds[v_var].values.astype(float).ravel()
     t = ds["time"].values
-    units = unit_label(ds[u_var].attrs.get("units", "m s-1"))
+    units = labels.variable_unit_text(ds, u_var)
 
     # Sample interval (seconds)
     dt_s = (
@@ -185,8 +185,8 @@ def animate_hodograph(
         ax.set_aspect("equal")
         ax.axhline(0, color="#bbb", lw=0.7, zorder=0)
         ax.axvline(0, color="#bbb", lw=0.7, zorder=0)
-        ax.set_xlabel(f"East ({units})")
-        ax.set_ylabel(f"North ({units})")
+        ax.set_xlabel(f"East ({units})" if units else "East")
+        ax.set_ylabel(f"North ({units})" if units else "North")
         ax.set_title(title)
         ax.grid(True, linestyle="--", linewidth=0.4, alpha=0.4)
 

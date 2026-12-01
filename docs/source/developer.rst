@@ -241,8 +241,8 @@ canonical CF ``units``, ``standard_name``, ``cmap``, and ``valid_min``/``valid_m
 only where a physical limit is known, with its source in a comment. Then, as
 needed: QC thresholds (``QC_GROSS_RANGE``, ``QC_SPIKE``, ``QC_FLAT_LINE``), a color
 (``VAR_COLORS``), and a non-canonical unit spelling in ``config/unit_tables`` with
-evidence (a reader that emits it). Labels come from ``vlabel(var)`` and
-``vunit(var)``.
+evidence (a reader that emits it). Labels come from ``config.labels.label_text(ds, var)``
+(section 3.6).
 
 .. code-block:: python
 
@@ -367,7 +367,8 @@ compatibility for unreleased development builds.
 3.6 Display formatting
 ~~~~~~~~~~~~~~~~~~~~~~
 
-**Rule.** One helper per displayed quantity:
+**Rule.** Labels and units of variables come from ``config/labels.py``, which reads
+the registry in ``config/parameters.py``. One helper per displayed quantity:
 
 .. list-table::
    :header-rows: 1
@@ -384,15 +385,31 @@ compatibility for unreleased development builds.
        ``format_durations``
    * - Position
      - ``mooring.location.format_ddm`` (degrees, decimal minutes)
-   * - Axis label / unit
-     - ``parameters.vlabel(var)``, ``parameters.vunit(var)``;
-       ``config.unit_tables.unit_label(units, standard_name)`` for a raw ``units``
+   * - Axis label of a variable
+     - ``labels.label_text(ds, var)`` → ``"Temperature (°C)"``
+   * - Unit of a variable (a colorbar title)
+     - ``labels.variable_unit_text(ds, var)`` → ``"°C"``; ``""`` without one
+   * - Label or unit drawn without data (a fixed caption)
+     - ``labels.registry_label(var)``, ``labels.registry_unit(var)``
+   * - Unit of a derived quantity (no variable)
+     - ``config.unit_tables.unit_label(units)``, e.g. ``unit_label("km")``
    * - Flag words
      - ``parameters.QC_FLAG_LABEL[flag]`` ("good", "suspect", …), never the
        ``flag_meanings`` tokens
 
-**Not.** ``f"{depth:.0f} m"`` or a unit written at the call site. User-facing text
-says "depth", never "slot" or an index.
+**A label's unit comes from the data.** A label is a name and, when there is
+one, a unit. The name comes from the registry (``config/parameters.VARIABLES``); a
+variable not in it shows its ``long_name``, else its name. The unit comes from the
+data's ``units`` attribute, spelled by ``unit_label``; a unit it cannot spell is
+shown as the file has it. Units are not checked and nothing warns (a derivation
+that assumes a unit keeps its ``warn_if_not_canonical``). The registry's unit is
+used only when the data carry none and the variable is registered; with no unit at
+all the label is the name alone (``East``, never ``East ()``). A caller that puts
+``variable_unit_text`` in brackets leaves them out when it is ``""``. Only text
+drawn without data uses ``registry_label`` or ``registry_unit``.
+
+**Not.** ``f"{depth:.0f} m"`` or a unit written at the call site; ``ds[var].attrs["units"]``
+read for a label. User-facing text says "depth", never "slot" or an index.
 
 3.7 Figures
 ~~~~~~~~~~~

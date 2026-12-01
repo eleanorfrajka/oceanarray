@@ -87,6 +87,35 @@ the import, e.g. ``from oceanarray.pipeline.masking import stack_rule`` to
 ``rule_words`` also takes a new keyword-only ``table=`` (default ``False``, the
 old text).
 
+Labels take the unit from the data
+----------------------------------
+
+``vlabel(var)`` and ``vunit(var)`` read the unit from the registry only, and
+``var_unit_label(da)`` from the data only. They still work, with a
+``DeprecationWarning``, until 0.8.0. Their replacements are in
+``oceanarray.config.labels``. Change ``vlabel("temperature")`` to
+``label_text(ds, "temperature")``, which takes the unit from the ``units`` attribute
+of the data drawn (the registry's when the data carry none). Text drawn without data,
+such as a fixed caption, uses ``registry_label(var)`` or ``registry_unit(var)``.
+
+A label without a unit, or with the bare dimensionless ``1``, is the name alone.
+Practical salinity and turbidity in ``1`` read ``PSU`` and ``NTU``; turbidity in
+another unit, such as ``FTU``, keeps that unit. ``sigma0`` is now in the registry.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Old name
+     - Use instead
+   * - ``oceanarray.config.parameters.vlabel``
+     - ``oceanarray.config.labels.registry_label``; ``label_text`` with data
+   * - ``oceanarray.config.parameters.vunit``
+     - ``oceanarray.config.labels.registry_unit``; ``variable_unit_text`` with
+       data
+   * - ``oceanarray.config.unit_tables.var_unit_label``
+     - ``oceanarray.config.labels.variable_unit_text``
+
 Figure helpers ``masked`` and ``ruled``
 ---------------------------------------
 

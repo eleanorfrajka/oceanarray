@@ -19,7 +19,9 @@ from oceanarray.mooring.location import (
 from oceanarray.paths import should_skip_regeneration
 from oceanarray.pipeline.dataset import time_step_seconds
 
+from ..config import labels
 from ..config import parameters as params
+from ..config.unit_tables import unit_label
 from ..plotters.hydrography import COVERAGE_FAIR_PCT, COVERAGE_GOOD_PCT
 from . import _captions, _html_helpers, _masthead
 from ._breadcrumb import crumbs_from_ctx
@@ -78,15 +80,18 @@ log = logging.getLogger(__name__)
 #: where trusted markup would be an injection vector.  This dict is the in-Python
 #: form of ``default.yaml``'s ``captions:`` block; when that lands it is replaced
 #: by a YAML load and nothing else here changes.
+_PSU = labels.registry_unit("salinity")
+_DENSITY = labels.registry_unit("potential_density")
+_N2 = labels.registry_unit("n2")
 GRID_CAPTIONS: dict[str, str] = {
     "steps": "Processing steps that produced this gridded record, with the settings used.",
     "hydro": (
-        "Temperature and salinity (PSU) on the pressure grid, interpolated "
+        f"Temperature and salinity ({_PSU}) on the pressure grid, interpolated "
         "in pressure between instruments; nothing is extrapolated beyond the "
         "shallowest or deepest instrument at each time."
     ),
     "ts_diagram": (
-        "Potential temperature against salinity (PSU) for every grid cell "
+        f"Potential temperature against salinity ({_PSU}) for every grid cell "
         "(interpolated values included), as the number of values in each bin (log "
         "scale). Dashed lines: potential density σθ."
     ),
@@ -123,22 +128,22 @@ GRID_CAPTIONS: dict[str, str] = {
         "direction and how steady it is, not the path of a water parcel."
     ),
     "sigma0": (
-        f"Potential density anomaly σ0 (referenced to the surface; {params.vunit('potential_density')}), from "
-        "potential temperature and salinity (PSU) on the grid."
+        f"Potential density anomaly σ0 (referenced to the surface; {_DENSITY}), from "
+        f"potential temperature and salinity ({_PSU}) on the grid."
     ),
     "sigma2": (
-        f"Potential density anomaly σ2 (referenced to 2000 dbar; {params.vunit('potential_density')}), from "
-        "potential temperature and salinity (PSU) on the grid."
+        f"Potential density anomaly σ2 (referenced to 2000 dbar; {_DENSITY}), from "
+        f"potential temperature and salinity ({_PSU}) on the grid."
     ),
     "n2": (
-        f"Buoyancy frequency squared (log₁₀ N², {params.vunit('n2')}), calculated "
-        "simply between neighbouring levels of the gridded temperature and salinity "
-        "(GSW, no adiabatic levelling); zero or negative values are drawn in the "
-        "lowest colour. For analysis, calculate N² from the measurements yourself."
+        f"Buoyancy frequency squared (log₁₀ N², {_N2}), "
+        "calculated simply between neighbouring levels of the gridded temperature and "
+        "salinity (GSW, no adiabatic levelling); zero or negative values are drawn in "
+        "the lowest colour. For analysis, calculate N² from the measurements yourself."
     ),
     "isopycnal_coverage": (
         "Isopycnal coverage diagnostic. Percentage of time steps during which "
-        f"each σ₀ surface (0.1 {params.vunit('potential_density')} spacing) lies "
+        f"each σ₀ surface (0.1 {_DENSITY} spacing) lies "
         f"within the measured column range. Green ≥ {COVERAGE_GOOD_PCT:g} %; amber "
         f"{COVERAGE_FAIR_PCT:g}–{COVERAGE_GOOD_PCT:g} %; red < {COVERAGE_FAIR_PCT:g} %. "
         f"Orange diamond: the target σ₀. Dashed line: {COVERAGE_GOOD_PCT:g} %. Gaps in "
@@ -149,9 +154,9 @@ GRID_CAPTIONS: dict[str, str] = {
     # Per-isopycnal panel — one per sigma variable, so the caption is a template
     # with a {sigma_var} field the panel builder formats in.
     "isopycnal_ts": (
-        "Isopycnal height above seabed — {sigma_var}. Height above seabed (m) "
-        "of each target σ₀ surface through time. Tracked by linear "
-        "interpolation in density space from the gridded {sigma_var} field; "
+        "Isopycnal height above seabed — {sigma_var}. Height above seabed "
+        f"({unit_label('m')}) of each target σ₀ surface through time. Tracked by "
+        "linear interpolation in density space from the gridded {sigma_var} field; "
         "1-hour running median applied. Blank where the surface outcrops or is "
         "outside the observed range. Light blue = lighter water (shallower); "
         "dark blue = denser water (deeper). Default target σ₀ = "

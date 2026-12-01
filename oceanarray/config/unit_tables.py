@@ -9,6 +9,7 @@ import logging
 import os
 from typing import Any
 
+from oceanarray import _deprecated
 from oceanarray.exceptions import OceanarrayError
 from oceanarray.reports._vendored.units import (
     DEFAULT_TABLES,
@@ -192,22 +193,14 @@ def unit_label(units: str, standard_name: str | None = None) -> str:
     return label
 
 
-def var_unit_label(da: Any) -> str:
-    """Return the display unit for a variable, read from its stored ``units`` attribute.
-
-    Reading the stored unit means a label never claims a unit the data no longer has.
-
-    Parameters
-    ----------
-    da : xarray.DataArray
-        The variable whose ``units`` (and optional ``standard_name``) attribute is read.
-
-    Returns
-    -------
-    str
-        The display units string, or ``""`` when the variable has no ``units``.
-    """
+def _var_unit_label(da: Any) -> str:
+    """Return the display unit of *da*'s ``units`` attribute; ``""`` without one."""
     return unit_label(da.attrs.get("units", ""), da.attrs.get("standard_name"))
+
+
+var_unit_label = _deprecated.alias(
+    "oceanarray.config.unit_tables.var_unit_label", _var_unit_label
+)
 
 
 def warn_if_not_canonical(da: Any, expected: str, *, quantity: str) -> None:

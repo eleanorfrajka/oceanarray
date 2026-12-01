@@ -108,6 +108,7 @@ Package layout
    │   │
    │   ├── config/
    │   │   ├── parameters.py          # the variable registry and every default
+   │   │   ├── labels.py              # figure and page labels: registry name, data unit
    │   │   ├── unit_tables.py         # units: oceanarray's additions to the shared tables
    │   │   ├── flag_meanings.yaml     # originator flag translation table
    │   │   ├── logging.yaml           # logging configuration

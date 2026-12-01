@@ -20,6 +20,7 @@ import numpy as np
 from oceanarray import mask_rules
 from oceanarray.analysis.derived import ROSE_MIN_FILLED
 from oceanarray.analysis.spectral import SPECTRAL_MIN_FILLED
+from oceanarray.config import labels
 from oceanarray.config import parameters as params
 from oceanarray.originator_flags import MAPPED_SUFFIX
 from oceanarray.plotters.helpers import duration_words
@@ -762,15 +763,17 @@ def grid_captions(c: Any) -> dict[str, str]:  # noqa: C901
     out: dict[str, str] = {}
     pressure = np.asarray(ds["pressure"].values, dtype=float)
     dv = set(ds.data_vars)
+    psu = labels.variable_unit_text(ds, "salinity")
+    density = labels.variable_unit_text(ds, "potential_density")
 
     hydro_vars = [v for v in ("temperature", "salinity") if v in dv]
     if "salinity" not in dv and "conductivity" in dv and "temperature" in dv:
         hydro_vars.append("salinity")
     if hydro_vars:
         what = (
-            "Temperature and salinity (PSU)"
+            f"Temperature and salinity ({psu})"
             if len(hydro_vars) == 2
-            else _sentence(hydro_vars[0].replace("salinity", "salinity (PSU)"))
+            else _sentence(hydro_vars[0].replace("salinity", f"salinity ({psu})"))
         )
         marks = (
             " Triangles at right: the instruments' median pressures."
@@ -788,18 +791,18 @@ def grid_captions(c: Any) -> dict[str, str]:  # noqa: C901
         values = f"{cadence} values" if cadence else "values"
         if c.derived is not None and c.derived.theta is not None:
             text = (
-                "Potential temperature against salinity (PSU) for every grid "
+                f"Potential temperature against salinity ({psu}) for every grid "
                 f"cell (interpolated values included), as the number of {values} "
                 "in each bin (log scale)."
             )
             if interval:
                 text += (
                     f" Dashed lines: potential density σθ, every {interval:g} "
-                    f"{params.vunit('potential_density')}."
+                    f"{density}."
                 )
         else:
             text = (
-                "In-situ temperature against salinity (PSU) for every grid cell "
+                f"In-situ temperature against salinity ({psu}) for every grid cell "
                 f"(interpolated values included), as the number of {values} in each "
                 f"bin (log scale) {NO_SIGMA_CAPTION}: no potential temperature or "
                 "density without the mooring position."
@@ -891,19 +894,18 @@ def grid_captions(c: Any) -> dict[str, str]:  # noqa: C901
         ).replace("hourly", cadence or "hourly")
 
     flags_ts = flag_sentence(attrs, ["temperature", "salinity"])
-    density = params.vunit("potential_density")
     for ref, words in (
         ("sigma0", f"σ0 (referenced to the surface; {density})"),
         ("sigma2", f"σ2 (referenced to 2000 dbar; {density})"),
     ):
         out[ref] = (
             f"Potential density anomaly {words}, from potential temperature and "
-            f"salinity (PSU) on the grid. {flags_ts}"
+            f"salinity ({psu}) on the grid. {flags_ts}"
         )
     dp = float(np.median(np.diff(pressure))) if len(pressure) > 1 else float("nan")
+    n2_unit = labels.variable_unit_text(ds, "n2")
     out["n2"] = (
-        f"Buoyancy frequency squared (log₁₀ N², {params.vunit('n2')}), calculated "
-        "simply between "
+        f"Buoyancy frequency squared (log₁₀ N², {n2_unit}), calculated simply between "
         f"neighbouring {dp:g} dbar levels of the gridded temperature and salinity "
         f"(GSW, no adiabatic levelling). Because the grid is {interpolated} "
         "between instruments, N² changes mostly at the instrument pressures; zero or "
@@ -1217,9 +1219,9 @@ def stack_captions(
         ),
         "dissolved_oxygen": (
             "Dissolved oxygen from each instrument with an oxygen sensor "
-            f"({params.vunit('dissolved_oxygen')}), in the colours of the hydrography "
-            f"figure. {flags['dissolved_oxygen']} Oxygen saturation (%) is on each "
-            "instrument's own page."
+            f"({labels.variable_unit_text(ds, 'dissolved_oxygen')}), in the colours "
+            f"of the hydrography figure. {flags['dissolved_oxygen']} Oxygen saturation "
+            "(%) is on each instrument's own page."
         ),
         "turbidity": (
             "Turbidity from each instrument with a turbidity sensor, in the colours "
@@ -1263,7 +1265,8 @@ def stack_captions(
     )
     cadence = cadence_word(_dt(ds))
     text = (
-        f"{t} against salinity (PSU) for all samples. Left: coloured by pressure. "
+        f"{t} against salinity ({labels.variable_unit_text(ds, 'salinity')}) for all "
+        "samples. Left: coloured by pressure. "
         f"Right: number of {cadence + ' ' if cadence else ''}samples in each bin "
         "(log scale), showing where the record spends most of its time."
     )
@@ -1272,7 +1275,7 @@ def stack_captions(
     if ts.get("sigma_interval"):
         text += (
             f" Dashed lines: potential density σθ, every {ts['sigma_interval']:g} "
-            f"{params.vunit('potential_density')}."
+            f"{labels.variable_unit_text(ds, 'potential_density')}."
         )
     out["ts_diagram"] = f"{text} {flags['ts_diagram']}"
     return out

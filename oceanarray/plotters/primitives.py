@@ -29,6 +29,7 @@ from matplotlib.collections import LineCollection
 from oceanarray import _deprecated
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
+from ..config import labels
 from ..config import parameters as params
 from .helpers import grid_despine
 
@@ -541,7 +542,7 @@ def hodograph_panel(
     title : str
         Axes title.
     units : str
-        Velocity unit string appended to axis labels, e.g. ``"m s^-1"``.
+        Velocity unit appended to the axis labels, e.g. ``"m/s"``; ``""`` for none.
 
     Returns
     -------
@@ -588,8 +589,9 @@ def hodograph_panel(
     ax.set_aspect("equal", adjustable="datalim")
     ax.axhline(0, color="#888", lw=0.7)
     ax.axvline(0, color="#888", lw=0.7)
-    ax.set_xlabel(f"East ({units})")
-    ax.set_ylabel(f"North ({units})")
+    unit = f" ({units})" if units else ""
+    ax.set_xlabel(f"East{unit}")
+    ax.set_ylabel(f"North{unit}")
     plot_title(ax, title)
     grid_despine(ax)
     return sm
@@ -618,7 +620,7 @@ def date_axis(ax: Any) -> None:
 def pressure_axis(ax: Any) -> None:
     """Configure *ax* as a standard pressure Y-axis: inverted, labelled, gridded."""
     ax.invert_yaxis()
-    ax.set_ylabel(params.vlabel("pressure"))
+    ax.set_ylabel(labels.registry_label("pressure"))
     grid_despine(ax)
 
 
@@ -727,8 +729,6 @@ def nice_colorbar_ticks(vmin: float, vmax: float, *, max_ticks: int = 6) -> np.n
     -------
     numpy.ndarray
     """
-    import matplotlib.ticker as mticker
-
     ticks = mticker.MaxNLocator(nbins=max_ticks, steps=[1, 2, 2.5, 5, 10]).tick_values(
         vmin, vmax
     )

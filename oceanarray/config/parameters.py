@@ -3,11 +3,12 @@
 Values are read at call time: ``params.DOWNSAMPLE_SECONDS = 60`` overrides it globally.
 """
 
+import importlib
 from pathlib import Path
 
 import numpy as np
 
-from oceanarray.config.unit_tables import unit_label
+from oceanarray import _deprecated
 
 # ---------------------------------------------------------------------------
 # Package identity (shown as the report masthead wordmark)
@@ -520,7 +521,7 @@ ALL_FILE_TYPES: frozenset = frozenset(
 #: ``units``
 #:     udunits-2 / CF-compliant ASCII units for NetCDF attributes (e.g.
 #:     ``"degree_Celsius"``).  The display unit for an axis label is derived from
-#:     this through :func:`vunit` / :func:`vlabel` (``degree_Celsius`` → ``°C``) —
+#:     this through :func:`~oceanarray.config.labels.label_text` (``degree_Celsius`` → ``°C``) —
 #:     there is no separate ``label_units`` column, so the display spelling cannot
 #:     drift from the stored one.
 #: ``standard_name``
@@ -605,7 +606,7 @@ VARIABLES: dict[str, dict] = {
         "standard_name": "sea_water_sigma_theta",
         "cmap": "BuPu",
     },
-    # σ at 1000–4000 dbar (the stack's sigma1 … sigma4); CF has no standard name.
+    # σ at 0–4000 dbar (the stack's and grid's sigma0 … sigma4); no standard name.
     **{
         f"sigma{n}": {
             "label": f"σ{sub}",
@@ -613,7 +614,7 @@ VARIABLES: dict[str, dict] = {
             "standard_name": None,
             "cmap": None,
         }
-        for n, sub in zip((1, 2, 3, 4), "₁₂₃₄", strict=True)
+        for n, sub in zip((0, 1, 2, 3, 4), "₀₁₂₃₄", strict=True)
     },
     "u": {
         "label": "Eastward velocity",
@@ -734,7 +735,7 @@ VARIABLES: dict[str, dict] = {
     },
     # Attitude / engineering variables.  Canonical CF ``degree``; the readers write
     # ``degrees`` (an alias in unit_tables.UNIT_ALIAS_EXTRAS, evidenced on dune2).
-    # Registered so the units pass canonicalises them and ``vunit`` labels them ``°``.
+    # Registered so the units pass canonicalises them and ``label_text`` shows ``°``.
     "pitch": {
         "label": "Pitch",
         "units": "degree",
@@ -891,51 +892,10 @@ def var_color(var: str) -> str:
     return VAR_COLORS.get(var, VAR_COLOR_DEFAULT)
 
 
-def vlabel(var: str, prefix: str = "") -> str:
-    """Return the axis label ``"{prefix}Label (units)"`` for *var* from :data:`VARIABLES`.
+#: 0.6.2 names now built in :mod:`oceanarray.config.labels`, which imports this module.
+_MOVED = {
+    "vlabel": lambda: importlib.import_module("oceanarray.config.labels")._vlabel,
+    "vunit": lambda: importlib.import_module("oceanarray.config.labels").registry_unit,
+}
 
-    Units come from :func:`vunit`; a dimensionless quantity without a scale label reads
-    ``(1)``, the CF unit. Unregistered: ``"{prefix}{var}"``.
-
-    Parameters
-    ----------
-    var : str
-        Variable name (key of :data:`VARIABLES`).
-    prefix : str, optional
-        Prepended to the label, not the units (``"Δ"`` gives ``"ΔTemperature (°C)"``).
-
-    Returns
-    -------
-    str
-    """
-    entry = VARIABLES.get(var)
-    if entry is None:
-        # Unknown variable: return the bare name.  Do NOT append "( )" — that
-        # would falsely assert the quantity is dimensionless when we simply have
-        # no registry entry for it.
-        return f"{prefix}{var}"
-    lbl = f"{prefix}{entry.get('label', var)}"
-    u = vunit(var)
-    return f"{lbl} ({u})" if u else f"{lbl} (1)"
-
-
-def vunit(var: str) -> str:
-    """Return the display units of *var*: its registry units through :func:`~oceanarray.config.unit_tables.unit_label`.
-
-    ``degree_Celsius`` gives ``°C``; ``1`` with the salinity standard name gives ``PSU``.
-
-    Parameters
-    ----------
-    var : str
-        Variable name (key of :data:`VARIABLES`).
-
-    Returns
-    -------
-    str
-        ``""`` for a dimensionless-without-label or unknown variable.
-    """
-    entry = VARIABLES.get(var)
-    if entry is None:
-        return ""
-    cf = entry.get("units", "")
-    return unit_label(cf, entry.get("standard_name")) if cf else ""
+__getattr__ = _deprecated.moved_names(__name__, _MOVED)

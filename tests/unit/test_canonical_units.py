@@ -5,7 +5,7 @@ idempotent pass that rewrites a file's units to one canonical spelling per quant
 oceanarray's view of the family tables (:mod:`oceanarray.config.unit_tables`) — its
 density-basis invariant and its agreement with the registry — and
 :func:`oceanarray.config.unit_tables.unit_label` (the plot-label derivation every
-registered variable's display unit is derived from, via :func:`vunit`/:func:`vlabel`).
+registered variable's display unit is derived from, via :func:`label_text`).
 """
 
 from __future__ import annotations
@@ -21,6 +21,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
+from oceanarray.config import labels
 from oceanarray.config import parameters as params
 from oceanarray.config import unit_tables as ut
 from oceanarray.pipeline import units as pu
@@ -364,16 +365,17 @@ def test_registry_units_agree_with_the_tables():
 def test_every_registry_var_gets_a_display_label():
     """Every registered variable yields an axis label with a non-empty unit.
 
-    Replaces the old ``label_units`` drift guard (the column is gone): :func:`vlabel`
-    derives the unit from the canonical ``units`` through :func:`unit_label`, so the
-    check is that every variable produces ``"Name (unit)"`` with a real unit — or the
-    CF dimensionless ``"(1)"`` — never a bare name.
+    Replaces the old ``label_units`` drift guard (the column is gone):
+    :func:`registry_label` derives the unit from the canonical ``units`` through
+    :func:`unit_label`, so the check is that every variable produces
+    ``"Name (unit)"`` with a real unit — or the CF dimensionless ``"(1)"`` — never a
+    bare name.
     """
     for var in params.VARIABLES:
-        label = params.vlabel(var)
+        label = labels.registry_label(var)
         assert "(" in label and label.endswith(")"), f"{var}: no unit in {label!r}"
         unit = label[label.rfind("(") + 1 : -1]
-        assert unit, f"{var}: empty unit in vlabel {label!r}"
+        assert unit, f"{var}: empty unit in label {label!r}"
 
 
 def test_warn_if_not_canonical_silent_on_canonical_and_aliases():
@@ -412,16 +414,16 @@ def test_warn_if_not_canonical_rejects_cross_quantity_standard_name(caplog):
     assert re.search("may be wrong", caplog.text)
 
 
-def test_oceanarray_unit_aliases_reach_vunit():
+def test_oceanarray_unit_aliases_reach_registry_unit():
     """oceanarray's unit_tables customisation reaches the display entry points.
 
     The readers write angles as ``degrees`` and voltage as ``volts``; UNIT_ALIAS_EXTRAS
     maps them to the CF canonicals (``degree`` / ``V``), which the family rule labels
-    ``°`` / ``V``.  Confirm both the registry path (:func:`vunit`, via the canonical) and
+    ``°`` / ``V``.  Confirm both the registry path (:func:`registry_unit`) and
     the raw reader spelling (:func:`unit_label`) land on the symbol.
     """
-    assert params.vunit("pitch") == "°"
-    assert params.vunit("bin_pressure") == "dbar"
+    assert labels.registry_unit("pitch") == "°"
+    assert labels.registry_unit("bin_pressure") == "dbar"
     assert ut.unit_label("degrees") == "°"
     assert ut.unit_label("volts") == "V"
 

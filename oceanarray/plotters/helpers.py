@@ -937,7 +937,7 @@ def rose_legend(fig: plt.Figure, *, cmap: str = "Blues", y: float = 0.0) -> None
         loc="lower center",
         bbox_to_anchor=(0.5, y),
         ncol=len(handles),
-        title="Speed (cm/s)",
+        title=f"Speed ({unit_label('cm s-1')})",
         frameon=False,
         fontsize=8,
         title_fontsize=8,

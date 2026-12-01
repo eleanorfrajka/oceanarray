@@ -19,12 +19,9 @@ import xarray as xr
 from matplotlib.collections import LineCollection
 
 from oceanarray import mask_rules, paths
+from oceanarray.config import labels
 from oceanarray.config import parameters as params
-from oceanarray.config.unit_tables import (
-    unit_label,
-    var_unit_label,
-    warn_if_not_canonical,
-)
+from oceanarray.config.unit_tables import unit_label, warn_if_not_canonical
 from oceanarray.physics import flow_direction, speed_direction
 from oceanarray.pipeline import masking
 from oceanarray.plotters import helpers
@@ -51,6 +48,9 @@ from oceanarray.plotters.primitives import (
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
 logger = logging.getLogger(__name__)
+
+#: Display unit of a progressive-vector displacement.
+_KM = unit_label("km")
 
 
 def progressive_vector(
@@ -163,8 +163,7 @@ def draw_temperature_trajectory(
 
     temp = ds[temp_var].values
     long_name = ds[temp_var].attrs.get("long_name", temp_var)
-    # Pretty units from the registry (°C), not the file's CF attr (degC/degree_Celsius).
-    units = params.vunit("temperature") or ds[temp_var].attrs.get("units", "")
+    units = labels.variable_unit_text(ds, temp_var)
 
     if not title:
         title = ds.attrs.get("id", "")
@@ -174,8 +173,8 @@ def draw_temperature_trajectory(
         y,
         color_data=temp,
         cmap="coolwarm",
-        xlabel="East displacement (km)",
-        ylabel="North displacement (km)",
+        xlabel=f"East displacement ({_KM})",
+        ylabel=f"North displacement ({_KM})",
         colorbar_label=long_name,
         colorbar_unit=units,
         title=title,
@@ -208,8 +207,6 @@ def draw_speed_boxplot(
     finite values (e.g. an imported current meter carrying only pressure and velocity).
 
     """
-    import matplotlib.pyplot as plt
-
     if speed_var not in ds.data_vars:
         return None
     speed = ds[speed_var].values.ravel()
@@ -217,13 +214,11 @@ def draw_speed_boxplot(
     if speed_clean.size == 0:
         return None
 
-    units = params.vunit("current_speed") or ds[speed_var].attrs.get("units", "")
-    long_name = ds[speed_var].attrs.get("long_name", speed_var)
-    ylabel = f"{long_name} ({units})" if units else long_name
+    ylabel = labels.label_text(ds, speed_var)
 
     for p in [5, 25, 50, 75, 95]:
         val = np.percentile(speed_clean, p)
-        logger.debug("%2dth percentile: %.4f %s", p, val, units)
+        logger.debug("%s: %2dth percentile %.4f", ylabel, p, val)
 
     fig, ax = plt.subplots(figsize=(width_in, 3.5))
     bp = ax.boxplot(
@@ -250,8 +245,8 @@ def _finish_progressive_vector(ax: Any, all_x: Any, all_y: Any) -> None:
     xlim, ylim = square_limits(all_x, all_y)
     ax.set_xlim(*xlim)
     ax.set_ylim(*ylim)
-    ax.set_xlabel("East displacement (km)")
-    ax.set_ylabel("North displacement (km)")
+    ax.set_xlabel(f"East displacement ({_KM})")
+    ax.set_ylabel(f"North displacement ({_KM})")
     ax.axhline(0, color="k", linewidth=0.5, linestyle="--", alpha=0.4)
     ax.axvline(0, color="k", linewidth=0.5, linestyle="--", alpha=0.4)
     ax.set_aspect("equal", adjustable="datalim")
@@ -419,9 +414,9 @@ def draw_multi_aquadopp_progressive_vector(  # noqa: C901
     if has_temp and cax is not None:
         sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
         sm.set_array([])
-        # Pretty units from the registry (°C), not the file's CF attr.
-        units = params.vunit("temperature") or ds[temp_var].attrs.get("units", "")
-        unit_colorbar(cax, sm, unit=units, ticks=_bounds[::2])
+        unit_colorbar(
+            cax, sm, unit=labels.variable_unit_text(ds, temp_var), ticks=_bounds[::2]
+        )
 
     # Square the axes to the union of all trajectories so equal aspect fills the
     # panel and the shared colorbar height stays matched.
@@ -508,9 +503,7 @@ def draw_hodograph(
     east_raw = ds[u_var].values.astype(float).ravel()
     north_raw = ds[v_var].values.astype(float).ravel()
     t = ds["time"].values
-    units = params.vunit("east_velocity") or unit_label(
-        ds[u_var].attrs.get("units", "m s-1")
-    )
+    units = labels.variable_unit_text(ds, u_var)
 
     dt_s = (
         float(np.median(np.diff(t) / np.timedelta64(1, "s"))) if len(t) > 1 else 3600.0
@@ -673,11 +666,8 @@ def draw_aquadopp_speed_profile(
             color="#333",
         )
 
-    units = params.vunit("current_speed") or (
-        ds[speed_var].attrs.get("units", "m/s") if speed_var in ds.data_vars else "m/s"
-    )
-    ax.set_xlabel(f"Current speed ({units})")
-    ax.set_ylabel("Height above bottom (m)")
+    ax.set_xlabel(labels.label_text(ds, speed_var))
+    ax.set_ylabel(f"Height above bottom ({unit_label('m')})")
     ax.set_xlim(left=0)
     ax.set_ylim(min(hab_vals) - box_width * 1.5, max(hab_vals) + box_width * 1.5)
     grid_despine(ax, axis="x")
@@ -1042,8 +1032,12 @@ def draw_grid_rose(
     if not levels:
         return None
 
+    dbar = labels.variable_unit_text(ds, "pressure")
     return helpers.draw_roses(
-        [(east_all[:, k], north_all[:, k], f"{pressure[k]:.0f} dbar") for k in levels],
+        [
+            (east_all[:, k], north_all[:, k], f"{pressure[k]:.0f} {dbar}")
+            for k in levels
+        ],
         width_in=width_in,
     )
 
@@ -1074,9 +1068,6 @@ def draw_grid_progressive_vector(
     matplotlib.figure.Figure or None
 
     """
-    import matplotlib.pyplot as plt
-    from matplotlib.collections import LineCollection
-
     if "east_velocity" not in ds.data_vars or "north_velocity" not in ds.data_vars:
         return None
 
@@ -1115,7 +1106,9 @@ def draw_grid_progressive_vector(
 
     sm = plt.cm.ScalarMappable(cmap=cmap, norm=norm)
     sm.set_array([])
-    unit_colorbar(cax, sm, unit=params.vunit("pressure"), ticks=_bounds[::2])
+    unit_colorbar(
+        cax, sm, unit=labels.variable_unit_text(ds, "pressure"), ticks=_bounds[::2]
+    )
 
     ax.plot(0, 0, "o", color="black", markersize=6, zorder=6, label="Start")
     ax.legend(loc="upper left")
@@ -1160,8 +1153,6 @@ def draw_adcp_velocity(  # noqa: C901
     matplotlib.figure.Figure or None
         None without velocity or ``range``.
     """
-    import matplotlib.pyplot as plt
-
     # (varname, label, panel_type)  — panel_type: "div" | "seq" | "cyc"
     _COMPONENTS = [
         ("east_velocity", f"East velocity ({unit_label('m s-1')})", "div"),
@@ -1360,8 +1351,6 @@ def draw_adcp_rose(  # noqa: C901
         Figure, or None if east/north velocity are absent or too few samples exist.
 
     """
-    import matplotlib.pyplot as plt
-
     _PERCENTILES = [10, 37, 63, 90]
 
     with helpers.as_dataset(nc_path) as ds:
@@ -1437,7 +1426,6 @@ def draw_adcp_rose(  # noqa: C901
         # Add shared colorbar below the rose panels
         if spd_edges is not None and colors is not None:
             import matplotlib.cm as mcm
-            import matplotlib.colors as mcolors
 
             cmap_obj = mcolors.ListedColormap(colors)
             norm = mcolors.BoundaryNorm(spd_edges, len(colors))
@@ -1451,7 +1439,7 @@ def draw_adcp_rose(  # noqa: C901
                 pad=0.08,
                 aspect=40,
             )
-            cbar.set_label(params.vlabel("current_speed"))
+            cbar.set_label(labels.label_text(ds, "current_speed"))
             cbar.set_ticks(spd_edges)
             cbar.set_ticklabels([f"{v:.2f}" for v in spd_edges])
 
@@ -1474,8 +1462,6 @@ def _draw_hodograph_pair(
     # then Tukey-smoothed. Returns the shared 0-1 plasma time mapping (one colorbar
     # for the figure), or None if neither panel had enough finite data.
     import pandas as pd
-
-    from oceanarray.plotters.helpers import tukey_smooth
 
     smooth_n = max(3, int(round(smooth_hours * 3600.0 / dt_s)))
     lp_n = max(3, int(round(lp_days * 86400.0 / dt_s)))
@@ -1589,9 +1575,7 @@ def draw_adcp_hodograph(
             if range_coord is not None
             else np.arange(n_bins, dtype=float)
         )
-        units = params.vunit("east_velocity") or unit_label(
-            ds[u_var].attrs.get("units", "m s-1")
-        )
+        units = labels.variable_unit_text(ds, u_var)
 
         if "time" in ds.coords and ds["time"].size >= 2:
             t_ns = ds["time"].values.astype("datetime64[ns]").astype(float)
@@ -1699,9 +1683,7 @@ def draw_grid_hodograph(
         levels = velocity_levels(east_2d, north_2d)
     if not levels:
         return None
-    units = params.vunit("east_velocity") or unit_label(
-        ds["east_velocity"].attrs.get("units", "m s-1")
-    )
+    units = labels.variable_unit_text(ds, "east_velocity")
     from oceanarray.pipeline.dataset import time_step_seconds
 
     dt_s = max(float(time_step_seconds(ds)), 1.0)
@@ -1712,8 +1694,9 @@ def draw_grid_hodograph(
     fig, axes, cax = square_axes_grid(width_in, nrows, ncols)
     flat = list(axes.ravel())
     sm = None
+    dbar = labels.variable_unit_text(ds, "pressure")
     for ax, k in zip(flat, levels, strict=False):
-        label = f"{pressure[k]:.0f} dbar"
+        label = f"{pressure[k]:.0f} {dbar}"
         e_sm = tukey_smooth(east_2d[:, k], smooth_n)
         n_sm = tukey_smooth(north_2d[:, k], smooth_n)
         mask = np.isfinite(e_sm) & np.isfinite(n_sm)
@@ -1803,7 +1786,7 @@ def draw_aquadopp_tilt_panels(  # noqa: C901
     _angle_var = (
         "pitch" if has_pitch else ("roll" if has_roll else "tilt_from_pressure")
     )
-    deg_u = var_unit_label(ds[_angle_var])
+    deg_u = labels.variable_unit_text(ds, _angle_var)
 
     time_ds = ds["time"].values[::step]
     n_panels = len(aq_indices)
@@ -2138,7 +2121,7 @@ def _depth_axis(ax: plt.Axes, by: dict) -> None:
         ax.set_yticks(point)
         ax.set_yticklabels([f"{d:.0f}" for d in point])
     ax.invert_yaxis()
-    ax.set_ylabel("Nominal depth (m)")
+    ax.set_ylabel(f"Nominal depth ({unit_label('m')})")
 
 
 def _adcp_profiles(by: dict, stat: Any) -> dict[int, np.ndarray]:
@@ -2238,7 +2221,7 @@ def draw_speed_profile_by_deployment(
         plt.close(fig)
         return None
     _depth_axis(ax, by)
-    ax.set_xlabel(params.vlabel("current_speed"))
+    ax.set_xlabel(labels.label_text(ds, "current_speed"))
     ax.set_xlim(left=0)
     grid_despine(ax, axis="x")
     legend_below(

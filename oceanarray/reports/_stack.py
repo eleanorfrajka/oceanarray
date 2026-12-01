@@ -15,7 +15,7 @@ from oceanarray.analysis.derived import derived_fields
 from oceanarray.paths import should_skip_regeneration
 
 from .. import mask_rules
-from ..config import parameters as params
+from ..config import labels
 from ..plotters.helpers import nominal_depths
 from . import _captions, _html_helpers, _masthead, _qcflags
 from ._breadcrumb import crumbs_from_ctx
@@ -77,6 +77,7 @@ log = logging.getLogger(__name__)
 
 #: Stack panel captions, keyed by panel id — plain text, Unicode notation, no
 #: markup (a future ``config/report.yaml`` makes these user-editable; see grid).
+_PSU = labels.registry_unit("salinity")
 STACK_CAPTIONS: dict[str, str] = {
     # The figure captions with a flag sentence are generated per page
     # (``_captions.stack_captions``); these are the fallbacks.
@@ -88,7 +89,7 @@ STACK_CAPTIONS: dict[str, str] = {
     ),
     "dissolved_oxygen": (
         "Dissolved oxygen from each instrument with an oxygen sensor "
-        f"({params.vunit('dissolved_oxygen')})."
+        f"({labels.registry_unit('dissolved_oxygen')})."
     ),
     "vel_uvw": (
         "Eastward, northward and upward velocity from each current meter over the "
@@ -117,7 +118,7 @@ STACK_CAPTIONS: dict[str, str] = {
         "Full-record time series of analog channel variables containing "
         "non-zero, non-NaN data. One panel per channel."
     ),
-    "ts_diagram": "Potential temperature against salinity (PSU) for all samples.",
+    "ts_diagram": f"Potential temperature against salinity ({_PSU}) for all samples.",
     "steps": (
         "What was done to produce this combined record, entry by entry as the stack "
         "file's history attribute records it, with the settings read from the file."
@@ -244,8 +245,12 @@ _VELOCITY_ROWS: tuple[tuple[str, str], ...] = (
 
 def velocity_rows(ds: Any) -> list[tuple[str, str, bool, None]]:
     """Return the stack velocity figure's rows (``draw_stack_timeseries`` form)."""
-    unit = params.vunit("east_velocity")
-    return [(v, f"{w} ({unit})", False, None) for v, w in _VELOCITY_ROWS if v in ds]
+    rows = []
+    for v, w in _VELOCITY_ROWS:
+        if v in ds:
+            unit = labels.variable_unit_text(ds, v)
+            rows.append((v, f"{w} ({unit})" if unit else w, False, None))
+    return rows
 
 
 def velocity_heights(ds: Any) -> list[float]:
@@ -669,9 +674,9 @@ def generate_stack_page(
         fig_hydro_pts_b64 = _make_stack_timeseries_b64(
             ds,
             [
-                ("pressure", params.vlabel("pressure"), True, {"adcp"}),
-                ("temperature", params.vlabel("temperature"), False, None),
-                ("salinity", params.vlabel("salinity"), False, None),
+                ("pressure", labels.label_text(ds, "pressure"), True, {"adcp"}),
+                ("temperature", labels.label_text(ds, "temperature"), False, None),
+                ("salinity", labels.label_text(ds, "salinity"), False, None),
             ],
             color_var="temperature",
             label_lines=True,
@@ -680,7 +685,14 @@ def generate_stack_page(
         )
         fig_dissolved_oxygen_b64 = _make_stack_timeseries_b64(
             ds,
-            [("dissolved_oxygen", params.vlabel("dissolved_oxygen"), False, None)],
+            [
+                (
+                    "dissolved_oxygen",
+                    labels.label_text(ds, "dissolved_oxygen"),
+                    False,
+                    None,
+                )
+            ],
             color_var="temperature",
         )
         fig_vel_uvw_b64 = _make_stack_timeseries_b64(
@@ -694,7 +706,7 @@ def generate_stack_page(
         )
         fig_turbidity_b64 = _make_stack_timeseries_b64(
             ds,
-            [("turbidity", params.vlabel("turbidity"), False, None)],
+            [("turbidity", labels.label_text(ds, "turbidity"), False, None)],
             color_var="temperature",
             dot_overlay=True,
         )

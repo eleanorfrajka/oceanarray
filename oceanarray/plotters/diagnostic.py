@@ -9,7 +9,6 @@ Deployment windows and distributions: :func:`draw_windows`,
 from __future__ import annotations
 
 import logging
-import re as _re
 from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
@@ -17,8 +16,9 @@ import numpy as np
 
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
+from ..config import labels
 from ..config import parameters as params
-from ..config.unit_tables import unit_label, var_unit_label
+from ..config.unit_tables import unit_label
 from .helpers import (
     QC_MARKER,
     as_dataset,
@@ -48,43 +48,28 @@ if TYPE_CHECKING:
 logger = logging.getLogger(__name__)
 
 
-# ---------------------------------------------------------------------------
-# Canonical panel order — single definition; imported by report._plots.
-# Labels for physical variables come from params.vlabel() so that VARIABLES is the
-# single source of truth.  Instrument-state variables (tilt, battery, etc.)
-# have no VARIABLES entry and are kept hardcoded.
-# ---------------------------------------------------------------------------
+# Canonical panel order (imported by report._plots); unregistered: (name, unit).
 
 _CANONICAL_PANELS: list[tuple] = [
-    ("pressure", params.vlabel("pressure"), "tab:green", True),
-    (
-        "pressure_1",
-        f"Pressure 1 ({params.vunit('pressure')})",
-        "tab:green",
-        True,
-    ),
-    ("temperature", params.vlabel("temperature"), "tab:red", False),
-    ("conductivity", params.vlabel("conductivity"), "tab:blue", False),
-    ("salinity", params.vlabel("salinity"), "tab:cyan", False),
-    ("east_velocity", params.vlabel("east_velocity"), "tab:blue", False),
-    ("north_velocity", params.vlabel("north_velocity"), "tab:orange", False),
-    ("up_velocity", params.vlabel("up_velocity"), "tab:cyan", False),
-    ("velocity_beam1", f"Beam 1 velocity ({unit_label('m s-1')})", "tab:blue", False),
-    (
-        "velocity_beam2",
-        f"Beam 2 velocity ({unit_label('m s-1')})",
-        "tab:orange",
-        False,
-    ),
-    ("velocity_beam3", f"Beam 3 velocity ({unit_label('m s-1')})", "tab:cyan", False),
-    ("tilt", "Tilt (°)", "tab:red", False),
-    ("pitch", "Pitch (°)", "tab:purple", False),
-    ("roll", "Roll (°)", "#8B4513", False),
-    ("heading", "Heading (°)", "tab:gray", False),
-    ("speed_of_sound", f"Sound speed ({unit_label('m s-1')})", "tab:olive", False),
-    ("turbidity", params.vlabel("turbidity"), "tab:brown", False),
-    ("dissolved_oxygen", params.vlabel("dissolved_oxygen"), "steelblue", False),
-    ("battery_voltage", "Battery (V)", "tab:pink", False),
+    ("pressure", None, "tab:green", True),
+    ("pressure_1", ("Pressure 1", "dbar"), "tab:green", True),
+    ("temperature", None, "tab:red", False),
+    ("conductivity", None, "tab:blue", False),
+    ("salinity", None, "tab:cyan", False),
+    ("east_velocity", None, "tab:blue", False),
+    ("north_velocity", None, "tab:orange", False),
+    ("up_velocity", None, "tab:cyan", False),
+    ("velocity_beam1", ("Beam 1 velocity", "m s-1"), "tab:blue", False),
+    ("velocity_beam2", ("Beam 2 velocity", "m s-1"), "tab:orange", False),
+    ("velocity_beam3", ("Beam 3 velocity", "m s-1"), "tab:cyan", False),
+    ("tilt", None, "tab:red", False),
+    ("pitch", None, "tab:purple", False),
+    ("roll", None, "#8B4513", False),
+    ("heading", None, "tab:gray", False),
+    ("speed_of_sound", ("Sound speed", "m s-1"), "tab:olive", False),
+    ("turbidity", None, "tab:brown", False),
+    ("dissolved_oxygen", None, "steelblue", False),
+    ("battery_voltage", ("Battery", "V"), "tab:pink", False),
 ]
 
 _COMPACT_PANEL_VARS: frozenset = frozenset(
@@ -122,23 +107,16 @@ def _instrument_panels(ds: xr.Dataset, combine_pitch_roll: bool = False) -> list
             continue
         if do_combo:
             if vname == "pitch":
-                pr_u = var_unit_label(ds["pitch"])
-                combo = f"Pitch & Roll ({pr_u})" if pr_u else "Pitch & Roll"
+                combo = f"Pitch & Roll ({labels.variable_unit_text(ds, 'pitch')})"
                 out.append(("_pitch_roll_combo", combo, None, False))
                 continue
             if vname == "roll":
                 continue
-        # Relabel the parenthesised unit from the variable's stored `units` attribute,
-        # formatted through unit_label, so the axis tracks the data: a file written in
-        # radians (angles) or kPa (pressure) relabels rather than silently keeping the
-        # canonical spelling the label was written with.
-        u = var_unit_label(ds[vname])
-        if u:
-            label = (
-                _re.sub(r"\([^()]*\)\s*$", f"({u})", label)
-                if _re.search(r"\([^()]*\)\s*$", label)
-                else f"{label} ({u})"
-            )
+        if label is None:
+            label = labels.label_text(ds, vname)
+        else:
+            unit = labels.variable_unit_text(ds, vname) or unit_label(label[1])
+            label = f"{label[0]} ({unit})"
         out.append((vname, label, params.VAR_COLORS.get(vname, color), invert))
     return out
 
@@ -284,8 +262,10 @@ def draw_knockdown_hab(
                 label="expected pressure",
             )
             ax.legend(loc="upper right")
-        ax.set_xlabel("Design height above bottom (m)")
-        ax.set_ylabel("Measured pressure (dbar)")
+        ax.set_xlabel(f"Design height above bottom ({unit_label('m')})")
+        ax.set_ylabel(
+            f"Measured pressure ({labels.variable_unit_text(ds, 'pressure')})"
+        )
 
         plt.tight_layout()
         return fig
@@ -389,8 +369,9 @@ def draw_knockdown_anomaly(
         # (positive); keep any genuine negative (shallower-than-nominal) anomalies
         # visible rather than clipping them.
         ax.set_xlim(left=min(0.0, ax.get_xlim()[0]))
-        ax.set_xlabel("Pressure anomaly (dbar) — positive = deeper than nominal")
-        ax.set_ylabel("Nominal pressure (dbar)")
+        unit = labels.variable_unit_text(ds, "pressure")
+        ax.set_xlabel(f"Pressure anomaly ({unit}) — positive = deeper than nominal")
+        ax.set_ylabel(f"Nominal pressure ({unit})")
 
         plt.tight_layout()
         return fig
@@ -509,7 +490,7 @@ def draw_knockdown_displacement(
             _ax.set_xlim(0, x_max)
             _ax.set_ylim(0, p_max)
             _ax.invert_yaxis()
-            _ax.set_xlabel("Horizontal displacement (m)")
+            _ax.set_xlabel(f"Horizontal displacement ({unit_label('m')})")
             grid_despine(_ax)
 
         # --- left panel: scatter ---
@@ -524,7 +505,9 @@ def draw_knockdown_displacement(
                 label=str(serial),
                 rasterized=True,
             )
-        ax1.set_ylabel("Measured pressure (dbar)")
+        ax1.set_ylabel(
+            f"Measured pressure ({labels.variable_unit_text(ds, 'pressure')})"
+        )
         ax1.legend(loc="lower right", markerscale=3)
 
         # --- right panel: per-instrument normalised heatmap ---
@@ -1093,8 +1076,6 @@ def draw_data_histogram(  # noqa: C901
     from oceanarray import mask_rules
     from oceanarray.pipeline import masking
 
-    from ..config import parameters as params
-
     with as_dataset(nc_path) as ds:
         rule = mask_rules.from_attrs(ds.attrs) if rule is None else rule
         panels = _instrument_panels(ds)
@@ -1567,7 +1548,7 @@ def draw_instrument_spacing(
         return None
     fig, ax = plt.subplots(figsize=(width_in, 3))
     ax.hist(spacing, bins=60, color="steelblue", edgecolor="white")
-    ax.set_xlabel("Instrument spacing (dbar)")
+    ax.set_xlabel(f"Instrument spacing ({unit_label('dbar')})")
     ax.set_ylabel("Count (instrument pair × time step)")
     plot_title(ax, "Instrument spacing")
     return fig
