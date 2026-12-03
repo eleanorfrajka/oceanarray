@@ -91,7 +91,11 @@ def _read_nc_metadata(nc_path: Path) -> dict[str, Any]:
             analog_vars: list[str] = []
             for vname in sorted(ds.data_vars):
                 v = ds[vname]
-                if v.dims and "analog" in vname.lower() and v.dtype.kind in ("f", "c"):
+                if (
+                    v.dims
+                    and "analog" in vname.lower()
+                    and v.dtype.kind in ("f", "c", "i")
+                ):
                     finite = v.values[np.isfinite(v.values)]
                     if finite.size and not np.all(finite == 0.0):
                         analog_vars.append(vname)

@@ -65,6 +65,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Fixed
 
+- Instrument report: an analog channel stored as integers appears in the analog panel; only float channels were shown, so an integer `analog_input` was silently omitted (#186).
 - Figure labels and captions show the unit the data carry, not the registry's: an imported record in cm/s or turbidity in FTU no longer reads m/s or NTU (#185).
 - `oceanarray stamp` on a missing file reports it instead of creating an empty file (#161).
 - Deployment and array pages: an instrument's pressure range leaves out what the mooring's `stack: mask_flags` hides, like its figures (it used the default rule, so a mooring hiding suspect values showed suspect pressures in its range) (#156).
