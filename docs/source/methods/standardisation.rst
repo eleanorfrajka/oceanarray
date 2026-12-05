@@ -62,5 +62,5 @@ Instruments that fail are named in the log and the run carries on (``--strict``
 stops instead).
 
 Before trimming, open the instrument pages (``oceanarray report MOORING
---instruments``) to see where each record starts and ends; see
+--pages instruments``) to see where each record starts and ends; see
 :doc:`trimming`.

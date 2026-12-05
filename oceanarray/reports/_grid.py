@@ -795,7 +795,7 @@ def generate_grid_page(
     """Generate a grid report HTML page with T/S pcolormesh figures."""
     out_path = out_dir / f"{mooring_name}_grid_report.html"
     if should_skip_regeneration(out_path, force, skip_existing, grid_path):
-        logger.status("skip", logger.format_rel_path(out_path, display_root))
+        logger.status("skip", logger.rel_path_text(out_path, display_root))
         return
 
     try:
@@ -897,6 +897,6 @@ def generate_grid_page(
             generated=ctx["generated"],
         )
         out_path.write_text(html, encoding="utf-8")
-        logger.status("file", logger.format_rel_path(out_path, display_root))
+        logger.status("file", logger.rel_path_text(out_path, display_root))
     except Exception as exc:
         log.error("%s: grid report not built: %s", mooring_name, exc)

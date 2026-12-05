@@ -280,8 +280,7 @@ def test_the_mooring_page_lists_each_sensor_record(cf7, tmp_path):
     oa.report(
         cf7 / "cf7_2020.mooring.yaml",
         oa.Paths(proc_dir=cf7.parent).with_mooring("cf7_2020", report_dir=tmp_path),
-        instruments=False,
-        grid=False,
+        pages=["stack"],
     )
     (page,) = [
         p for p in tmp_path.rglob("*.html") if "Sensor calibration" in p.read_text()
@@ -297,8 +296,7 @@ def test_no_clock_check_when_every_instrument_was_imported(cf7, tmp_path):
     oa.report(
         cf7 / "cf7_2020.mooring.yaml",
         oa.Paths(proc_dir=cf7.parent).with_mooring("cf7_2020", report_dir=tmp_path),
-        instruments=False,
-        grid=False,
+        pages=["stack"],
     )
     (page,) = tmp_path.rglob("*_stack_report.html")
     html = page.read_text()
@@ -315,14 +313,14 @@ def test_only_this_moorings_catalog_entries_ask_for_a_rerun(tmp_path):
     path = tmp_path / "sensor_catalog.yaml"
     shutil.copy(CATALOG, path)
     mooring = {"sensor_catalog": str(path)}
-    before = catalog.digest(mooring, records)
+    before = catalog.catalog_sha256(mooring, records)
     # Another instrument's entry (10227) changes: not this mooring's concern.
     path.write_text(path.read_text().replace("2022_AR69-01", "2022_AR69-01 (rev)"))
-    assert catalog.digest(mooring, records) == before
+    assert catalog.catalog_sha256(mooring, records) == before
     # This instrument's model entry changes: rerun.
     path.write_text(path.read_text().replace("TOOL1457", "TOOL1451"))
-    assert catalog.digest(mooring, records) != before
-    assert catalog.digest({}, records) == ""
+    assert catalog.catalog_sha256(mooring, records) != before
+    assert catalog.catalog_sha256({}, records) == ""
 
 
 def test_gaps_flagged_missing_do_not_hide_a_pressure_sensor():

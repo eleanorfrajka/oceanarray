@@ -80,7 +80,11 @@ def test_moved_pressure_names_warn_and_are_the_moved_objects(name, new_home):
 @pytest.mark.parametrize(
     ("old", "new", "name"),
     [
-        ("oceanarray.instruments", "oceanarray.mooring.instruments", "hab_for"),
+        (
+            "oceanarray.instruments",
+            "oceanarray.mooring.instruments",
+            "resolve_nominal_depth",
+        ),
         ("oceanarray.location", "oceanarray.mooring.location", "parse_latlon"),
         (
             "oceanarray.config.validation",

@@ -14,9 +14,10 @@ from oceanarray.mooring.instruments import (
 )
 from oceanarray.mooring.location import (
     _parse_dms,
-    format_ddm,
-    format_latlon,
+    latitude_text,
+    longitude_text,
     parse_latlon_with_source,
+    position_text,
 )
 from oceanarray.paths import should_skip_regeneration
 from oceanarray.pipeline.dataset import drop_all_zero_vars
@@ -436,14 +437,15 @@ def test_dms_to_deg_signed_degrees_negate_whole_value():
     assert _parse_dms("-27 48.000") == pytest.approx(-27.8)
 
 
-def test_format_latlon_hemisphere_from_sign():
-    """format_latlon derives N/S and E/W from the sign; magnitude is unsigned."""
-    lat_s, lon_s = format_latlon(65.7319, -27.8)
-    assert lat_s == "65.7319° N"
-    assert lon_s == "27.8000° W"
-    lat_s, lon_s = format_latlon(-12.5, 42.0, ndp=1)
-    assert lat_s == "12.5° S"
-    assert lon_s == "42.0° E"
+def test_decimal_text_hemisphere_from_sign():
+    """format="decimal" derives N/S and E/W from the sign; magnitude is unsigned."""
+    assert latitude_text(65.7319, format="decimal") == "65.7319° N"
+    assert longitude_text(-27.8, format="decimal") == "27.8000° W"
+    assert latitude_text(-12.5, format="decimal", decimals=1) == "12.5° S"
+    assert longitude_text(42.0, format="decimal", decimals=1) == "42.0° E"
+    assert position_text(65.7319, -27.8) == "65° 43.91′ N, 027° 48.00′ W"
+    with pytest.raises(ValueError, match="format='dms'"):
+        latitude_text(65.7319, format="dms")
 
 
 @pytest.mark.parametrize(
@@ -457,9 +459,10 @@ def test_format_latlon_hemisphere_from_sign():
         ("-40.277166666666666", True, "40° 16.63′ S"),
     ],
 )
-def test_format_ddm_on_real_positions(raw, is_lat, expected):
-    """format_ddm prints the real fixture positions in degrees and decimal minutes."""
-    assert format_ddm(_parse_dms(raw), is_lat=is_lat) == expected
+def test_ddm_text_on_real_positions(raw, is_lat, expected):
+    """The real fixture positions print in degrees and decimal minutes."""
+    text = latitude_text if is_lat else longitude_text
+    assert text(_parse_dms(raw)) == expected
 
 
 @pytest.mark.parametrize(
@@ -473,9 +476,9 @@ def test_format_ddm_on_real_positions(raw, is_lat, expected):
         (-0.00001, False, "000° 00.00′ E"),
     ],
 )
-def test_format_ddm_rounding_edges(value, is_lat, expected):
+def test_ddm_text_rounding_edges(value, is_lat, expected):
     """Rounding edges (not data): minutes never read 60.00 and a zero is never S or W."""
-    assert format_ddm(value, is_lat=is_lat) == expected
+    assert (latitude_text if is_lat else longitude_text)(value) == expected
 
 
 def test_find_best_dtype_timedelta_passthrough_beats_name_rules():

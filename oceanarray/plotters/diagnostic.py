@@ -14,6 +14,8 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from oceanarray import _deprecated
+from oceanarray.paths import PathLike
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
 from ..config import labels
@@ -729,24 +731,25 @@ def draw_clock_offset_check(  # noqa: C901
 
 
 def draw_windows(  # noqa: C901
-    nc_path: Path,
-    instr_type: str,
+    nc_path: PathLike,
+    instrument_type: str | None = None,
     hours: int = 6,
     show_qc: bool = True,
     vlines: list | None = None,
-    stage1_nc: Path | None = None,
+    stage1_nc: PathLike | None = None,
     panels: list | None = None,
     *,
     width_in: float = report_tokens.W_FULL,
     title: str | None = None,
+    instr_type: str | None = None,
 ) -> plt.Figure | None:
     """Draw the combined start + end window figure: (nrows × 2) — left = first N h, right = last N h.
 
     Parameters
     ----------
-    nc_path : Path
+    nc_path : str or os.PathLike
         Path to the processed (stage2 or stage3) NetCDF file.
-    instr_type : str
+    instrument_type : str
         Instrument type string (used in the figure title).
     hours : int
         Width of each window in hours (default 6).
@@ -758,7 +761,7 @@ def draw_windows(  # noqa: C901
         Lines are only drawn when they fall inside the plotted window.
         Labels appear as small rotated text at the top of the **first row** only
         to avoid excessive clutter.
-    stage1_nc : Path, optional
+    stage1_nc : str or os.PathLike, optional
         Path to the stage1 NC file.  When provided, the raw stage1 data is
         plotted as a light-grey background trace in each window panel so the
         full pre/post-deployment record is visible (bench → deployment in the
@@ -775,6 +778,8 @@ def draw_windows(  # noqa: C901
         Figure width (inches), the report slot; default the full content width.
     title : str or None, optional
         The figure title (the page's ``"{Type} {serial} · {depth} m"``).
+    instr_type : str, optional
+        Deprecated name of *instrument_type*; removed in 0.8.0.
 
     Returns
     -------
@@ -782,6 +787,12 @@ def draw_windows(  # noqa: C901
         Figure, or None if the dataset is too short to show windows.
 
     """
+    instrument_type = _deprecated.resolve_keyword(
+        "oceanarray.plotters.diagnostic.draw_windows(instr_type=)",
+        instrument_type,
+        instr_type,
+        required="instrument_type",
+    )
     import matplotlib.pyplot as plt
     import xarray as xr
     from matplotlib.gridspec import GridSpec
@@ -797,6 +808,7 @@ def draw_windows(  # noqa: C901
     start_mask1: np.ndarray | None = None
     end_mask1: np.ndarray | None = None
     if stage1_nc is not None:
+        stage1_nc = Path(stage1_nc)
         try:
             ds1 = xr.open_dataset(stage1_nc, decode_timedelta=False).load()
             time1 = ds1["time"].values
@@ -1033,7 +1045,7 @@ def draw_windows(  # noqa: C901
 
         figure_title(
             fig,
-            f"{title or f'{instr_type.title()} {serial_text(ds)}'} · start and end of the record",
+            f"{title or f'{instrument_type.title()} {serial_text(ds)}'} · start and end of the record",
         )
         return fig
     finally:
@@ -1043,7 +1055,7 @@ def draw_windows(  # noqa: C901
 
 
 def draw_data_histogram(  # noqa: C901
-    nc_path: Path,
+    nc_path: PathLike,
     *,
     width_in: float = report_tokens.W_FULL,
     rule: dict | None = None,
@@ -1055,7 +1067,7 @@ def draw_data_histogram(  # noqa: C901
 
     Parameters
     ----------
-    nc_path : Path
+    nc_path : str or os.PathLike
         Path to a stage-3 NetCDF file.
     width_in : float, optional
         Figure width (inches), the report slot; default the full content width.

@@ -15,7 +15,7 @@ import xarray as xr
 
 from oceanarray import _deprecated
 from oceanarray.config import parameters as params
-from oceanarray.originator_flags import MAPPED_SUFFIX, dictionary
+from oceanarray.originator_flags import MAPPED_SUFFIX, flag_translation
 
 log = logging.getLogger(__name__)
 
@@ -28,7 +28,7 @@ def _translate(
 ) -> tuple[np.ndarray, list[tuple[int, str, int | None]], dict[int, int]]:
     """Translate an originator flag variable to our flags; return ``(flags, entries, counts)``."""
     raw = np.asarray(flag_var.values)
-    entries = dictionary(flag_var)
+    entries = flag_translation(flag_var)
     lut = {num: ours for num, _, ours in entries if ours is not None}
     out = np.zeros(raw.shape, dtype=np.int8)
     numbers, n = np.unique(raw, return_counts=True)
@@ -105,12 +105,13 @@ def _add_mapped(ds: xr.Dataset, *, label: str = "") -> tuple[xr.Dataset, str | N
     return ds, note
 
 
-#: Released names now private: each still imports, warning, until 0.8.0.
+#: Released names now private or renamed: each still imports, warning, until 0.8.0.
 __getattr__ = _deprecated.moved_names(
     __name__,
     {
         "translate": lambda: _translate,
         "add_mapped": lambda: _add_mapped,
         "entries_text": lambda: _entries_text,
+        "dictionary": lambda: flag_translation,
     },
 )

@@ -101,7 +101,7 @@ as written. The keys are exactly those above; any other key is an error. In Pyth
    paths.mooring_paths()             # every mooring YAML, sorted
 
    # the standard structure under one folder: yamls/, raw/, proc/, reports/, exports/
-   paths = oa.Paths.standard("/data/OSNAP")
+   paths = oa.Paths.from_root("/data/OSNAP")
 
    # or each folder given, and one mooring with its own raw folder
    paths = oa.Paths(yaml_dir="config/moorings", raw_dir="/data/raw", proc_dir="/data/proc")

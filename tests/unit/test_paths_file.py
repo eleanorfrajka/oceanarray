@@ -75,8 +75,8 @@ def test_a_yaml_from_the_paths_file_loads(project):
 
 
 def test_standard_structure_under_one_root(tmp_path):
-    """``Paths.standard`` puts each folder under one root; no caldip folder."""
-    paths = Paths.standard(tmp_path)
+    """``Paths.from_root`` puts each folder under one root; no caldip folder."""
+    paths = Paths.from_root(tmp_path)
     assert paths.yaml_dir == tmp_path / "yamls"
     assert paths.raw_dir == tmp_path / "raw"
     assert paths.proc_dir == tmp_path / "proc"
@@ -102,7 +102,7 @@ def test_home_folder_is_expanded(tmp_path, monkeypatch):
     (tmp_path / "paths.yaml").write_text("raw_dir: ~/raw\n", encoding="utf-8")
     assert Paths.from_file(tmp_path / "paths.yaml").raw_dir == tmp_path / "raw"
     assert Paths(proc_dir="~/proc").proc_dir == tmp_path / "proc"
-    assert Paths.standard("~").yaml_dir == tmp_path / "yamls"
+    assert Paths.from_root("~").yaml_dir == tmp_path / "yamls"
 
 
 def test_unknown_key_names_the_allowed_keys(project):
@@ -186,7 +186,7 @@ def test_yaml_in_the_old_proc_folder_is_found_with_a_deprecation_warning(tmp_pat
     message = re.escape(
         _deprecated.message("a mooring YAML inside proc_dir/<mooring_name>/")
     )
-    for paths in (Paths.standard(tmp_path), Paths(proc_dir=tmp_path / "proc")):
+    for paths in (Paths.from_root(tmp_path), Paths(proc_dir=tmp_path / "proc")):
         with pytest.warns(DeprecationWarning, match=message) as record:
             found = paths.mooring_path("dune2_1_2026")
         assert found == old

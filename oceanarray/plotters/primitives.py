@@ -80,10 +80,10 @@ def figure_title(fig: Any, text: str, **kwargs: Any) -> Any:
 def pcolormesh_panel(
     fig: Any,
     ax: Any,
-    data: np.ndarray,
-    time: np.ndarray,
-    pressure: np.ndarray,
-    title: str,
+    values: np.ndarray | None = None,
+    time: np.ndarray | None = None,
+    pressure: np.ndarray | None = None,
+    title: str | None = None,
     units: str = "",
     cmap: str = "RdYlBu_r",
     style: str = "pcolormesh",
@@ -96,6 +96,8 @@ def pcolormesh_panel(
     edges: tuple[np.ndarray, np.ndarray] | None = None,
     cax: Any = None,
     extend: str = "neither",
+    *,
+    data: np.ndarray | None = None,
 ) -> Any:
     """Draw one (pressure × time) field on *ax* with a discrete colorbar and inverted pressure axis.
 
@@ -103,7 +105,7 @@ def pcolormesh_panel(
     ----------
     fig, ax : matplotlib.figure.Figure, matplotlib.axes.Axes
         Target figure and axes.
-    data : numpy.ndarray
+    values : numpy.ndarray
         Field on ``(pressure, time)``.
     time : numpy.ndarray
         Time coordinate.
@@ -118,7 +120,7 @@ def pcolormesh_panel(
     style : {"pcolormesh", "contourf"}, optional
         Drawing style.
     vmin, vmax : float, optional
-        Colour limits; default percentiles of *data*.
+        Color limits; default percentiles of *values*.
     n : int, optional
         Target number of colorbar levels.
     cb_label : str, optional
@@ -134,23 +136,37 @@ def pcolormesh_panel(
         Pre-placed colorbar axes (:func:`section_layout`); default taken from *ax*.
     extend : {"neither", "both", "min", "max"}, optional
         Colorbar ends for values beyond the limits.
+    data : numpy.ndarray, optional
+        Deprecated name of *values*; removed in 0.8.0.
 
     Returns
     -------
     matplotlib.collections.Collection
         The pcolormesh / contourf artist.
     """
-    bounds, norm = colorbars.colorbar_norm(data, vmin=vmin, vmax=vmax, n=n)
+    values = _deprecated.resolve_keyword(
+        "oceanarray.plotters.primitives.pcolormesh_panel(data=)",
+        values,
+        data,
+        required="values",
+    )
+    if time is None or pressure is None or title is None:
+        raise TypeError(
+            "pcolormesh_panel() missing required argument: time, pressure or title"
+        )
+    bounds, norm = colorbars.colorbar_norm(values, vmin=vmin, vmax=vmax, n=n)
     if extend != "neither":
         norm = mcolors.BoundaryNorm(bounds, ncolors=256, extend=extend)
     if style == "contourf":
-        pc = ax.contourf(time, pressure, data, levels=bounds, cmap=cmap, extend="both")
+        pc = ax.contourf(
+            time, pressure, values, levels=bounds, cmap=cmap, extend="both"
+        )
     else:
         x, y = edges if edges is not None else (time, pressure)
         pc = ax.pcolormesh(
             x,
             y,
-            data,
+            values,
             shading="flat" if edges is not None else "nearest",
             cmap=cmap,
             norm=norm,
@@ -861,15 +877,20 @@ def instrument_marks(ax: Any, pressures: Sequence[float], color: str = "0.15") -
     )
 
 
+def _colorbar_norm(
+    data: np.ndarray | None = None, **kwargs: Any
+) -> tuple[np.ndarray, mcolors.BoundaryNorm]:
+    """Return :func:`.colorbars.colorbar_norm` of *data*, as 0.6.2's ``colorbar_norm`` took it."""
+    return colorbars.colorbar_norm(data, **kwargs)
+
+
 #: Released names now private or moved to :mod:`.colorbars` and :mod:`.ticks`: each still imports, warning, until 0.8.0.
 __getattr__ = _deprecated.moved_names(
     __name__,
     {
         "SectionScale": lambda: _SectionScale,
         "nice_colorbar_ticks": lambda: nice_ticks,
+        "colorbar_norm": lambda: _colorbar_norm,
     },
-    moved=dict.fromkeys(
-        ("colorbar_norm", "nice_colorbar_bounds", "unit_colorbar"),
-        colorbars,
-    ),
+    moved=dict.fromkeys(("nice_colorbar_bounds", "unit_colorbar"), colorbars),
 )

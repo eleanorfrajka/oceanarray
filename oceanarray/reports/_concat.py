@@ -42,7 +42,7 @@ from ._html_helpers import (
     _parse_dt,
     doi_link,
     duration_cells,
-    format_durations,
+    durations_text,
     span_seconds,
 )
 from ._navs import function_abbr, function_word
@@ -513,11 +513,9 @@ def _spread_km(lats: np.ndarray, lons: np.ndarray) -> float:
 
 def _ddm(value: float, *, is_lat: bool) -> str:
     """Return degrees and decimal minutes, or ``—`` when not finite."""
-    return (
-        location.format_ddm(value, is_lat=is_lat)
-        if np.isfinite(value)
-        else _masthead.MISSING
-    )
+    if not np.isfinite(value):
+        return _masthead.MISSING
+    return (location.latitude_text if is_lat else location.longitude_text)(value)
 
 
 def _masthead_facts(ds: Any, stack_path: Path) -> list:
@@ -539,7 +537,7 @@ def _masthead_facts(ds: Any, stack_path: Path) -> list:
         f("Site", ds.attrs.get("site_name")),
         f("Deployments", ds.sizes["DEPLOYMENT"]),
         f("Span", f"{_format_dt(start, '%Y-%m-%d')} → {_format_dt(end, '%Y-%m-%d')}"),
-        f("Duration", format_durations([span_seconds(start, end)])[0]),
+        f("Duration", durations_text([span_seconds(start, end)])[0]),
         f(
             "Latitude",
             _ddm(
@@ -562,7 +560,7 @@ def _masthead_facts(ds: Any, stack_path: Path) -> list:
         f("Water depth", depth_range, "m"),
         f(
             "Instruments (avg)",
-            _masthead.format_instrument_counts(
+            _masthead.instrument_counts_text(
                 ({"instrument": t} for _, t in _physical_instruments(ds)),
                 per=ds.sizes["DEPLOYMENT"],
             ),
@@ -1127,7 +1125,7 @@ def generate_concat_page(
             ds["depth_family"].values[order].astype(str) == "adcp",
         )
         # Roses and the flag figure: three bins per ADCP (adcp_bins).
-        three = shown_depths(ds, bins="three")
+        three = shown_depths(ds, which_bins="three")
         depth_view = _depth_view(view)
         # Position and θ for the T-S figures, derived once for the page.
         derived = derived_fields(view)

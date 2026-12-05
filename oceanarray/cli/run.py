@@ -142,7 +142,7 @@ def _run_one(args: argparse.Namespace, location: Path) -> int:
             mooring_path,
             paths,
             serials=serials,
-            sig_level=args.sig_level,
+            sigma_levels=args.sig_level,
             force=args.force,
             skip_existing=args.skip_existing,
         )

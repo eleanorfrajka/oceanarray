@@ -133,7 +133,9 @@ def test_imported_aquadopp_report_builds_without_panel_crash(tmp_path):
     assert process("cf7", [1, 2, 3], proc_dir=proc, raw_dir=raw, force=True)
     mooring_path = proc / "cf7" / "cf7.mooring.yaml"
     summary = report(
-        mooring_path, _paths(mooring_path), instruments=True, stack=False, grid=False
+        mooring_path,
+        _paths(mooring_path),
+        pages=["instruments"],
     )
     mooring_dir = mooring_path.parent
     assert Path(summary).exists()
@@ -164,7 +166,9 @@ def test_imported_rodb_report_labels_current_meter(tmp_path):
     assert process("rtwb1_01_2014", [1, 2, 3], proc_dir=proc, raw_dir=raw, force=True)
     mooring_path = proc / "rtwb1_01_2014" / "rtwb1_01_2014.mooring.yaml"
     summary = report(
-        mooring_path, _paths(mooring_path), instruments=True, stack=False, grid=False
+        mooring_path,
+        _paths(mooring_path),
+        pages=["instruments"],
     )
     html = Path(summary).read_text(encoding="utf-8")
     assert "Current meter" in html
@@ -927,6 +931,20 @@ def test_three_adcp_bins_per_deployment_and_none_above_the_surface(cf1_site, tmp
     assert not re.search(r"at -\d+ m|· -\d+ m|bin -\d+ m", html)
 
 
+def test_shown_depths_bins_warns_and_picks_the_same_depths(cf1_site):
+    """shown_depths(bins=) on the CF1 site warns once and keeps what which_bins= keeps."""
+    from oceanarray import _deprecated
+    from oceanarray.pipeline.concat import concat, shown_depths
+
+    site = concat(cf1_site, name="cf1")
+    key = "oceanarray.pipeline.concat.shown_depths(bins=)"
+    with pytest.warns(DeprecationWarning, match=re.escape(_deprecated.message(key))):
+        old = shown_depths(site, bins="three")
+    new = shown_depths(site, which_bins="three")
+    np.testing.assert_array_equal(old, new)
+    assert new.sum() < shown_depths(site).sum()
+
+
 def test_the_flag_strip_shows_each_adcp_once(cf1_site):
     """Two deployments of one ADCP: one panel at its head, pressure once, half-height bars."""
     import matplotlib.pyplot as plt
@@ -936,7 +954,7 @@ def test_the_flag_strip_shows_each_adcp_once(cf1_site):
     from oceanarray.reports._qcflags import instrument_labels
 
     site = concat(cf1_site, name="cf1")
-    shown = select_depths(site, shown_depths(site, bins="three"))
+    shown = select_depths(site, shown_depths(site, which_bins="three"))
     # CF1's flags are all good: mark one step suspect, pressure at the head and
     # every bin (as a pressure test flags each), east velocity at one bin.
     family = shown["depth_family"].values.astype(str)

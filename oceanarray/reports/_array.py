@@ -518,8 +518,7 @@ def _array_map_payload(rows: list[dict[str, Any]]) -> tuple[str, str, str]:
         # Per-marker info HTML is pre-escaped here, then embedded via safe_json.
         info = [
             f"<strong>{escape(r['mooring'])}</strong>",
-            f"{location.format_ddm(r['lat'], is_lat=True)}, "
-            f"{location.format_ddm(r['lon'], is_lat=False)}",
+            location.position_text(r["lat"], r["lon"]),
         ]
         if r.get("waterdepth") is not None:
             info.append(f"{r['waterdepth']:.0f} m")
@@ -630,8 +629,7 @@ def _mooring_row(
         "lat": lat,
         "lon": lon,
         "position": (
-            f"{location.format_ddm(lat, is_lat=True)}, "
-            f"{location.format_ddm(lon, is_lat=False)}"
+            location.position_text(lat, lon)
             if lat is not None and lon is not None
             else _masthead.MISSING
         ),

@@ -166,7 +166,14 @@ def test_verbose_prints_each_stage_file(folder, monkeypatch, capsys):
 
 def test_report_dry_run_honours_only_and_cruise_table(folder, capsys):
     """The dry run lists only the --only instrument pages, and the recovery table when asked."""
-    argv = ["report", str(folder), "--instruments", "--cruise-table", "--dry-run"]
+    argv = [
+        "report",
+        str(folder),
+        "--pages",
+        "instruments",
+        "--cruise-table",
+        "--dry-run",
+    ]
     assert _cli([*argv, "--only", "2941"]) == 0
     out = capsys.readouterr().out
     assert f"{_NAME}_2941_report.html" in out

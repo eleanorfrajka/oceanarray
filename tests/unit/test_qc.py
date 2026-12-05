@@ -403,7 +403,7 @@ def test_derive_oxygen_saturation_unknown_units_raises():
 
 
 # ---------------------------------------------------------------------------
-# The packaged originator flag vocabulary (config/flag_meanings.yaml)
+# The packaged originator flag-meaning table (config/flag_meanings.yaml)
 # ---------------------------------------------------------------------------
 
 
@@ -411,7 +411,7 @@ def test_packaged_flag_meanings_translate_to_valid_flags():
     """Every word in the shipped table maps to a flag an originator word may set."""
     from oceanarray import originator_flags
 
-    meanings, _ = originator_flags.vocabulary()
+    meanings, _ = originator_flags.flag_meaning_table()
     assert meanings
     for word, flag in meanings.items():
         assert flag in params.QC_FLAG_VALUES, word

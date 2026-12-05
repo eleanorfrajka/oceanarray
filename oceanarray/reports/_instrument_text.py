@@ -284,7 +284,7 @@ def _translation_words(ds: Any) -> list[str]:
     for name in ds.data_vars:
         if not str(name).endswith("_qc_originator"):
             continue
-        for num, word, ours in originator_flags.dictionary(ds[name]):
+        for num, word, ours in originator_flags.flag_translation(ds[name]):
             used = int(np.sum(np.asarray(ds[name].values) == num))
             if not used:
                 continue

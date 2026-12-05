@@ -28,10 +28,10 @@ def cmd_plot(args: argparse.Namespace) -> int:
 
     folder = _folder(_mooring_location(args))
 
-    save_path = None
+    out_path = None
     if args.output:
         out_dir = Path(args.output_dir) if args.output_dir else folder
-        save_path = out_dir / args.output
+        out_path = out_dir / args.output
 
     try:
         draw_mooring_timeseries(
@@ -42,15 +42,15 @@ def cmd_plot(args: argparse.Namespace) -> int:
             markersize=args.markersize,
             colormap=args.colormap,
             downsample_seconds=args.downsample,
-            save_path=save_path,
-            show=args.show or save_path is None,
+            out_path=out_path,
+            show=args.show or out_path is None,
         )
     except (FileNotFoundError, ValueError) as e:
         print(f"ERROR: {e}")
         return 1
 
-    if save_path:
-        print(f"Saved: {save_path}")
+    if out_path:
+        print(f"Saved: {out_path}")
     return 0
 
 

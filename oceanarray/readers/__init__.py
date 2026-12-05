@@ -11,21 +11,22 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
+from oceanarray import _deprecated
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError, ReaderError
 from oceanarray.paths import PathLike
 from oceanarray.readers import nortek
 from oceanarray.readers.netcdf import read_netcdf
-from oceanarray.readers.nortek import load_nortek_csv
+from oceanarray.readers.nortek import read_nortek_csv
 from oceanarray.readers.oceansites import read_oceansites
 from oceanarray.readers.rodb import read_rodb, read_rodb_bins
 
 log = logging.getLogger(__name__)
 
 __all__ = [
-    "load_nortek_csv",
     "read",
     "read_netcdf",
+    "read_nortek_csv",
     "read_oceansites",
     "read_rodb",
     "read_rodb_bins",
@@ -105,7 +106,7 @@ def _dispatch(file_type: str, path: str, header_path: str | None = None) -> xr.D
             DeprecationWarning,
             stacklevel=5,
         )
-        ds = load_nortek_csv(path, header_file=header_path)
+        ds = read_nortek_csv(path, header_file=header_path)
         coord_system = ds.attrs.get("coordinate_system")
         if coord_system is None:
             log.warning(
@@ -265,3 +266,9 @@ def read(path: PathLike, *, file_type: str | None = None) -> xr.Dataset:
             header_path = str(hdr)
 
     return _read_typed(file_type, str(path), header_path)
+
+
+#: Released names renamed in 0.7: each still imports, warning, until 0.8.0.
+__getattr__ = _deprecated.moved_names(
+    __name__, {"load_nortek_csv": lambda: nortek._read_old_nortek_csv}
+)

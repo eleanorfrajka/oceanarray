@@ -271,7 +271,7 @@ def _level_colormap() -> mcolors.Colormap:
 def draw_spectrum(  # noqa: C901
     da_temp: xr.DataArray,
     dt_seconds: float,
-    lat: float = 0.0,
+    latitude: float | None = None,
     hf_segment_days: float = 7.0,
     hf_x_max_days: float = 2.0,
     *,
@@ -279,6 +279,7 @@ def draw_spectrum(  # noqa: C901
     lf_segment_days: float = 14.0,
     levels: Sequence[int] | None = None,
     markers: Sequence[tuple[str, float]] = (),
+    lat: float | None = None,
 ) -> plt.Figure | None:
     """Two-panel Welch spectrum of gridded temperature at a few levels.
 
@@ -297,8 +298,8 @@ def draw_spectrum(  # noqa: C901
         Gridded temperature with dimensions ``pressure`` and ``time``.
     dt_seconds : float
         Uniform time step of the grid in seconds.
-    lat : float, optional
-        Mooring latitude in decimal degrees, for the inertial period; 0 omits it.
+    latitude : float, optional
+        Mooring latitude in decimal degrees, for the inertial period; None or 0 omits it.
     hf_segment_days : float, optional
         Window length of the right panel in days (default 7).
     hf_x_max_days : float, optional
@@ -313,12 +314,17 @@ def draw_spectrum(  # noqa: C901
         :func:`oceanarray.analysis.spectral.select_levels` on all grid levels.
     markers : sequence of (str, float), optional
         Extra ``(label, period in days)`` markers.
+    lat : float, optional
+        Deprecated name of *latitude*; removed in 0.8.0.
 
     Returns
     -------
     matplotlib.figure.Figure or None
         None when no level has enough values.
     """
+    latitude = _deprecated.resolve_keyword(
+        "oceanarray.plotters.spectrum.draw_spectrum(lat=)", latitude, lat
+    )
     from matplotlib.ticker import NullLocator
 
     from oceanarray.analysis.spectral import (
@@ -365,7 +371,7 @@ def draw_spectrum(  # noqa: C901
     if freq_lf is None or not psds_lf:
         return None
 
-    all_markers = spectrum_markers(lat if lat else None, markers)
+    all_markers = spectrum_markers(latitude or None, markers)
     cmap = _level_colormap()
     lo_p, hi_p = min(p_lf), max(p_lf)
     if lo_p == hi_p:
@@ -631,11 +637,12 @@ def draw_wavelet(
 
 def draw_grid_rotary_spectrum(  # noqa: C901
     ds: xr.Dataset,
-    lat: float = 0.0,
+    latitude: float | None = None,
     *,
     width_in: float = report_tokens.W_FULL,
     levels: Sequence[int] | None = None,
     markers: Sequence[tuple[str, float]] = (),
+    lat: float | None = None,
 ) -> plt.Figure | None:
     """Two-panel rotary velocity spectrum for the grid report; return a Figure.
 
@@ -655,7 +662,7 @@ def draw_grid_rotary_spectrum(  # noqa: C901
     ds : xr.Dataset
         Gridded dataset with ``east_velocity`` and ``north_velocity`` on
         ``(time, pressure)`` dimensions.
-    lat : float
+    latitude : float, optional
         Mooring latitude (degrees, positive north) used for the inertial period marker.
     width_in : float, optional
         Figure width (inches), the report slot; default the full content width.
@@ -663,6 +670,8 @@ def draw_grid_rotary_spectrum(  # noqa: C901
         Pressure-level indices to draw (the page's choice).
     markers : sequence of (str, float), optional
         Extra ``(label, period in days)`` markers.
+    lat : float, optional
+        Deprecated name of *latitude*; removed in 0.8.0.
 
     Returns
     -------
@@ -670,6 +679,9 @@ def draw_grid_rotary_spectrum(  # noqa: C901
         Figure, or None if insufficient velocity data.
 
     """
+    latitude = _deprecated.resolve_keyword(
+        "oceanarray.plotters.spectrum.draw_grid_rotary_spectrum(lat=)", latitude, lat
+    )
     from matplotlib.lines import Line2D
     from matplotlib.transforms import blended_transform_factory
 
@@ -785,7 +797,7 @@ def draw_grid_rotary_spectrum(  # noqa: C901
                     _rb[_i] = (_ccw_m - _cw_m) / _d
         r_banded_list.append(_rb)
 
-    markers = spectrum_markers(lat if lat else None, markers)
+    markers = spectrum_markers(latitude or None, markers)
 
     p_arr = np.array(press_plotted)
     p_min, p_max = p_arr.min(), p_arr.max()

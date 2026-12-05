@@ -1,4 +1,4 @@
-"""The originator flag vocabulary: an originator's flag words and our flags.
+"""The originator flag-meaning table: an originator's flag words and our flags.
 
 A sample's number only finds its ``flag_meanings`` word, and the word gives our flag
 (``config/flag_meanings.yaml``), so two originators' 3s are never confused.
@@ -24,8 +24,8 @@ MAPPED_SUFFIX = "_qc_originator_mapped"
 
 
 @cache
-def vocabulary() -> tuple[dict[str, int], frozenset[str]]:
-    """Return the meaning vocabulary: word -> our flag, and the unmapped words.
+def flag_meaning_table() -> tuple[dict[str, int], frozenset[str]]:
+    """Return the flag-meaning table: word -> our flag, and the unmapped words.
 
     Returns
     -------
@@ -55,7 +55,7 @@ def vocabulary() -> tuple[dict[str, int], frozenset[str]]:
     return meanings, unmapped
 
 
-def dictionary(flag_var: xr.DataArray) -> list[tuple[int, str, int | None]]:
+def flag_translation(flag_var: xr.DataArray) -> list[tuple[int, str, int | None]]:
     """Return the translation of one originator flag variable, entry by entry.
 
     Parameters
@@ -67,12 +67,12 @@ def dictionary(flag_var: xr.DataArray) -> list[tuple[int, str, int | None]]:
     -------
     list of (int, str, int or None)
         ``(originator number, its word, our flag)`` for each of the file's flag
-        values; our flag is None for a word not in the vocabulary or listed as
+        values; our flag is None for a word not in the table or listed as
         unmapped. Empty when the attributes are missing or their counts differ.
     """
     values = np.atleast_1d(np.asarray(flag_var.attrs.get("flag_values", [])))
     words = str(flag_var.attrs.get("flag_meanings", "")).lower().split()
     if values.size == 0 or len(words) != values.size:
         return []
-    meanings, _ = vocabulary()
+    meanings, _ = flag_meaning_table()
     return [(int(v), w, meanings.get(w)) for v, w in zip(values, words, strict=True)]

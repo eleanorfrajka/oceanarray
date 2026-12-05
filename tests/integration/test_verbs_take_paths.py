@@ -241,7 +241,7 @@ def test_run_and_process_in_an_own_layout_and_the_standard_one(tmp_path):
         proc_dir=tmp_path / "own" / "processed",
         report_dir=tmp_path / "own" / "pages",
     )
-    standard = oa.Paths.standard(tmp_path / "standard")
+    standard = oa.Paths.from_root(tmp_path / "standard")
     shutil.copytree(_RAW / _NAME, standard.raw_mooring_dir(_NAME))
     standard.yaml_dir.mkdir(parents=True)
     shutil.copy(mooring_path, standard.mooring_path(_NAME))
@@ -265,7 +265,7 @@ def test_run_and_process_in_an_own_layout_and_the_standard_one(tmp_path):
 
 
 # ── report ──────────────────────────────────────────────────────────────────
-_PAGES = {"stack": False, "grid": False, "instruments": False, "force": True}
+_PAGES = {"pages": [], "force": True}
 
 #: (deprecation key, the old call on the YAML and a scratch folder, the new Paths)
 _REPORT = [

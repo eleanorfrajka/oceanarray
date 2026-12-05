@@ -18,7 +18,7 @@ import numpy as np
 import xarray as xr
 from matplotlib.collections import LineCollection
 
-from oceanarray import mask_rules, paths
+from oceanarray import _deprecated, mask_rules, paths
 from oceanarray.config import labels
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import unit_label, warn_if_not_canonical
@@ -61,8 +61,10 @@ _KM = unit_label("km")
 def progressive_vector(
     east_2d: np.ndarray,
     north_2d: np.ndarray,
-    dt_s: np.ndarray,
-    pressure: np.ndarray,
+    dt_seconds: np.ndarray | None = None,
+    pressure: np.ndarray | None = None,
+    *,
+    dt_s: np.ndarray | None = None,
 ) -> list[tuple[float, np.ndarray, np.ndarray]]:
     """Compute pseudo-Lagrangian progressive-vector trajectories by pressure level.
 
@@ -78,10 +80,12 @@ def progressive_vector(
     north_2d : np.ndarray
         North velocity array, shape ``(n_time, n_pressure)`` in m s⁻¹.
         NaN is treated as zero for the integration step in which it occurs.
-    dt_s : np.ndarray
+    dt_seconds : np.ndarray
         1-D array of time-step sizes in seconds, length ``n_time - 1``.
     pressure : np.ndarray
         1-D pressure array of length ``n_pressure`` in dbar.
+    dt_s : np.ndarray, optional
+        Deprecated name of *dt_seconds*; removed in 0.8.0.
 
     Returns
     -------
@@ -92,6 +96,14 @@ def progressive_vector(
         displacement in km, length ``n_time``.
 
     """
+    dt_seconds = _deprecated.resolve_keyword(
+        "oceanarray.plotters.current.progressive_vector(dt_s=)",
+        dt_seconds,
+        dt_s,
+        required="dt_seconds",
+    )
+    if pressure is None:
+        raise TypeError("progressive_vector() missing required argument: 'pressure'")
     trajs: list[tuple[float, np.ndarray, np.ndarray]] = []
     for k, p_val in enumerate(pressure):
         e_col = east_2d[:, k]
@@ -100,8 +112,8 @@ def progressive_vector(
             continue
         u = np.nan_to_num(e_col, nan=0.0)
         v = np.nan_to_num(n_col, nan=0.0)
-        x = np.concatenate([[0.0], np.cumsum(u[:-1] * dt_s)]) / 1000.0
-        y = np.concatenate([[0.0], np.cumsum(v[:-1] * dt_s)]) / 1000.0
+        x = np.concatenate([[0.0], np.cumsum(u[:-1] * dt_seconds)]) / 1000.0
+        y = np.concatenate([[0.0], np.cumsum(v[:-1] * dt_seconds)]) / 1000.0
         trajs.append((float(p_val), x, y))
     return trajs
 
@@ -904,9 +916,10 @@ def draw_instrument_rose(
 
 def draw_rose_grid(  # noqa: C901
     ds: xr.Dataset,
-    serial_list: list,
+    serials: list | None = None,
     *,
     width_in: float = report_tokens.W_FULL,
+    serial_list: list | None = None,
 ) -> tuple[plt.Figure, int] | None:
     """Draw current roses (up to 4 per row) for the instruments with ENU velocity data.
 
@@ -917,10 +930,12 @@ def draw_rose_grid(  # noqa: C901
     ----------
     ds : xr.Dataset
         Stack dataset with ``east_velocity`` and ``north_velocity``.
-    serial_list : list
+    serials : list
         Serial numbers corresponding to the instrument axis of the velocity arrays.
     width_in : float, optional
         Figure width (inches), the report slot; default the full content width.
+    serial_list : list, optional
+        Deprecated name of *serials*; removed in 0.8.0.
 
     Returns
     -------
@@ -928,6 +943,12 @@ def draw_rose_grid(  # noqa: C901
         Figure and the number of rose panels rendered, or None if no velocity data.
 
     """
+    serials = _deprecated.resolve_keyword(
+        "oceanarray.plotters.current.draw_rose_grid(serial_list=)",
+        serials,
+        serial_list,
+        required="serials",
+    )
     if "east_velocity" not in ds.data_vars or "north_velocity" not in ds.data_vars:
         return None
 
@@ -947,7 +968,7 @@ def draw_rose_grid(  # noqa: C901
         else ("instrument" if "instrument" in ds else None)
     )
     instr_type_vals = ds[_type_var].values if _type_var is not None else None
-    _all_cand = [i for i in range(len(serial_list)) if i < len(has_vel) and has_vel[i]]
+    _all_cand = [i for i in range(len(serials)) if i < len(has_vel) and has_vel[i]]
 
     aqd_idx: list[int] = []
     if instr_type_vals is not None:
@@ -960,7 +981,7 @@ def draw_rose_grid(  # noqa: C901
         adcp_by_serial: dict[str, list[int]] = defaultdict(list)
         for i in _all_cand:
             if str(instr_type_vals[i]).upper() == "ADCP":
-                ser = paths.adcp_parent_serial(str(serial_list[i]))
+                ser = paths.adcp_parent_serial(str(serials[i]))
                 adcp_by_serial[ser].append(i)
 
         _ADCP_PCTS = [0, 33, 67, 100]
@@ -985,7 +1006,7 @@ def draw_rose_grid(  # noqa: C901
     depths = helpers.nominal_depths(ds)
     roses = []
     for instr_i in aqd_idx:
-        serial = serial_list[instr_i] if instr_i < len(serial_list) else "?"
+        serial = serials[instr_i] if instr_i < len(serials) else "?"
         depth = depths[instr_i] if depths is not None else np.nan
         title = f"{serial} · {depth:.0f} m" if np.isfinite(depth) else str(serial)
         roses.append((east_all[:, instr_i], north_all[:, instr_i], title))

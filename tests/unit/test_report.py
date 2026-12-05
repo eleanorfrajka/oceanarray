@@ -195,12 +195,12 @@ class TestHtmlHelpers:
         assert _format_duration(s, s + timedelta(days=669, hours=2)) == "1.8 years"
 
     def test_one_unit_for_a_table(self):
-        from oceanarray.reports._html_helpers import format_durations
+        from oceanarray.reports._html_helpers import durations_text
 
         day = 86400.0
-        assert format_durations([10 * day, 400 * day]) == ["0.0 years", "1.1 years"]
-        assert format_durations([10 * day, 40 * day]) == ["0.3 months", "1.3 months"]
-        assert format_durations([10 * day, None]) == ["10.0 days", "—"]
+        assert durations_text([10 * day, 400 * day]) == ["0.0 years", "1.1 years"]
+        assert durations_text([10 * day, 40 * day]) == ["0.3 months", "1.3 months"]
+        assert durations_text([10 * day, None]) == ["10.0 days", "—"]
 
     def test_duration_negative_span_is_dash(self):
         from datetime import datetime
@@ -886,7 +886,12 @@ def test_grid_page_overflow_off_by_default_and_on_by_config(tmp_path, dune2_page
     paths = Paths().with_mooring(
         "dune2_1_2026", proc_dir=off, report_dir=off / "report"
     )
-    report(yml, paths, instruments=False, stack=False, grid=True, force=True)
+    report(
+        yml,
+        paths,
+        pages=["grid"],
+        force=True,
+    )
     html_off = (off / grid).read_text(encoding="utf-8")
     assert "Overflow</h2>" not in html_off  # the section is absent
     # ...and it is not named in the not-applicable footer (it was not asked for).

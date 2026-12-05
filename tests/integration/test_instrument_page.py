@@ -86,7 +86,7 @@ def pages(tmp_path_factory) -> dict[str, tuple[str, xr.Dataset]]:
         )
         report = tmp / "report" / name
         MooringReport(proc_dir=str(tmp / "proc")).generate(
-            name, force=True, outdir=str(report), instruments=True
+            name, force=True, out_dir=str(report), instruments=True
         )
         page = report / "instrument" / f"{name}_{inst['serial']}_report.html"
         stage3 = proc / inst["instrument"] / f"{name}_{inst['serial']}_stage3.nc"

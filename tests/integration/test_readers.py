@@ -17,7 +17,7 @@ from oceanarray.readers.nortek import (
     _add_nortek_csv_attributes,
     _canonical_nortek_var_name,
     _parse_nortek_csv_columns,
-    load_nortek_csv,
+    read_nortek_csv,
 )
 
 # ---------------------------------------------------------------------------
@@ -62,17 +62,17 @@ def _write_nortek_csv(path: Path, n: int = 5) -> Path:
 
 
 # ---------------------------------------------------------------------------
-# load_nortek_csv
+# read_nortek_csv
 # ---------------------------------------------------------------------------
 
 
-class TestLoadNortekCsv:
-    """Tests for load_nortek_csv with synthetic Nortek-format CSV files."""
+class TestReadNortekCsv:
+    """Tests for read_nortek_csv with synthetic Nortek-format CSV files."""
 
     @pytest.fixture(autouse=True)
     def csv_dataset(self, tmp_path):
         path = _write_nortek_csv(tmp_path / "Average Velocity DF3.csv")
-        self._ds = load_nortek_csv(path)
+        self._ds = read_nortek_csv(path)
         yield
         self._ds.close()
 
@@ -103,7 +103,7 @@ class TestLoadNortekCsv:
 
     def test_missing_file_raises(self, tmp_path):
         with pytest.raises(FileNotFoundError):
-            load_nortek_csv(tmp_path / "does_not_exist.csv")
+            read_nortek_csv(tmp_path / "does_not_exist.csv")
 
 
 # ---------------------------------------------------------------------------

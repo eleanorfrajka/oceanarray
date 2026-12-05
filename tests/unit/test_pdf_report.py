@@ -272,7 +272,7 @@ class TestCombineMooringPdf:
         dest = tmp_path / "custom" / "out.pdf"
         dest.parent.mkdir()
 
-        out = combine_mooring_pdf(tmp_path, "M1", output_path=dest)
+        out = combine_mooring_pdf(tmp_path, "M1", out_path=dest)
 
         assert out == dest
         assert dest.read_bytes().startswith(b"%PDF-")

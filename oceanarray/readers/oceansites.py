@@ -13,7 +13,7 @@ from oceanarray import provenance
 from oceanarray.config.parameters import ADCP_BIN_DIM
 from oceanarray.exceptions import ReaderError
 from oceanarray.history import append_history
-from oceanarray.originator_flags import vocabulary
+from oceanarray.originator_flags import flag_meaning_table
 from oceanarray.paths import PathLike
 from oceanarray.physics import depth_from_pressure, pressure_from_depth
 from oceanarray.readers.adcp_geometry import (
@@ -166,14 +166,14 @@ def _usable_flag_variable(da: xr.DataArray, data: xr.DataArray) -> str | None:
         return f"shape {da.shape} is not the data's {data.shape}"
     if "flag_values" not in da.attrs or "flag_meanings" not in da.attrs:
         return "no flag_values / flag_meanings"
-    meanings, unmapped = vocabulary()
+    meanings, unmapped = flag_meaning_table()
     unknown = [
         w
         for w in str(da.attrs["flag_meanings"]).lower().split()
         if w not in meanings and w not in unmapped
     ]
     if unknown:
-        return f"flag words not in the meaning vocabulary: {' '.join(unknown)}"
+        return f"flag words not in the flag-meaning table: {' '.join(unknown)}"
     return None
 
 

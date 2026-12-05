@@ -22,7 +22,7 @@ PKG = Path(__file__).resolve().parents[2] / "oceanarray"
 #   reports/_array.py     — array-level config (no array loader planned; stays)
 #   reports/_recovery_table.py — recovery-table config
 #   pipeline/export.py    — array-level config (site_code, project), not a mooring config
-#   originator_flags.py   — the packaged flag-meaning vocabulary, not a mooring config
+#   originator_flags.py   — the packaged flag-meaning table, not a mooring config
 #   mooring/catalog.py    — the sensor catalog a mooring names, not a mooring config
 #   paths.py              — the paths file (paths.yaml), not a mooring config
 # Everything under legacy/ is excluded wholesale (vendored/managed upstream).

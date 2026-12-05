@@ -58,7 +58,7 @@ def build_parser() -> argparse.ArgumentParser:
         "  oceanarray init     dsG3_1_2026 --proc-dir /data/proc          write a skeleton mooring YAML\n"
         "  oceanarray validate /data/proc/dsG3_1_2026/dsG3_1_2026.mooring.yaml\n"
         "  oceanarray process  MOORING --raw-dir /data/raw --stage 1      one stage on its own\n"
-        "  oceanarray report   MOORING --instruments                     look at the stage files\n"
+        "  oceanarray report   MOORING --pages instruments               look at the stage files\n"
         "  oceanarray run      MOORING --raw-dir /data/raw               stages 1-3, stack, grid, report\n"
         "  oceanarray run      MOORING --stage 3 --dp 10                 re-run stage 3, regrid finer\n"
         "  oceanarray export   MOORING --array /data/proc/X.array.yaml   OceanSITES 1.4 files\n"

@@ -152,7 +152,7 @@ def nice_colorbar_bounds(vmin: float, vmax: float, n: int = 20) -> np.ndarray:
 
 
 def colorbar_norm(
-    data: np.ndarray | None = None,
+    values: np.ndarray | None = None,
     *,
     vmin: float | None = None,
     vmax: float | None = None,
@@ -160,11 +160,11 @@ def colorbar_norm(
     symmetric: bool = False,
     percentiles: tuple[float, float] = COLORBAR_PERCENTILES,
 ) -> tuple[np.ndarray, mcolors.BoundaryNorm]:
-    """Return ``(bounds, norm)`` for a discrete colorbar, from *vmin*/*vmax* or percentiles of *data*.
+    """Return ``(bounds, norm)`` for a discrete colorbar, from *vmin*/*vmax* or percentiles of *values*.
 
     Parameters
     ----------
-    data : numpy.ndarray, optional
+    values : numpy.ndarray, optional
         Values for the percentile limits not given.
     vmin, vmax : float, optional
         Explicit limits.
@@ -173,7 +173,7 @@ def colorbar_norm(
     symmetric : bool, optional
         Make the range symmetric about zero.
     percentiles : tuple of float, optional
-        Percentiles of *data* for the limits not given.
+        Percentiles of *values* for the limits not given.
 
     Returns
     -------
@@ -183,12 +183,12 @@ def colorbar_norm(
     Raises
     ------
     ValueError
-        Neither *data* nor both limits given.
+        Neither *values* nor both limits given.
     """
     if vmin is None or vmax is None:
-        if data is None:
-            raise ValueError("Provide either data or both vmin and vmax.")
-        finite = data[np.isfinite(data)]
+        if values is None:
+            raise ValueError("Provide either values or both vmin and vmax.")
+        finite = values[np.isfinite(values)]
         if finite.size == 0:
             vmin = vmin if vmin is not None else 0.0
             vmax = vmax if vmax is not None else 1.0

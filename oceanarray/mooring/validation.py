@@ -31,11 +31,12 @@ from oceanarray.exceptions import ValidationIssue
 from oceanarray.mooring.instruments import (
     FROM_HAB,
     _as_metres,
+    _hab_as_written,
     clock_seconds,
-    hab_for,
     is_missing_clock_reading,
     parse_clock_reading,
     resolve_clock_correction,
+    resolve_hab,
     resolve_nominal_depth,
 )
 
@@ -160,7 +161,7 @@ def _check_enrich_depth(
     entry: dict[str, Any], waterdepth: Any, depth: float | None
 ) -> list[ValidationIssue]:
     """Return the WARNING for an entry's ``depth:`` that is not ``-(waterdepth - hab)``."""
-    has_hab = _as_metres(hab_for(entry)) is not None
+    has_hab = resolve_hab(entry) is not None
     if depth is not None and has_hab:
         given = _as_metres(entry["depth"])
         if given is not None and abs(given + depth) <= params.NOMINAL_DEPTH_TOLERANCE_M:
@@ -492,7 +493,7 @@ def _validate_mooring(  # noqa: C901
             filename
             and not entry.get("skip")
             and entry.get("stack", True) is not False
-            and hab_for(entry) is None
+            and _hab_as_written(entry) is None
         ):
             orientation = str(entry.get("orientation", "") or "").lower()
             if orientation:

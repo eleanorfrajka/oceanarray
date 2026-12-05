@@ -43,7 +43,7 @@ PRESSURE_KEYS: tuple[str, str] = ("with_pressure", "without_pressure")
 _GOOD = (1, 2)
 
 
-def key_for(instrument: str, serial: object) -> str | None:
+def catalog_key(instrument: str, serial: object) -> str | None:
     """Return the catalog key of an instrument (``"37-12046"``), or None for an uncovered type.
 
     Parameters
@@ -177,7 +177,7 @@ def lookup(
         return {}
     data = load(path)
     for serial in _serials(entry, file_serial):
-        key = key_for(entry.get("instrument", ""), serial)
+        key = catalog_key(entry.get("instrument", ""), serial)
         if key is not None and key in data["instruments"]:
             found = dict(data["instruments"][key])
             found.update(catalog_key=key, catalog_file=Path(path).name)
@@ -215,7 +215,9 @@ def measured_pressure(ds: xr.Dataset) -> tuple[bool, str]:
         return True, "pressure values, not flagged"
     lut = {
         num: ours
-        for num, _, ours in originator_flags.dictionary(ds["pressure_qc_originator"])
+        for num, _, ours in originator_flags.flag_translation(
+            ds["pressure_qc_originator"]
+        )
         if ours is not None
     }
     # Only the samples with a value: a gap flagged 9 says nothing of the sensor.
@@ -256,13 +258,13 @@ def record_attrs(found: Mapping[str, Any], measured: bool) -> dict[str, str]:
         if chosen.get("sensor_model_vocabulary"):
             out["sensor_model_vocabulary"] = str(chosen["sensor_model_vocabulary"])
         out.setdefault("long_name", out["sensor_model"])
-        out["sensor_model_source"] = sources_text(found)
+        out["sensor_model_source"] = sensor_model_source(found)
     if isinstance(found.get("pumped"), bool):
         out["sensor_pumped"] = str(found["pumped"]).lower()
     return out
 
 
-def digest(
+def catalog_sha256(
     mooring_dict: Mapping[str, Any] | None = None,
     records: list[Mapping[str, Any]] | None = None,
     *,
@@ -288,13 +290,13 @@ def digest(
         The hex digest; ``""`` with no catalog, ``"unreadable"`` if it cannot be read.
     """
     mooring_dict = _deprecated.resolve_keyword(
-        "oceanarray.mooring.catalog.digest(mooring=)",
+        "oceanarray.mooring.catalog.catalog_sha256(mooring=)",
         mooring_dict,
         mooring,
         required="mooring_dict",
     )
     if records is None:
-        raise TypeError("digest() missing required argument: 'records'")
+        raise TypeError("catalog_sha256() missing required argument: 'records'")
     import hashlib
     import json
 
@@ -322,7 +324,7 @@ def digest(
     return hashlib.sha256(text.encode()).hexdigest()
 
 
-def sources_text(found: Mapping[str, Any]) -> str:
+def sensor_model_source(found: Mapping[str, Any]) -> str:
     """Return a catalog entry's ``sources`` as one line (``"report.pdf p.46: text; ..."``).
 
     Parameters

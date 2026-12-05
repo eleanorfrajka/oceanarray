@@ -20,8 +20,9 @@ from oceanarray.exceptions import MooringError, StageError
 from oceanarray.history import append_history
 from oceanarray.mooring.instruments import instrument_entries
 from oceanarray.mooring.location import (
-    format_latlon,
     is_unknown_latlon_source,
+    latitude_text,
+    longitude_text,
     parse_latlon_with_source,
 )
 from oceanarray.paths import PathLike
@@ -122,9 +123,8 @@ def header_attrs(
         attrs["latitude"] = lat
         attrs["longitude"] = lon
         attrs["location_source"] = source
-        lat_s, lon_s = format_latlon(lat, lon)
-        attrs["latitude_str"] = lat_s
-        attrs["longitude_str"] = lon_s
+        attrs["latitude_str"] = latitude_text(lat, format="decimal")
+        attrs["longitude_str"] = longitude_text(lon, format="decimal")
 
     deploy = mooring_dict.get("deployment_time")
     recover = mooring_dict.get("recovery_time")

@@ -51,76 +51,113 @@ def parse_coordinate(value: Any) -> float | None:
     return parsed if math.isfinite(parsed) else None
 
 
-def format_latlon(
-    latitude: float | None = None,
-    longitude: float | None = None,
-    *,
-    ndp: int = 4,
-    lat: float | None = None,
-    lon: float | None = None,
-) -> tuple[str, str]:
-    """Return (lat, lon) as hemisphere-suffixed strings, e.g. ``("65.7319° N", "27.8000° W")``.
+def latitude_text(
+    latitude: float, *, format: str = "ddm", decimals: int | None = None
+) -> str:
+    """Return a latitude as text, e.g. ``"65° 43.91′ N"`` or ``"65.7319° N"``.
 
-    The magnitude is unsigned, so a value never has both a minus and a hemisphere letter.
+    The magnitude is unsigned; zero takes ``N``.
 
     Parameters
     ----------
-    latitude, longitude : float
-        Signed decimal degrees; 0 takes the positive hemisphere.
-    ndp : int, optional
-        Decimal places (default 4 ≈ 11 m).
-    lat : float, optional
-        Deprecated name of *latitude*; removed in 0.8.0.
-    lon : float, optional
-        Deprecated name of *longitude*; removed in 0.8.0.
-
-    Returns
-    -------
-    tuple[str, str]
-        ``(lat_str, lon_str)``.
-    """
-    latitude = _deprecated.resolve_keyword(
-        "oceanarray.location.format_latlon(lat=)",
-        latitude,
-        lat,
-        required="latitude",
-    )
-    longitude = _deprecated.resolve_keyword(
-        "oceanarray.location.format_latlon(lon=)",
-        longitude,
-        lon,
-        required="longitude",
-    )
-    lat_hemi = "N" if latitude >= 0 else "S"
-    lon_hemi = "E" if longitude >= 0 else "W"
-    return (
-        f"{abs(latitude):.{ndp}f}° {lat_hemi}",
-        f"{abs(longitude):.{ndp}f}° {lon_hemi}",
-    )
-
-
-def format_ddm(value: float, *, is_lat: bool) -> str:
-    """Return a position as degrees and decimal minutes, e.g. ``"65° 43.91′ N"``.
-
-    Rounded before the split, so minutes never read ``60.00′``; zero takes ``N``/``E``.
-
-    Parameters
-    ----------
-    value : float
-        Latitude or longitude in signed decimal degrees.
-    is_lat : bool
-        True for a latitude (``N``/``S``), False for a longitude (``E``/``W``).
+    latitude : float
+        Signed decimal degrees.
+    format : {"ddm", "decimal"}, optional
+        Degrees and decimal minutes (default), or decimal degrees.
+    decimals : int, optional
+        Decimal places of the minutes (default 2) or of the degrees (default 4).
 
     Returns
     -------
     str
-        Two-digit degrees for a latitude, three for a longitude (``"027° 48.00′ W"``).
+
+    Examples
+    --------
+    >>> latitude_text(65.73185)
+    '65° 43.91′ N'
+    >>> latitude_text(-0.5, format="decimal", decimals=2)
+    '0.50° S'
     """
-    hundredths = round(abs(value) * 6000)  # whole hundredths of a minute
-    deg, hundredths = divmod(hundredths, 6000)
-    pos, neg = ("N", "S") if is_lat else ("E", "W")
-    hemi = neg if value < 0 and (deg or hundredths) else pos
-    return f"{deg:0{2 if is_lat else 3}d}° {hundredths / 100:05.2f}′ {hemi}"
+    return _coordinate_text(latitude, ("N", "S"), 2, format, decimals)
+
+
+def longitude_text(
+    longitude: float, *, format: str = "ddm", decimals: int | None = None
+) -> str:
+    """Return a longitude as text, e.g. ``"027° 48.00′ W"`` or ``"27.8000° W"``.
+
+    The magnitude is unsigned; zero takes ``E``.
+
+    Parameters
+    ----------
+    longitude : float
+        Signed decimal degrees.
+    format : {"ddm", "decimal"}, optional
+        Degrees and decimal minutes (default), or decimal degrees.
+    decimals : int, optional
+        Decimal places of the minutes (default 2) or of the degrees (default 4).
+
+    Returns
+    -------
+    str
+
+    Examples
+    --------
+    >>> longitude_text(-27.8)
+    '027° 48.00′ W'
+    """
+    return _coordinate_text(longitude, ("E", "W"), 3, format, decimals)
+
+
+def position_text(
+    latitude: float,
+    longitude: float,
+    *,
+    format: str = "ddm",
+    decimals: int | None = None,
+) -> str:
+    """Return a position as ``"<latitude>, <longitude>"`` (:func:`latitude_text`, :func:`longitude_text`).
+
+    Parameters
+    ----------
+    latitude, longitude : float
+        Signed decimal degrees.
+    format : {"ddm", "decimal"}, optional
+        Degrees and decimal minutes (default), or decimal degrees.
+    decimals : int, optional
+        Decimal places of the minutes or degrees.
+
+    Returns
+    -------
+    str
+    """
+    return (
+        f"{latitude_text(latitude, format=format, decimals=decimals)}, "
+        f"{longitude_text(longitude, format=format, decimals=decimals)}"
+    )
+
+
+def _coordinate_text(
+    value: float,
+    hemispheres: tuple[str, str],
+    width: int,
+    format: str,
+    decimals: int | None,
+) -> str:
+    """Return one coordinate as text, its unsigned magnitude then its hemisphere."""
+    pos, neg = hemispheres
+    if format == "decimal":
+        places = 4 if decimals is None else decimals
+        return f"{abs(value):.{places}f}° {pos if value >= 0 else neg}"
+    if format != "ddm":
+        raise ValueError(f"format={format!r}: expected 'ddm' or 'decimal'")
+    places = 2 if decimals is None else decimals
+    # Rounded before the split, so the minutes never read 60.
+    per_degree = 60 * 10**places
+    deg, rest = divmod(round(abs(value) * per_degree), per_degree)
+    hemi = neg if value < 0 and (deg or rest) else pos
+    minutes = f"{rest / 10**places:0{places + 3 if places else 2}.{places}f}"
+    return f"{deg:0{width}d}° {minutes}′ {hemi}"
 
 
 LATLON_UNKNOWN_SOURCE = "unknown (defaulting to 0, 0)"

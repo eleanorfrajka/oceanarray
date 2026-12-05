@@ -22,7 +22,7 @@ from oceanarray import _deprecated, paths
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
-from oceanarray.logger import format_time
+from oceanarray.logger import time_text
 from oceanarray.mooring.instruments import (
     clock_seconds,
     instrument_entries,
@@ -348,11 +348,11 @@ def _trim_to_deployment_window(
         ds = ds.isel(time=np.where(mask)[0])
 
     if np.isfinite(deploy_time):
-        log.debug("Trimming start to deployment time: %s", format_time(deploy_time))
+        log.debug("Trimming start to deployment time: %s", time_text(deploy_time))
         ds = ds.sel(time=slice(deploy_time, None))
 
     if np.isfinite(recover_time):
-        log.debug("Trimming end to recovery time: %s", format_time(recover_time))
+        log.debug("Trimming end to recovery time: %s", time_text(recover_time))
         ds = ds.sel(time=slice(None, recover_time))
 
     final_size = len(ds.time)
@@ -396,7 +396,7 @@ def _warn_short_record(
             instrument_type,
             serial,
             _gap_text(start_gap_s),
-            format_time(deploy_time),
+            time_text(deploy_time),
         )
     if end_gap_s > threshold_s:
         log.warning(
@@ -404,7 +404,7 @@ def _warn_short_record(
             instrument_type,
             serial,
             _gap_text(end_gap_s),
-            format_time(recover_time),
+            time_text(recover_time),
         )
 
 
@@ -539,8 +539,8 @@ def _stage2_instrument(  # noqa: C901
     end_time = dataset["time"].values.max()
     log.debug(
         "Final time range: %s to %s",
-        format_time(start_time),
-        format_time(end_time),
+        time_text(start_time),
+        time_text(end_time),
     )
     _warn_short_record(
         serial, instrument_type, deploy_time, recover_time, start_time, end_time

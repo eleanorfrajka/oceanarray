@@ -119,7 +119,7 @@ the code (analytic case, invariant, a ``gsw`` cross-check).
    * - Foundation
      - ``mask_rules.py``, ``originator_flags.py``, ``history.py``
      - The mask rules (which flag values a rule hides; parse, combine, record),
-       the originator flag vocabulary (reads the packaged
+       the originator flag-meaning table (reads the packaged
        ``config/flag_meanings.yaml``) and the ``history`` attribute. Used by the
        mooring YAML code, readers, pipeline and pages; they read no data.
    * - Physics
@@ -378,9 +378,10 @@ the registry in ``config/parameters.py``. One helper per displayed quantity:
      - ``plotters.helpers.serial_text(ds)``
    * - Durations in a table column
      - ``reports._html_helpers.duration_cells(seconds)`` (unit in the header) or
-       ``format_durations``
+       ``durations_text``
    * - Position
-     - ``mooring.location.format_ddm`` (degrees, decimal minutes)
+     - ``mooring.location.latitude_text``, ``longitude_text``, ``position_text``
+       (degrees and decimal minutes, or ``format="decimal"``)
    * - Axis label of a variable
      - ``labels.label_text(ds, var)`` → ``"Temperature (°C)"``
    * - Unit of a variable (a colorbar title)
@@ -753,7 +754,7 @@ The rest:
    * - paths file / Paths
      - Where a project's files are, in one place: the ``paths.yaml`` file and
        the ``Paths`` read from it (or built in Python, or by
-       ``Paths.standard(root)``). A frozen dataclass: data and the methods that
+       ``Paths.from_root(root)``). A frozen dataclass: data and the methods that
        build a mooring's folders. Its keys, the Python attributes and the CLI flags
        are the same word (``raw_dir``, ``--raw-dir``).
      - ``paths.yaml``, ``oceanarray.Paths``
@@ -902,6 +903,9 @@ The rest:
      * - cells of a table
        - ``<what>_cells``
        - ``duration_cells``
+     * - a checksum
+       - ``<what>_sha256``
+       - ``catalog_sha256``
      * - yes or no
        - ``is_<state>``, ``has_<thing>``
        - ``is_path_component``
@@ -967,6 +971,11 @@ The rest:
   the axes and their data by position (``ax, x, y``), as matplotlib does. Applied when a function's logic or signature is
   changed on purpose, not for a mechanical rename; a released function keeps its
   old positional calls, with a warning, until the next removal release.
+- **Argument words**: several of a thing take the plural (``serials``,
+  ``sigma_levels``); one Dataset is ``ds``, an array ``values``; a file written is
+  ``out_path``, its folder ``out_dir``; a page switch is ``include_<page>``. Ordinary
+  words are not abbreviated (``instrument_type``, ``latitude``), and the ``plot_ts_*``
+  panels keep matplotlib's ``data=``.
 - **Plain values over classes.** A function returns plain values, a tuple, a dict
   or an xarray object. A class is only for data that comes with its own methods
   (``Paths``) or for an exception. A function that returns three or more named
@@ -1020,8 +1029,8 @@ The rest:
 
 **Names that do not follow the table yet** (renamed in the module naming review):
 ``compute_*`` and ``calc_*`` become bare nouns (``compute_adcp_bin_pressure``,
-``calc_psal``); ``format_*`` and ``*_label`` display helpers become ``*_text``
-(``format_ddm``, ``format_durations``, ``unit_label``, ``cruise_label``);
+``calc_psal``); ``*_label`` display helpers become ``*_text`` (``unit_label``,
+``cruise_label``);
 ``generate_*_report`` becomes ``generate_*_page`` (array); the figure functions
 ``draw_<what>(ds, …)`` other than T-S become ``fig_<what>``; ``plot_title`` and
 ``plot_climatology`` become ``draw_title`` and ``draw_climatology``, because they
@@ -1045,24 +1054,25 @@ add an element; ``plot_deployment_boundaries`` makes a figure and becomes
 
 .. code-block:: python
 
-   def format_ddm(value: float, *, is_lat: bool) -> str:
-       """Return a position as degrees and decimal minutes with a hemisphere letter.
+   def latitude_text(
+       latitude: float, *, format: str = "ddm", decimals: int | None = None
+   ) -> str:
+       """Return a latitude as text, e.g. ``"65° 43.91′ N"`` or ``"65.7319° N"``.
 
-       The value is rounded once, to the nearest hundredth of a minute, and only then
-       split into degrees and minutes, so the minutes never read ``60.00′``.
+       The magnitude is unsigned; zero takes ``N``.
 
        Parameters
        ----------
-       value : float
-           Latitude or longitude in signed decimal degrees.
-       is_lat : bool
-           True for a latitude (two-digit degrees, ``N``/``S``); False for a
-           longitude (three-digit degrees, ``E``/``W``).
+       latitude : float
+           Signed decimal degrees.
+       format : {"ddm", "decimal"}, optional
+           Degrees and decimal minutes (default), or decimal degrees.
+       decimals : int, optional
+           Decimal places of the minutes (default 2) or of the degrees (default 4).
 
        Returns
        -------
        str
-           For example ``"65° 43.91′ N"`` or ``"027° 48.00′ W"``.
        """
 
 **Comments and docstrings make no references to tools**, local notes, plan or

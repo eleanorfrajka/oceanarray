@@ -96,7 +96,7 @@ class Paths:
     >>> moved = paths.with_mooring("M2_2016", raw_dir="raw/M2_recovered")
     >>> moved.raw_mooring_dir("M2_2016").as_posix(), moved.mooring_dir("M2_2016").as_posix()
     ('raw/M2_recovered', 'proc/M2_2016')
-    >>> Paths.standard("/data/OSNAP").mooring_dir("M2_2016").as_posix()
+    >>> Paths.from_root("/data/OSNAP").mooring_dir("M2_2016").as_posix()
     '/data/OSNAP/proc/M2_2016'
     """
 
@@ -137,7 +137,7 @@ class Paths:
         object.__setattr__(self, "sources", MappingProxyType(sources))
 
     @classmethod
-    def standard(cls, root: PathLike) -> "Paths":
+    def from_root(cls, root: PathLike) -> "Paths":
         """Return *root*'s ``yamls``, ``raw``, ``proc``, ``reports``, ``exports``; no caldip_dir.
 
         Parameters

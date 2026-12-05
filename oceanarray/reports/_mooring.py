@@ -562,7 +562,7 @@ class MooringReport:
             are written to ``report_dir/{mooring}/`` instead of
             ``proc_dir/{mooring}/report/``.  This makes the entire report tree
             portable — copy ``report_dir`` to share all reports independently of the
-            NetCDF data.  The ``outdir`` argument of :meth:`generate` takes priority
+            NetCDF data.  The ``out_dir`` argument of :meth:`generate` takes priority
             when both are supplied.
 
         """
@@ -575,7 +575,7 @@ class MooringReport:
     def _rel(self, path: Path) -> str:
         """Return a short display path relative to proc_dir."""
         if self._proc_dir:
-            return logger.format_rel_path(path, self._proc_dir)
+            return logger.rel_path_text(path, self._proc_dir)
         return path.name
 
     def generate(  # noqa: C901
@@ -583,7 +583,7 @@ class MooringReport:
         mooring_name: str,
         force: bool = False,
         skip_existing: bool = False,
-        outdir: str | None = None,
+        out_dir: PathLike | None = None,
         breadcrumb: list[tuple[str, str | None]] | None = None,
         serials: list[str] | None = None,
         instruments: bool = False,
@@ -596,6 +596,7 @@ class MooringReport:
         raw_mooring_dir: PathLike | None = None,
         cfg: Mapping[str, Any] | None = None,
         yaml_path: PathLike | None = None,
+        outdir: PathLike | None = None,
     ) -> Path:
         """Build the mooring's summary page and, when asked, its other pages.
 
@@ -606,7 +607,7 @@ class MooringReport:
             files are named from it.
         force, skip_existing : bool, optional
             Rebuild pages newer than their inputs / keep any page that exists.
-        outdir : str or None, optional
+        out_dir : str or os.PathLike or None, optional
             Where the pages go; overrides the central report directory.
         breadcrumb : list of (str, str or None) or None, optional
             An optional trail of ancestor crumbs (hrefs relative to the page's own
@@ -633,6 +634,8 @@ class MooringReport:
             Deprecated name of *mooring_dict*; removed in 0.8.0.
         yaml_path : str or pathlib.Path or None, optional
             Deprecated name of *mooring_path*; removed in 0.8.0.
+        outdir : str or os.PathLike or None, optional
+            Deprecated name of *out_dir*; removed in 0.8.0.
 
         Returns
         -------
@@ -656,6 +659,9 @@ class MooringReport:
             mooring_path,
             yaml_path,
         )
+        out_dir = _deprecated.resolve_keyword(
+            "oceanarray.reports.MooringReport.generate(outdir=)", out_dir, outdir
+        )
         _figdebug.clear()
         # The mooring's folder is where its mooring YAML is (any name); the pages
         # and the files they read are named from the mooring YAML's name.
@@ -669,7 +675,7 @@ class MooringReport:
                 f"{mooring_name}: processing directory not found: {proc_dir}"
             )
 
-        out_dir = _pages_dir(mooring_name, outdir, self._report_dir, proc_dir)
+        out_dir = _pages_dir(mooring_name, out_dir, self._report_dir, proc_dir)
         out_dir.mkdir(parents=True, exist_ok=True)
         output_path = out_dir / f"{mooring_name}_report.html"
         mooring_path = (

@@ -112,7 +112,7 @@ _DAYS_PER_MONTH = 30.44
 
 
 def _format_seconds(seconds: float | None) -> str:
-    """Return a duration as text: whole units under a day, else :func:`format_durations`.
+    """Return a duration as text: whole units under a day, else :func:`durations_text`.
 
     Parameters
     ----------
@@ -129,7 +129,7 @@ def _format_seconds(seconds: float | None) -> str:
         return "—"
     s = int(round(seconds))
     if s >= 86400:
-        return format_durations([seconds])[0]
+        return durations_text([seconds])[0]
     if s >= 3600:
         h, m = divmod(s // 60, 60)
         return f"{h} h" + (f" {m} min" if m else "")
@@ -148,7 +148,7 @@ _DURATION_UNITS: tuple[tuple[str, float], ...] = (
 )
 
 
-def format_durations(seconds: Sequence[float | None]) -> list[str]:
+def durations_text(seconds: Sequence[float | None]) -> list[str]:
     """Return durations in one unit: years if any exceeds a year, else months, else days.
 
     Parameters
@@ -177,7 +177,7 @@ def duration_cells(seconds: Sequence[float | None]) -> tuple[str, list[str]]:
     Returns
     -------
     unit : str
-        ``"years"``, ``"months"`` or ``"days"`` (:func:`format_durations`).
+        ``"years"``, ``"months"`` or ``"days"`` (:func:`durations_text`).
     cells : list of str
         ``"1.9"``, one decimal; ``"—"`` for a missing, non-finite or negative value.
     """
@@ -197,8 +197,8 @@ def span_seconds(start: datetime | None, end: datetime | None) -> float | None:
 
 
 def _format_duration(start: datetime | None, end: datetime | None) -> str:
-    """Return one span as text, by the duration rule (:func:`format_durations`)."""
-    return format_durations([span_seconds(start, end)])[0]
+    """Return one span as text, by the duration rule (:func:`durations_text`)."""
+    return durations_text([span_seconds(start, end)])[0]
 
 
 def _format_clock(s: str | None) -> str | None:

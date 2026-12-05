@@ -46,9 +46,9 @@ def test_build_parser_version_action_present():
             [1, 2],
         ),
         (
-            ["report", "mymoor", "--proc-dir", "/tmp/p", "--instruments"],
-            "instruments",
-            True,
+            ["report", "mymoor", "--proc-dir", "/tmp/p", "--pages", "instruments"],
+            "pages",
+            ["instruments"],
         ),
         (
             ["report", "mymoor", "--proc-dir", "/tmp/p", "--pdf"],

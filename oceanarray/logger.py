@@ -12,6 +12,7 @@ from typing import Any
 import pandas as pd
 
 from oceanarray import _deprecated
+from oceanarray.paths import PathLike
 
 #: The package logger. Modules log through ``logging.getLogger(__name__)`` (e.g.
 #: ``oceanarray.pipeline.stack``); those loggers propagate here, where the stage
@@ -92,7 +93,7 @@ def configure_console(level: int | None = None) -> logging.Handler:
     return console
 
 
-def attach_stage_handlers(log_file: Path | None) -> list[logging.Handler]:
+def attach_stage_handlers(log_file: PathLike | None) -> list[logging.Handler]:
     """Attach a DEBUG file handler for a processing stage's own log.
 
     No console handler is added (:func:`configure_console` does that), so a stage never
@@ -100,7 +101,7 @@ def attach_stage_handlers(log_file: Path | None) -> list[logging.Handler]:
 
     Parameters
     ----------
-    log_file : pathlib.Path or None
+    log_file : str or os.PathLike or None
         The stage log file; None attaches nothing.
 
     Returns
@@ -233,7 +234,7 @@ def load_logging_config() -> dict:
     return config.get("logging", {})
 
 
-def setup_stage_logging(mooring_name: str, stage_name: str, proc_dir: Path) -> Path:
+def setup_stage_logging(mooring_name: str, stage_name: str, proc_dir: PathLike) -> Path:
     """Set up file logging for a processing stage from config/logging.yaml.
 
     Parameters
@@ -242,7 +243,7 @@ def setup_stage_logging(mooring_name: str, stage_name: str, proc_dir: Path) -> P
         Name of the mooring (e.g., 'dsE_1_2018').
     stage_name : str
         Name of the processing stage (e.g., 'stage1', 'stack').
-    proc_dir : Path
+    proc_dir : str or os.PathLike
         Processing directory for the mooring.
 
     Returns
@@ -253,6 +254,7 @@ def setup_stage_logging(mooring_name: str, stage_name: str, proc_dir: Path) -> P
     """
     import yaml
 
+    proc_dir = Path(proc_dir)
     try:
         config = load_logging_config()
     except (FileNotFoundError, yaml.YAMLError):
@@ -320,14 +322,14 @@ def status(kind: str, msg: str, *, char: str = "=") -> None:
         log.error("%s", msg)
 
 
-def format_rel_path(path: Path, root: Path) -> str:
+def rel_path_text(path: PathLike, root: PathLike) -> str:
     """Return *path* relative to *root* (forward slashes) for display, or its name if not under *root*.
 
     Parameters
     ----------
-    path : pathlib.Path
+    path : str or os.PathLike
         The path to show.
-    root : pathlib.Path
+    root : str or os.PathLike
         The folder it is shown relative to.
 
     Returns
@@ -337,16 +339,17 @@ def format_rel_path(path: Path, root: Path) -> str:
     Examples
     --------
     >>> from pathlib import Path
-    >>> format_rel_path(Path("/proc/m1/report/m1.html"), Path("/proc/m1"))
+    >>> rel_path_text(Path("/proc/m1/report/m1.html"), Path("/proc/m1"))
     'report/m1.html'
     """
+    path = Path(path)
     try:
         return path.relative_to(root).as_posix()
     except ValueError:
         return path.name
 
 
-def format_time(value: Any) -> str:
+def time_text(value: Any) -> str:
     """Return *value* as ISO-8601 rounded to whole seconds, for log messages (``"NaT"`` if missing).
 
     Parameters
@@ -361,10 +364,17 @@ def format_time(value: Any) -> str:
     Examples
     --------
     >>> import numpy as np
-    >>> format_time(np.datetime64("2016-08-11T09:59:59.999996672"))
+    >>> time_text(np.datetime64("2016-08-11T09:59:59.999996672"))
     '2016-08-11T10:00:00'
     """
     ts = pd.Timestamp(value)
     if pd.isna(ts):
         return "NaT"
     return ts.round("s").isoformat()
+
+
+#: Released names renamed in 0.7: each still imports, warning, until 0.8.0.
+__getattr__ = _deprecated.moved_names(
+    __name__,
+    {"format_rel_path": lambda: rel_path_text, "format_time": lambda: time_text},
+)

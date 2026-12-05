@@ -624,7 +624,7 @@ def generate_stack_page(
     """Generate the stack report HTML page: lay out the figures and tables; the figures are drawn in ``plotters``."""
     out_path = out_dir / f"{mooring_name}_stack_report.html"
     if should_skip_regeneration(out_path, force, skip_existing, stack_path):
-        logger.status("skip", logger.format_rel_path(out_path, display_root))
+        logger.status("skip", logger.rel_path_text(out_path, display_root))
         return
 
     try:
@@ -912,6 +912,6 @@ def generate_stack_page(
             generated=ctx["generated"],
         )
         out_path.write_text(html, encoding="utf-8")
-        logger.status("file", logger.format_rel_path(out_path, display_root))
+        logger.status("file", logger.rel_path_text(out_path, display_root))
     except Exception as exc:
         log.warning("stack report generation failed: %s", exc)

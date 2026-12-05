@@ -129,7 +129,7 @@ Generate per-instrument report pages from the stage 1 files:
    oceanarray report dsG3_1_2026 \
        --raw-dir /data/cruise2026/raw \
        --proc-dir /data/cruise2026/proc \
-       --instruments
+       --pages instruments
 
 Open the reports in a browser:
 

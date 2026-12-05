@@ -97,7 +97,9 @@ The first three old paths still import, with a ``DeprecationWarning`` naming the
 new one, until 0.8.0; change ``from oceanarray.instruments import instrument_entries``
 to ``from oceanarray.mooring.instruments import instrument_entries``.
 ``oceanarray.catalog`` moved without an old path: import it as
-``from oceanarray.mooring import catalog``.
+``from oceanarray.mooring import catalog``, where ``key_for``, ``digest`` and
+``sources_text`` are now ``catalog_key``, ``catalog_sha256`` and
+``sensor_model_source``.
 
 Names moved without an old path
 -------------------------------
@@ -120,7 +122,7 @@ the import, e.g. ``from oceanarray.pipeline.masking import stack_rule`` to
        ``check_source_block``, ``PEOPLE_BLOCK_KEYS``, ``SOURCE_BLOCK_KEYS``
      - ``oceanarray.mooring.blocks``
    * - ``oceanarray.pipeline.qc.originator``: ``vocabulary``, ``OURS_ONLY``
-     - ``oceanarray.originator_flags``
+     - ``oceanarray.originator_flags``: ``flag_meaning_table``, ``OURS_ONLY``
    * - ``oceanarray.provenance.changed_attr``
      - ``oceanarray.writers.dtypes.changed_attr``
 
@@ -312,7 +314,7 @@ keyword still works, with a ``DeprecationWarning`` naming the new one, until
        ``oceanarray.pipeline.stack.people_source_sha256(mooring=)``,
        ``oceanarray.mask_rules.stack_rule(mooring=)``,
        ``oceanarray.mooring.catalog.lookup(mooring=)``,
-       ``oceanarray.mooring.catalog.digest(mooring=)``,
+       ``oceanarray.mooring.catalog.catalog_sha256(mooring=)``,
        ``oceanarray.mooring.instruments.instrument_entries(mooring=)``,
        ``oceanarray.mooring.save(mooring=)``,
        ``oceanarray.pipeline.oceansites.to_oceansites(mooring=)``,
@@ -700,10 +702,6 @@ with a ``DeprecationWarning``, until 0.8.0.
 
    * - Old keyword
      - New keyword
-   * - ``oceanarray.location.format_latlon(lat=)``
-     - ``latitude=``
-   * - ``oceanarray.location.format_latlon(lon=)``
-     - ``longitude=``
    * - ``oceanarray.pipeline.coordinate.apply_beam_to_enu(lat=)``
      - ``latitude=``
    * - ``oceanarray.pipeline.coordinate.apply_beam_to_enu(lon=)``
@@ -722,6 +720,110 @@ with a ``DeprecationWarning``, until 0.8.0.
      - ``latitude=``
    * - ``oceanarray.plotters.timeseries.draw_grid_n2(lat=)``
      - ``latitude=``
+   * - ``oceanarray.plotters.spectrum.draw_spectrum(lat=)``
+     - ``latitude=``
+   * - ``oceanarray.plotters.spectrum.draw_grid_rotary_spectrum(lat=)``
+     - ``latitude=``
+
+Keywords that say what they hold
+--------------------------------
+
+One dataset is ``ds``, an array ``values``, several of a thing a plural, a file
+written ``out_path`` and its folder ``out_dir``; words are not abbreviated. A call
+that gives the argument by position is unchanged; the old keyword still works, with
+a ``DeprecationWarning``, until 0.8.0. The report's page switches are one
+argument naming the pages: ``oa.report(..., pages=["stack", "grid"])`` and
+``oceanarray report MOORING --pages stack grid``. ``instruments=``, ``stack=``,
+``grid=`` and ``report --instruments``, ``--stack``, ``--grid`` still work, with a
+warning, until 0.8.0.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 70 30
+
+   * - Old keyword
+     - New keyword
+   * - ``oceanarray.report(instruments=)``
+     - ``pages=["instruments"]``
+   * - ``oceanarray.report(stack=)``
+     - ``pages=["stack"]``
+   * - ``oceanarray.report(grid=)``
+     - ``pages=["grid"]``
+   * - ``oceanarray.report(sig_level=)``
+     - ``sigma_levels=``
+   * - ``oceanarray.reports.MooringReport.generate(outdir=)``
+     - ``out_dir=``
+   * - ``oceanarray.inspect.variables(data=)``
+     - ``ds=``
+   * - ``oceanarray.inspect.attributes(data=)``
+     - ``ds=``
+   * - ``oceanarray.pipeline.clock.offsets.split_value(data=)``
+     - ``values=``
+   * - ``oceanarray.analysis.spectral.select_levels(data=)``
+     - ``values=``
+   * - ``oceanarray.pipeline.gridders.filters.filter_sigma_tukey(data=)``
+     - ``values=``
+   * - ``oceanarray.plotters.primitives.pcolormesh_panel(data=)``
+     - ``values=``
+   * - ``oceanarray.plotters.current.draw_rose_grid(serial_list=)``
+     - ``serials=``
+   * - ``oceanarray.plotters.diagnostic.draw_windows(instr_type=)``
+     - ``instrument_type=``
+   * - ``oceanarray.plotters.current.progressive_vector(dt_s=)``
+     - ``dt_seconds=``
+   * - ``oceanarray.readers.sbe.repair_sbe_ascii(file_path=)``
+     - ``path=``
+   * - ``oceanarray.pipeline.raw_files.find_file_tag(filename=)``
+     - ``path=``
+   * - ``oceanarray.pipeline.clock.offsets.load_mooring_instruments(output_path=)``
+     - ``proc_dir=``
+   * - ``oceanarray.pipeline.gridders.rapid_interp.save_climatology(output_path=)``
+     - ``out_path=``
+   * - ``oceanarray.plotters.animation.animate_hodograph(output_path=)``
+     - ``out_path=``
+   * - ``oceanarray.reports.combine_mooring_pdf(output_path=)``
+     - ``out_path=``
+   * - ``oceanarray.plotters.draw_microcat_raw(save_path=)``
+     - ``out_path=``
+   * - ``oceanarray.plotters.draw_aquadopp_raw(save_path=)``
+     - ``out_path=``
+   * - ``oceanarray.plotters.draw_mooring_timeseries(save_path=)``
+     - ``out_path=``
+   * - ``oceanarray.pipeline.concat.shown_depths(bins=)``
+     - ``which_bins=``
+
+Functions named for what they return
+------------------------------------
+
+These names still work, with a ``DeprecationWarning``, until 0.8.0. The old
+``hab_for``, ``format_latlon`` and ``format_ddm`` keep their 0.6.2 arguments and
+output; the new ``resolve_hab`` returns meters (None for a hab that is not a
+number), and one ``latitude_text`` / ``longitude_text`` takes ``format=``
+(``"ddm"`` or ``"decimal"``) and ``decimals=`` where ``format_latlon`` took ``ndp=``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Old name
+     - Use instead
+   * - ``oceanarray.instruments.hab_for``
+     - ``oceanarray.mooring.instruments.resolve_hab``
+   * - ``oceanarray.location.format_latlon``
+     - ``oceanarray.mooring.location.latitude_text`` and ``longitude_text``
+       (``format='decimal'``)
+   * - ``oceanarray.location.format_ddm``
+     - ``oceanarray.mooring.location.latitude_text`` or ``longitude_text``
+   * - ``oceanarray.logger.format_rel_path``
+     - ``oceanarray.logger.rel_path_text``
+   * - ``oceanarray.logger.format_time``
+     - ``oceanarray.logger.time_text``
+   * - ``oceanarray.pipeline.qc.originator.dictionary``
+     - ``oceanarray.originator_flags.flag_translation``
+   * - ``oceanarray.readers.load_nortek_csv``
+     - ``oceanarray.readers.read_nortek_csv`` (``path=`` for ``file_path=``)
+   * - ``oceanarray.readers.nortek.load_nortek_csv``
+     - ``oceanarray.readers.nortek.read_nortek_csv``
 
 ``validate --fail-on-warnings``
 -------------------------------

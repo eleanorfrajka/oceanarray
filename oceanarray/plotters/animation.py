@@ -21,6 +21,7 @@ import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
 
+from oceanarray import _deprecated
 from oceanarray.config import labels
 from oceanarray.paths import PathLike
 from oceanarray.plotters.colorbars import nice_colorbar_bounds
@@ -31,7 +32,7 @@ log = logging.getLogger(__name__)
 
 def animate_hodograph(
     ds: xr.Dataset,
-    output_path: PathLike,
+    out_path: PathLike | None = None,
     u_var: str = "east_velocity",
     v_var: str = "north_velocity",
     lp_days: float = 4.0,
@@ -39,6 +40,8 @@ def animate_hodograph(
     frame_hours: float = 6.0,
     fps: int = 20,
     dpi: int = 100,
+    *,
+    output_path: PathLike | None = None,
 ) -> Path | None:
     """Write an animated GIF of the smoothed hodograph drawing itself through time.
 
@@ -62,7 +65,7 @@ def animate_hodograph(
     ds : xr.Dataset
         Per-instrument dataset with east/north velocity variables and a
         ``time`` dimension.
-    output_path : str or Path
+    out_path : str or os.PathLike
         Destination file path; ``.gif`` extension recommended.
     u_var : str
         Eastward velocity variable name (m s⁻¹).
@@ -79,6 +82,8 @@ def animate_hodograph(
         Frames per second in the output GIF.
     dpi : int
         Resolution of each frame in dots per inch.
+    output_path : str or os.PathLike, optional
+        Deprecated name of *out_path*; removed in 0.8.0.
 
     Returns
     -------
@@ -92,7 +97,14 @@ def animate_hodograph(
     import pandas as pd
     from matplotlib.animation import FuncAnimation
 
-    output_path = Path(output_path)
+    out_path = Path(
+        _deprecated.resolve_keyword(
+            "oceanarray.plotters.animation.animate_hodograph(output_path=)",
+            out_path,
+            output_path,
+            required="out_path",
+        )
+    )
 
     if u_var not in ds.data_vars or v_var not in ds.data_vars:
         return None
@@ -256,11 +268,11 @@ def animate_hodograph(
     )
 
     try:
-        anim.save(str(output_path), writer="pillow", fps=fps, dpi=dpi)
+        anim.save(str(out_path), writer="pillow", fps=fps, dpi=dpi)
     except (OSError, ValueError, RuntimeError) as e:  # the caller checks for None
-        log.warning("animation not written to %s: %s", output_path, e)
+        log.warning("animation not written to %s: %s", out_path, e)
         plt.close(fig)
         return None
 
     plt.close(fig)
-    return output_path
+    return out_path

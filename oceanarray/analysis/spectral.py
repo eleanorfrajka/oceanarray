@@ -13,6 +13,7 @@ import logging
 import numpy as np
 from scipy.signal import welch as _scipy_welch
 
+from oceanarray import _deprecated
 from oceanarray.config import parameters as params
 
 _log = logging.getLogger(__name__)
@@ -85,12 +86,13 @@ def welch_segment(
 
 
 def select_levels(
-    data: np.ndarray,
-    pressure: np.ndarray,
+    values: np.ndarray | None = None,
+    pressure: np.ndarray | None = None,
     *,
     at: np.ndarray | None = None,
     n: int | None = None,
     min_filled: float = SPECTRAL_MIN_FILLED,
+    data: np.ndarray | None = None,
 ) -> list[int]:
     """Return the grid levels a spectrum, wavelet or rotary spectrum is drawn at.
 
@@ -102,11 +104,11 @@ def select_levels(
 
     Parameters
     ----------
-    data : numpy.ndarray
+    values : numpy.ndarray
         Values on ``(level, time)``; a level is filled where it is finite.  For
         velocity pass a field that is NaN where either component is.
     pressure : numpy.ndarray
-        The grid levels (dbar), one per row of *data*, increasing.
+        The grid levels (dbar), one per row of *values*, increasing.
     at : numpy.ndarray or None, optional
         Instrument pressures (dbar).  None: every grid level is a candidate.
     n : int or None, optional
@@ -115,6 +117,8 @@ def select_levels(
     min_filled : float, optional
         Share of the record a level must have filled (default
         :data:`SPECTRAL_MIN_FILLED`).
+    data : numpy.ndarray, optional
+        Deprecated name of *values*; removed in 0.8.0.
 
     Returns
     -------
@@ -122,11 +126,19 @@ def select_levels(
         Level indices, shallowest first; all the candidates when there are no
         more than *n*.
     """
-    data = np.asarray(data, dtype=float)
+    values = _deprecated.resolve_keyword(
+        "oceanarray.analysis.spectral.select_levels(data=)",
+        values,
+        data,
+        required="values",
+    )
+    if pressure is None:
+        raise TypeError("select_levels() missing required argument: 'pressure'")
+    values = np.asarray(values, dtype=float)
     pressure = np.asarray(pressure, dtype=float)
-    if data.ndim != 2 or data.shape[1] == 0:
+    if values.ndim != 2 or values.shape[1] == 0:
         return []
-    filled = np.isfinite(data).sum(axis=1) / data.shape[1]
+    filled = np.isfinite(values).sum(axis=1) / values.shape[1]
     ok = filled >= min_filled
     if at is not None and len(at):
         half = float(np.median(np.diff(pressure))) / 2.0 if len(pressure) > 1 else 0.0

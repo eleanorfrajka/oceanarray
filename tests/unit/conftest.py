@@ -40,7 +40,7 @@ def dune2_pages(tmp_path_factory) -> Path:
             MooringReport(proc_dir=str(_PROC)).generate,
             DUNE2,
             force=True,
-            outdir=str(out),
+            out_dir=str(out),
             instruments=True,
             grid=True,
             stack=True,

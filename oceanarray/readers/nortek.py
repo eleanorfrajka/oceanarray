@@ -1,6 +1,6 @@
 """Nortek (Aquadopp / AquaPro) header parsers and variable normalisers.
 
-The ``.hdr`` parsers, :func:`_to_canonical_nortek` and :func:`load_nortek_csv` (the AquaPro CSV).
+The ``.hdr`` parsers, :func:`_to_canonical_nortek` and :func:`read_nortek_csv` (the AquaPro CSV).
 """
 
 import logging
@@ -444,15 +444,15 @@ def _add_nortek_csv_attributes(ds: xr.Dataset) -> xr.Dataset:
     return ds
 
 
-def load_nortek_csv(
-    file_path: PathLike,
+def read_nortek_csv(
+    path: PathLike,
     header_file: str | None = None,  # noqa: ARG001
 ) -> xr.Dataset:
     """Load Nortek CSV data exported from AquaPro software.
 
     Parameters
     ----------
-    file_path : str or Path
+    path : str or os.PathLike
         Path to the semicolon-delimited CSV data file (e.g. "Average Velocity DF3.csv").
     header_file : str, optional
         Path to the accompanying Units.csv file (reserved for future metadata use).
@@ -462,11 +462,11 @@ def load_nortek_csv(
     xr.Dataset
         Time, velocity beams, amplitude, correlation and environmental channels.
     """
-    file_path = Path(file_path)
-    if not file_path.exists():
-        raise FileNotFoundError(f"Nortek CSV file not found: {file_path}")
+    path = Path(path)
+    if not path.exists():
+        raise FileNotFoundError(f"Nortek CSV file not found: {path}")
 
-    df = pd.read_csv(file_path, delimiter=";")
+    df = pd.read_csv(path, delimiter=";")
     df["datetime"] = pd.to_datetime(df["dateTime"])
     times = df["datetime"].values
 
@@ -476,7 +476,7 @@ def load_nortek_csv(
     ds.attrs.update(
         {
             "instrument_type": "Nortek_Aquadopp",
-            "filename": str(file_path),
+            "filename": str(path),
             "data_format": "Nortek_CSV_Export",
             "coordinate_system": "BEAM",
         }
@@ -487,14 +487,22 @@ def load_nortek_csv(
 
     ds = _add_nortek_csv_attributes(ds)
 
-    log.debug("Nortek CSV: loaded %d samples from %s", len(times), file_path.name)
+    log.debug("Nortek CSV: loaded %d samples from %s", len(times), path.name)
     return ds
 
 
-#: Released names now private: each still imports, warning, until 0.8.0.
+def _read_old_nortek_csv(
+    file_path: PathLike, header_file: str | None = None
+) -> xr.Dataset:
+    """Return :func:`read_nortek_csv` of *file_path*, as 0.6.2's ``load_nortek_csv`` took it."""
+    return read_nortek_csv(file_path, header_file)
+
+
+#: Released names now private or renamed: each still imports, warning, until 0.8.0.
 __getattr__ = _deprecated.moved_names(
     __name__,
     {
         "to_canonical_nortek": lambda: _to_canonical_nortek,
+        "load_nortek_csv": lambda: _read_old_nortek_csv,
     },
 )

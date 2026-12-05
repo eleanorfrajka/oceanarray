@@ -23,6 +23,7 @@ from matplotlib.colors import LinearSegmentedColormap
 from scipy.integrate import cumulative_trapezoid
 from scipy.interpolate import interp1d
 
+from oceanarray import _deprecated
 from oceanarray.config import parameters as params
 
 log = logging.getLogger(__name__)
@@ -50,20 +51,34 @@ def spacing(p_start: float, p_end: float, step: float) -> np.ndarray:
     return np.arange(p_start, p_end - step, -step)
 
 
-def save_climatology(clim_ds: xr.Dataset, output_path: str | pathlib.Path) -> None:
+def save_climatology(
+    clim_ds: xr.Dataset,
+    out_path: str | pathlib.Path | None = None,
+    *,
+    output_path: str | pathlib.Path | None = None,
+) -> None:
     """Write a dT/dP and dS/dP climatology to NetCDF, adding ``description``, ``generated_by`` and ``created_on``.
 
     Parameters
     ----------
     clim_ds : xr.Dataset
         Climatology with ``dTdp``, ``dSdp`` on (``month``, ``TEMP``).
-    output_path : str or pathlib.Path
+    out_path : str or pathlib.Path
         Destination file.
+    output_path : str or pathlib.Path, optional
+        Deprecated name of *out_path*; removed in 0.8.0.
     """
-    output_path = pathlib.Path(output_path)
+    out_path = pathlib.Path(
+        _deprecated.resolve_keyword(
+            "oceanarray.pipeline.gridders.rapid_interp.save_climatology(output_path=)",
+            out_path,
+            output_path,
+            required="out_path",
+        )
+    )
 
     # Make sure parent folder exists
-    output_path.parent.mkdir(parents=True, exist_ok=True)
+    out_path.parent.mkdir(parents=True, exist_ok=True)
 
     # Add some metadata
     clim_ds.attrs.update(
@@ -75,9 +90,9 @@ def save_climatology(clim_ds: xr.Dataset, output_path: str | pathlib.Path) -> No
     )
 
     # Save
-    clim_ds.to_netcdf(output_path)
+    clim_ds.to_netcdf(out_path)
 
-    log.info(f"Saved climatology to {output_path}")
+    log.info(f"Saved climatology to {out_path}")
 
 
 def smooth_climatology(clim_ds: xr.Dataset, window: int = 3) -> xr.Dataset:

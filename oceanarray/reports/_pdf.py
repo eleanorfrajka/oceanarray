@@ -16,6 +16,9 @@ import re
 from glob import escape as _glob_escape
 from pathlib import Path
 
+from oceanarray import _deprecated
+from oceanarray.paths import PathLike
+
 # Print-only stylesheet applied to every source report at render time.
 # Kept here (not in the Jinja templates) so the HTML output is unchanged and the
 # templates remain the single source of truth for on-screen look/feel.
@@ -252,10 +255,12 @@ def _render_combined_html(pages: list[tuple[str, str, str]]) -> str:
 
 
 def combine_mooring_pdf(
-    report_dir: Path,
+    report_dir: PathLike,
     mooring_name: str,
-    output_path: Path | None = None,
-    cover_html: Path | None = None,
+    out_path: PathLike | None = None,
+    cover_html: PathLike | None = None,
+    *,
+    output_path: PathLike | None = None,
 ) -> Path:
     """Merge a mooring's HTML reports into one A4 PDF.
 
@@ -264,16 +269,18 @@ def combine_mooring_pdf(
 
     Parameters
     ----------
-    report_dir : Path
+    report_dir : str or os.PathLike
         Directory holding the mooring's report HTML files.
     mooring_name : str
         Mooring identifier used as the filename stem.
-    output_path : Path, optional
+    out_path : str or os.PathLike, optional
         Destination PDF path.  Defaults to
         ``report_dir / f"{mooring_name}_report.pdf"``.
-    cover_html : Path, optional
+    cover_html : str or os.PathLike, optional
         HTML file prepended as the leading page (e.g. a location map).
         ``None`` produces no cover.
+    output_path : str or os.PathLike, optional
+        Deprecated name of *out_path*; removed in 0.8.0.
 
     Returns
     -------
@@ -291,6 +298,9 @@ def combine_mooring_pdf(
     # Validate inputs before requiring the optional engine, so "no report files"
     # is reported the same way whether or not WeasyPrint is installed (and so the
     # test for it does not need the extra on CI).
+    out_path = _deprecated.resolve_keyword(
+        "oceanarray.reports.combine_mooring_pdf(output_path=)", out_path, output_path
+    )
     report_dir = Path(report_dir)
     files = _ordered_report_files(report_dir, mooring_name)
     if cover_html is None and not files:
@@ -323,11 +333,11 @@ def combine_mooring_pdf(
     ]
     combined_html = _render_combined_html(pages)
 
-    if output_path is None:
-        output_path = report_dir / f"{mooring_name}_report.pdf"
-    output_path = Path(output_path)
+    if out_path is None:
+        out_path = report_dir / f"{mooring_name}_report.pdf"
+    out_path = Path(out_path)
 
     HTML(string=combined_html, base_url=str(report_dir)).write_pdf(
-        str(output_path), stylesheets=[css]
+        str(out_path), stylesheets=[css]
     )
-    return output_path
+    return out_path

@@ -118,7 +118,7 @@ def _save_stage2_plots(moor_dir: Path) -> None:
     ):
         for nc in sorted((moor_dir / kind).glob(paths.stage_glob(2))):
             with xr.open_dataset(nc, decode_timedelta=False) as ds:
-                draw(ds, save_path=nc.with_suffix(".png"))
+                draw(ds, out_path=nc.with_suffix(".png"))
             print(f"Saved: {nc.with_suffix('.png')}")
 
 

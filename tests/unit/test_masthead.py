@@ -7,10 +7,10 @@ import yaml
 from oceanarray.mooring.instruments import instrument_entries
 from oceanarray.reports import _masthead
 from oceanarray.reports._masthead import (
+    _position_texts,
     common_facts,
     cruise_label,
-    format_instrument_counts,
-    format_position,
+    instrument_counts_text,
     masthead_facts,
 )
 
@@ -95,10 +95,10 @@ def test_separate_recovery_cruise_shown_on_its_own():
 
 
 def test_instrument_counts_by_type():
-    assert format_instrument_counts(instrument_entries(_dune2())) == (
+    assert instrument_counts_text(instrument_entries(_dune2())) == (
         "2 (MicroCAT 1 · Aquadopp 1)"
     )
-    assert format_instrument_counts(instrument_entries(_RTWB)) == (
+    assert instrument_counts_text(instrument_entries(_RTWB)) == (
         "2 (MicroCAT 1 · Current meter 1)"
     )
 
@@ -106,13 +106,13 @@ def test_instrument_counts_by_type():
 def test_instrument_counts_note_skipped_entries():
     cfg = _dune2()
     cfg["clamp"][1]["skip"] = True
-    assert format_instrument_counts(instrument_entries(cfg)) == (
+    assert instrument_counts_text(instrument_entries(cfg)) == (
         "1 (MicroCAT 1) · 1 skipped"
     )
 
 
 def test_unparseable_position_is_missing():
-    assert format_position({"latitude": "unknown", "longitude": "unknown"}) == (
+    assert _position_texts({"latitude": "unknown", "longitude": "unknown"}) == (
         "—",
         "—",
     )
@@ -146,7 +146,7 @@ def test_mooring_stack_grid_share_the_common_facts():
 
 def test_nan_position_reads_missing_not_a_crash():
     cfg = {**_dune2(), "latitude": "nan"}
-    assert format_position(cfg) == ("—", "—")
+    assert _position_texts(cfg) == ("—", "—")
     d = _as_dict(common_facts(cfg, instrument_entries(cfg)))
     assert d["Latitude"] == ("—", True)
     assert d["Longitude"] == ("—", True)
@@ -167,7 +167,7 @@ def test_page_extra_keys_match_the_keys_masthead_facts_reads(tmp_path, monkeypat
     MooringReport(proc_dir=str(_DUNE2.parents[1])).generate(
         "dune2_1_2026",
         force=True,
-        outdir=str(tmp_path),
+        out_dir=str(tmp_path),
         instruments=False,
         grid=True,
         stack=True,

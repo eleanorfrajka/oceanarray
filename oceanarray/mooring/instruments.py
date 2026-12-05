@@ -212,7 +212,7 @@ def resolve_clock_correction(entry: dict[str, Any]) -> _ClockCorrection:
     )
 
 
-def hab_for(entry: dict[str, Any]) -> Any:
+def resolve_hab(entry: dict[str, Any]) -> float | None:
     """Return an entry's height above bottom (m), filled by orientation when ``hab`` is absent.
 
     Parameters
@@ -224,8 +224,21 @@ def hab_for(entry: dict[str, Any]) -> Any:
     -------
     float or None
         ``hab``; else ``hab_top`` for ``orientation`` ``"up"``/``"upward"``, else
-        ``hab_bottom`` (also with no ``orientation``); None when that key is absent.
+        ``hab_bottom`` (also with no ``orientation``); None when that key is absent
+        or not a number.
+
+    Examples
+    --------
+    >>> resolve_hab({"hab_top": 425, "orientation": "up"})
+    425.0
+    >>> resolve_hab({"hab": "unknown"}) is None
+    True
     """
+    return _as_metres(_hab_as_written(entry))
+
+
+def _hab_as_written(entry: dict[str, Any]) -> Any:
+    """Return the entry's ``hab``, ``hab_top`` or ``hab_bottom`` (by orientation) as the YAML gives it."""
     if entry.get("hab") is not None:
         return entry["hab"]
     if str(entry.get("orientation", "") or "").lower() in ("up", "upward"):
@@ -273,7 +286,7 @@ def resolve_nominal_depth(entry: dict[str, Any], waterdepth: Any) -> _NominalDep
     >>> resolve_nominal_depth({"nominal_depth": 800}, None)
     _NominalDepth(depth=800.0, source='nominal_depth')
     """
-    hab, depth = _as_metres(hab_for(entry)), _as_metres(waterdepth)
+    hab, depth = resolve_hab(entry), _as_metres(waterdepth)
     if hab is not None and depth is not None:
         return _NominalDepth(depth - hab, FROM_HAB)
     given = _as_metres(entry.get("nominal_depth"))
@@ -339,7 +352,8 @@ def instrument_entries(
 ) -> list[dict[str, Any]]:
     """Return a mooring's processable instruments: ``clamp`` (or legacy ``instruments``), then inline.
 
-    A null ``clamp:`` or ``inline:`` is empty; ``hab`` is filled by :func:`hab_for`.
+    A null ``clamp:`` or ``inline:`` is empty; ``hab`` is filled from ``hab_top`` or
+    ``hab_bottom`` by orientation (:func:`resolve_hab`).
 
     Parameters
     ----------
@@ -374,7 +388,7 @@ def instrument_entries(
         if not isinstance(entry, dict):
             resolved.append(entry)
             continue
-        hab = hab_for(entry)
+        hab = _hab_as_written(entry)
         if hab is not None and entry.get("hab") is None:
             entry = {**entry, "hab": hab}
         resolved.append(entry)

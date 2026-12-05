@@ -19,8 +19,9 @@ import matplotlib.pyplot as plt
 import numpy as np
 import xarray as xr
 
-from oceanarray import paths
+from oceanarray import _deprecated, paths
 from oceanarray.config import parameters as params
+from oceanarray.paths import PathLike
 from oceanarray.plotters.colorbars import COLORBAR_PERCENTILES
 from oceanarray.plotters.helpers import nominal_depth_text, serial_text
 
@@ -31,12 +32,23 @@ log = logging.getLogger(__name__)
 _STYLE = plt.style.context(str(params.MPLSTYLE))
 
 
+def _old_save_path(name, out_path, save_path):
+    """Return *out_path*, or *save_path* with a warning that points past the style decorator."""
+    key = f"oceanarray.plotters.{name}(save_path=)"
+    out_path = _deprecated.resolve_keyword(key, out_path, save_path, quiet=True)
+    if save_path is not None:
+        _deprecated.warn(key, stacklevel=5)
+    return out_path
+
+
 @_STYLE
-def draw_microcat_raw(ds, save_path=None):
+def draw_microcat_raw(ds, out_path: PathLike | None = None, *, save_path=None):
     """Plot temperature, conductivity, and pressure from a raw/stage2 microcat NetCDF.
 
-    Works with seasenselib variable names (temperature, conductivity, pressure).
+    Works with seasenselib variable names (temperature, conductivity, pressure);
+    saved to *out_path* when given (``save_path``: its deprecated name, removed in 0.8.0).
     """
+    out_path = _old_save_path("draw_microcat_raw", out_path, save_path)
     panels = [("temperature", "Temperature [°C]", "tab:red")]
     if "conductivity" in ds.data_vars:
         panels.append(("conductivity", "Conductivity [mS/cm]", "tab:blue"))
@@ -63,15 +75,19 @@ def draw_microcat_raw(ds, save_path=None):
     axs[-1].xaxis.set_major_formatter(formatter)
     plt.tight_layout()
 
-    if save_path:
-        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    if out_path:
+        fig.savefig(out_path, dpi=150, bbox_inches="tight")
 
     return fig
 
 
 @_STYLE
-def draw_aquadopp_raw(ds, save_path=None):
-    """Plot east velocity, north velocity, and pressure from a raw/stage2 Aquadopp NetCDF."""
+def draw_aquadopp_raw(ds, out_path: PathLike | None = None, *, save_path=None):
+    """Plot east velocity, north velocity, and pressure from a raw/stage2 Aquadopp NetCDF.
+
+    Saved to *out_path* when given (``save_path``: its deprecated name, removed in 0.8.0).
+    """
+    out_path = _old_save_path("draw_aquadopp_raw", out_path, save_path)
 
     # Pick pressure variable — prefer 'pressure', fall back to 'pressure_1'
     pvar = next((v for v in ("pressure", "pressure_1") if v in ds.data_vars), None)
@@ -112,8 +128,8 @@ def draw_aquadopp_raw(ds, save_path=None):
     axs[-1].xaxis.set_major_formatter(mdates.ConciseDateFormatter(locator))
     plt.tight_layout()
 
-    if save_path:
-        fig.savefig(save_path, dpi=150, bbox_inches="tight")
+    if out_path:
+        fig.savefig(out_path, dpi=150, bbox_inches="tight")
 
     return fig
 
@@ -136,15 +152,17 @@ def _instrument_label(nc_path: Path, ds: xr.Dataset) -> str:
 
 @_STYLE
 def draw_mooring_timeseries(  # noqa: C901
-    proc_dir: Path,
+    proc_dir: PathLike,
     mooring: str,
     var_y: str = "temperature",
     var_color: str = None,
     colormap: str = None,
     downsample_seconds: int = None,
     markersize: float = None,
-    save_path: Path = None,
+    out_path: PathLike | None = None,
     show: bool = True,
+    *,
+    save_path: PathLike | None = None,
 ) -> plt.Figure:
     """Plot all instruments in a mooring on shared axes.
 
@@ -161,7 +179,7 @@ def draw_mooring_timeseries(  # noqa: C901
 
     Parameters
     ----------
-    proc_dir : Path
+    proc_dir : str or os.PathLike
         Path to the mooring's proc directory (e.g. ``<proc-dir>/<mooring>``).
     mooring : str
         Mooring name, e.g. ``dsG3_1_2026``.
@@ -173,14 +191,19 @@ def draw_mooring_timeseries(  # noqa: C901
         Matplotlib colormap name.  Defaults to ``parameters.DEFAULT_COLORMAP``.
     downsample_seconds : int, optional
         Resample interval in seconds.  Defaults to ``parameters.DOWNSAMPLE_SECONDS``.
-    save_path : Path, optional
+    out_path : str or os.PathLike, optional
         If given, save the figure here instead of displaying it.
+    show : bool, optional
+        Display the figure.
+    save_path : str or os.PathLike, optional
+        Deprecated name of *out_path*; removed in 0.8.0.
 
     Returns
     -------
     matplotlib.figure.Figure
 
     """
+    out_path = _old_save_path("draw_mooring_timeseries", out_path, save_path)
     cmap_name = colormap or params.DEFAULT_COLORMAP
     dt_s = downsample_seconds or params.DOWNSAMPLE_SECONDS
 
@@ -313,11 +336,11 @@ def draw_mooring_timeseries(  # noqa: C901
 
     plt.tight_layout()
 
-    if save_path:
-        fig.savefig(save_path, bbox_inches="tight")
+    if out_path:
+        fig.savefig(out_path, bbox_inches="tight")
     if show:
         plt.show()
-    if not show or save_path:
+    if not show or out_path:
         plt.close(fig)
 
     return fig

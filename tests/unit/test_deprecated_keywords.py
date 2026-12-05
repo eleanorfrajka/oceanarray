@@ -204,8 +204,8 @@ _WITH_MORE = [
         lambda g: ((), {"entry": g["entry"]}),
     ),
     (
-        "oceanarray.mooring.catalog.digest(mooring=)",
-        catalog.digest,
+        "oceanarray.mooring.catalog.catalog_sha256(mooring=)",
+        catalog.catalog_sha256,
         lambda _: ((), {"records": []}),
     ),
     (
@@ -278,7 +278,7 @@ def test_the_old_keyword_warns_where_the_function_needs_more(
     ("name", "call"),
     [
         ("entry", catalog.lookup),
-        ("records", catalog.digest),
+        ("records", catalog.catalog_sha256),
         ("path", mooring.save),
         (
             "mooring_dir",
@@ -430,15 +430,38 @@ def test_mooring_report_generate_cfg_warns_and_writes_the_same_page(
             DeprecationWarning, match=re.escape(_deprecated.message(key))
         ) as w,
     ):
-        old = report.generate(name, outdir=str(tmp_path / "old"), cfg=mooring_dict)
+        old = report.generate(name, out_dir=str(tmp_path / "old"), cfg=mooring_dict)
     assert any(m.filename == __file__ for m in w)
     with contextlib.redirect_stdout(io.StringIO()), warnings.catch_warnings():
         warnings.simplefilter("ignore")
         new = report.generate(
-            name, outdir=str(tmp_path / "new"), mooring_dict=mooring_dict
+            name, out_dir=str(tmp_path / "new"), mooring_dict=mooring_dict
         )
     assert old.name == new.name
     assert old.exists() and new.exists()
+
+
+def test_mooring_report_generate_outdir_warns_and_writes_there(mooring_dict, tmp_path):
+    """MooringReport.generate(outdir=) writes the summary page where out_dir= writes it."""
+    proc = tmp_path / "proc"
+    shutil.copytree(_DUNE2.parent, proc / _DUNE2.parent.name)
+    report = MooringReport(proc_dir=str(proc))
+    name = mooring_dict["name"]
+    key = "oceanarray.reports.MooringReport.generate(outdir=)"
+    with (
+        contextlib.redirect_stdout(io.StringIO()),
+        pytest.warns(
+            DeprecationWarning, match=re.escape(_deprecated.message(key))
+        ) as w,
+    ):
+        old = report.generate(name, outdir=tmp_path / "old")
+    assert any(m.filename == __file__ for m in w)
+    with contextlib.redirect_stdout(io.StringIO()):
+        new = report.generate(name, out_dir=tmp_path / "new")
+    assert old == tmp_path / "old" / new.name
+    assert new == tmp_path / "new" / f"{name}_report.html"
+    with pytest.raises(TypeError, match="got both"):
+        report.generate(name, out_dir=tmp_path, outdir=tmp_path)
 
 
 def test_mooring_report_generate_yaml_path_warns_and_reads_the_same_file(
@@ -459,7 +482,7 @@ def test_mooring_report_generate_yaml_path_warns_and_reads_the_same_file(
             DeprecationWarning, match=re.escape(_deprecated.message(key))
         ) as w,
     ):
-        old = report.generate(name, outdir=str(tmp_path / "old"), yaml_path=elsewhere)
+        old = report.generate(name, out_dir=str(tmp_path / "old"), yaml_path=elsewhere)
     assert any(m.filename == __file__ for m in w)
     with (
         contextlib.redirect_stdout(io.StringIO()),
@@ -468,7 +491,7 @@ def test_mooring_report_generate_yaml_path_warns_and_reads_the_same_file(
         # The plotting libraries' own deprecations are not this call's.
         warnings.simplefilter("always")
         new = report.generate(
-            name, outdir=str(tmp_path / "new"), mooring_path=elsewhere
+            name, out_dir=str(tmp_path / "new"), mooring_path=elsewhere
         )
     assert not [m for m in caught if _deprecated.REMOVED_IN in str(m.message)]
     assert old.name == new.name

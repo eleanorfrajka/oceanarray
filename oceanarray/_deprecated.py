@@ -72,8 +72,6 @@ RENAMED: dict[str, str] = {
     "oceanarray.export(overwrite=)": "the force= keyword",
     "oceanarray.pipeline.concat.concat_moorings(overwrite=)": "the force= keyword",
     "oceanarray.pipeline.grid.grid_site(overwrite=)": "the force= keyword",
-    "oceanarray.location.format_latlon(lat=)": "the latitude= keyword",
-    "oceanarray.location.format_latlon(lon=)": "the longitude= keyword",
     "oceanarray.pipeline.coordinate.apply_beam_to_enu(lat=)": "the latitude= keyword",
     "oceanarray.pipeline.coordinate.apply_beam_to_enu(lon=)": "the longitude= keyword",
     "oceanarray.pipeline.coordinate.apply_declination_to_enu(lat=)": "the latitude= keyword",
@@ -83,6 +81,10 @@ RENAMED: dict[str, str] = {
     "oceanarray.pipeline.qc.adcp.apply_adcp_surface_qc(lat=)": "the latitude= keyword",
     "oceanarray.plotters.spectrum.spectrum_markers(lat=)": "the latitude= keyword",
     "oceanarray.plotters.timeseries.draw_grid_n2(lat=)": "the latitude= keyword",
+    "oceanarray.plotters.spectrum.draw_spectrum(lat=)": "the latitude= keyword",
+    "oceanarray.plotters.spectrum.draw_grid_rotary_spectrum(lat=)": (
+        "the latitude= keyword"
+    ),
     "oceanarray.pipeline.attribution": (
         "nothing public: its helpers are internal to oceanarray (bare_doi is "
         "oceanarray.mooring.blocks.bare_doi)"
@@ -146,7 +148,7 @@ RENAMED: dict[str, str] = {
     ),
     "oceanarray.mask_rules.stack_rule(mooring=)": "the mooring_dict= keyword",
     "oceanarray.mooring.catalog.lookup(mooring=)": "the mooring_dict= keyword",
-    "oceanarray.mooring.catalog.digest(mooring=)": "the mooring_dict= keyword",
+    "oceanarray.mooring.catalog.catalog_sha256(mooring=)": "the mooring_dict= keyword",
     "oceanarray.mooring.instruments.instrument_entries(mooring=)": (
         "the mooring_dict= keyword"
     ),
@@ -316,6 +318,61 @@ RENAMED: dict[str, str] = {
     ),
     "oceanarray.config.parameters.COLORBAR_PHIGH": (
         "oceanarray.plotters.colorbars.colorbar_norm(percentiles=...)"
+    ),
+    "oceanarray.inspect.variables(data=)": "the ds= keyword",
+    "oceanarray.inspect.attributes(data=)": "the ds= keyword",
+    "oceanarray.pipeline.clock.offsets.split_value(data=)": "the values= keyword",
+    "oceanarray.analysis.spectral.select_levels(data=)": "the values= keyword",
+    "oceanarray.pipeline.gridders.filters.filter_sigma_tukey(data=)": (
+        "the values= keyword"
+    ),
+    "oceanarray.plotters.primitives.pcolormesh_panel(data=)": "the values= keyword",
+    "oceanarray.report(sig_level=)": "the sigma_levels= keyword",
+    "oceanarray.report(instruments=)": 'pages=["instruments"]',
+    "oceanarray.report(stack=)": 'pages=["stack"]',
+    "oceanarray.report(grid=)": 'pages=["grid"]',
+    "oceanarray.plotters.current.draw_rose_grid(serial_list=)": "the serials= keyword",
+    "oceanarray.plotters.diagnostic.draw_windows(instr_type=)": (
+        "the instrument_type= keyword"
+    ),
+    "oceanarray.reports.MooringReport.generate(outdir=)": "the out_dir= keyword",
+    "oceanarray.plotters.current.progressive_vector(dt_s=)": "the dt_seconds= keyword",
+    "oceanarray.readers.sbe.repair_sbe_ascii(file_path=)": "the path= keyword",
+    "oceanarray.pipeline.raw_files.find_file_tag(filename=)": "the path= keyword",
+    "oceanarray.pipeline.clock.offsets.load_mooring_instruments(output_path=)": (
+        "the proc_dir= keyword"
+    ),
+    "oceanarray.pipeline.gridders.rapid_interp.save_climatology(output_path=)": (
+        "the out_path= keyword"
+    ),
+    "oceanarray.plotters.animation.animate_hodograph(output_path=)": (
+        "the out_path= keyword"
+    ),
+    "oceanarray.reports.combine_mooring_pdf(output_path=)": "the out_path= keyword",
+    "oceanarray.plotters.draw_microcat_raw(save_path=)": "the out_path= keyword",
+    "oceanarray.plotters.draw_aquadopp_raw(save_path=)": "the out_path= keyword",
+    "oceanarray.plotters.draw_mooring_timeseries(save_path=)": "the out_path= keyword",
+    "oceanarray.pipeline.concat.shown_depths(bins=)": "the which_bins= keyword",
+    "oceanarray.instruments.hab_for": (
+        "oceanarray.mooring.instruments.resolve_hab (which returns meters, or None)"
+    ),
+    "oceanarray.location.format_latlon": (
+        "oceanarray.mooring.location.latitude_text and longitude_text "
+        "(format='decimal', decimals= for ndp=)"
+    ),
+    "oceanarray.location.format_ddm": (
+        "oceanarray.mooring.location.latitude_text or longitude_text"
+    ),
+    "oceanarray.logger.format_rel_path": "oceanarray.logger.rel_path_text",
+    "oceanarray.logger.format_time": "oceanarray.logger.time_text",
+    "oceanarray.pipeline.qc.originator.dictionary": (
+        "oceanarray.originator_flags.flag_translation"
+    ),
+    "oceanarray.readers.load_nortek_csv": (
+        "oceanarray.readers.read_nortek_csv (path= for file_path=)"
+    ),
+    "oceanarray.readers.nortek.load_nortek_csv": (
+        "oceanarray.readers.nortek.read_nortek_csv (path= for file_path=)"
     ),
 }
 

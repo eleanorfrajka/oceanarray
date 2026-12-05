@@ -42,8 +42,8 @@ def test_attach_stage_handlers_none_attaches_nothing():
 def test_format_time_rounds_to_whole_seconds():
     # Instrument clocks carry sub-second float noise; the log shows whole seconds.
     noisy = np.datetime64("2016-08-11T09:59:59.999996672")
-    assert logger.format_time(noisy) == "2016-08-11T10:00:00"
+    assert logger.time_text(noisy) == "2016-08-11T10:00:00"
 
 
 def test_format_time_handles_nat():
-    assert logger.format_time(np.datetime64("NaT")) == "NaT"
+    assert logger.time_text(np.datetime64("NaT")) == "NaT"

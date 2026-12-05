@@ -164,7 +164,7 @@ def test_flags_are_translated_by_word_not_number(tmp_path, caplog):
 
 
 def test_the_vocabulary_never_gives_7_or_8():
-    meanings, unmapped = originator_flags.vocabulary()
+    meanings, unmapped = originator_flags.flag_meaning_table()
     assert not {7, 8} & set(meanings.values())
     assert {"nominal_value", "interpolated_value", "reseved"} <= unmapped
 
@@ -355,8 +355,7 @@ def test_the_stack_page_has_the_quality_flags_section(cf7, tmp_path):
         oa.Paths(proc_dir=mooring_path.parent.parent).with_mooring(
             "cf7_2020", report_dir=tmp_path
         ),
-        instruments=False,
-        grid=False,
+        pages=["stack"],
     )
     html = (page.parent / "cf7_2020_stack_report.html").read_text(encoding="utf-8")
     assert "Quality flags" in html
@@ -549,8 +548,7 @@ def test_no_declination_warning_when_the_originator_applied_it(cf7, tmp_path):
         oa.Paths(proc_dir=mooring_path.parent.parent).with_mooring(
             "cf7_2020", report_dir=tmp_path
         ),
-        instruments=False,
-        grid=False,
+        pages=["stack"],
     )
     html = (page.parent / "cf7_2020_stack_report.html").read_text(encoding="utf-8")
     assert "as provided by the originator" in html

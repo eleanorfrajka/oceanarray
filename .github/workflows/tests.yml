@@ -114,13 +114,13 @@ jobs:
           import oceanarray
           from oceanarray.config import parameters as params
           from oceanarray.logger import load_logging_config
-          from oceanarray.originator_flags import vocabulary
+          from oceanarray.originator_flags import flag_meaning_table
           from oceanarray.reports._env import _ENV
           from oceanarray.reports._vendored.leaflet import load_leaflet
 
           assert "site-packages" in oceanarray.__file__, oceanarray.__file__
           load_logging_config()
-          vocabulary()
+          flag_meaning_table()
           load_leaflet()
           plt.style.use(str(params.MPLSTYLE))
           for name in _ENV.list_templates():

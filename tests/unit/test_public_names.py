@@ -1,4 +1,4 @@
-"""Names made private, ``force=``, ``latitude=``/``longitude=`` and ``validate --fail-on-warnings``: the old forms warn and do the same."""
+"""Names made private, ``force=``, ``latitude=`` and ``validate --fail-on-warnings``: the old forms warn and do the same."""
 
 from __future__ import annotations
 
@@ -76,18 +76,6 @@ def test_lat_keyword_warns_and_gives_the_same_flags():
     with pytest.warns(DeprecationWarning, match=re.escape(_deprecated.message(key))):
         old = apply_adcp_seabed_qc(ds.copy(), water_depth_m=985.0, lat=65.56)
     xr.testing.assert_identical(old["seabed_qc"], new["seabed_qc"])
-
-
-def test_format_latlon_old_keywords_warn_and_format_the_same():
-    """format_latlon(lat=, lon=) of dune2's position warns and gives the same text."""
-    from oceanarray.mooring.location import format_latlon, parse_latlon
-
-    lat, lon = parse_latlon(oa.mooring.load(DUNE2 / "dune2_1_2026.mooring.yaml"))
-    with pytest.warns(DeprecationWarning) as caught:
-        old = format_latlon(lat=lat, lon=lon)
-    messages = " ".join(str(w.message) for w in caught)
-    assert "format_latlon(lat=)" in messages and "format_latlon(lon=)" in messages
-    assert old == format_latlon(lat, lon) == format_latlon(latitude=lat, longitude=lon)
 
 
 def _dune2(tmp_path: Path) -> tuple[Path, oa.Paths]:

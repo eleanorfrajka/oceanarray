@@ -1451,7 +1451,7 @@ def stack_stale_reason(  # noqa: C901
     changed_inputs = []
     if attrs.get(PEOPLE_SOURCE_ATTR, "") != people_source_sha256(mooring_dict):
         changed_inputs.append("people:/source:")
-    if attrs.get(CATALOG_ATTR, "") != catalog.digest(mooring_dict, old_records):
+    if attrs.get(CATALOG_ATTR, "") != catalog.catalog_sha256(mooring_dict, old_records):
         changed_inputs.append("what its sensor catalog says of these instruments")
     if changed_inputs:
         log.warning(
@@ -1733,7 +1733,7 @@ def _stack_file(  # noqa: C901
     )
     if digest := people_source_sha256(mooring):
         ds.attrs[PEOPLE_SOURCE_ATTR] = digest
-    if digest := catalog.digest(mooring, list(sensors.records(ds).values())):
+    if digest := catalog.catalog_sha256(mooring, list(sensors.records(ds).values())):
         ds.attrs[CATALOG_ATTR] = digest
     why = reason or ("stage processing failed" if failures else "unknown")
     append_history(ds, f"stack rebuilt: {why}")

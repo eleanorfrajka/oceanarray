@@ -207,9 +207,7 @@ def test_instrument_report_warns_when_declination_unknown(no_position, tmp_path)
         Paths(proc_dir=tmp_path).with_mooring(
             "dune2_1_2026", report_dir=mdir / "report"
         ),
-        instruments=True,
-        stack=False,
-        grid=False,
+        pages=["instruments"],
     )
     html = (mdir / "report" / "instrument" / "dune2_1_2026_9920_report.html").read_text(
         encoding="utf-8"

@@ -59,12 +59,36 @@ class RawFile:
 
 
 def find_file_tag(
-    filename: str, tags: tuple[str, ...] = ("_000", "_001", "_002")
+    path: PathLike | None = None,
+    tags: tuple[str, ...] = ("_000", "_001", "_002"),
+    *,
+    filename: PathLike | None = None,
 ) -> str:
-    """Return the first of *tags* found in *filename*, or ``""``."""
-    filename = str(filename)
+    """Return the first of *tags* found in *path*, or ``""``.
+
+    Parameters
+    ----------
+    path : str or os.PathLike
+        The file name or path.
+    tags : tuple of str, optional
+        The tags looked for, in order.
+    filename : str or os.PathLike, optional
+        Deprecated name of *path*; removed in 0.8.0.
+
+    Returns
+    -------
+    str
+    """
+    path = str(
+        _deprecated.resolve_keyword(
+            "oceanarray.pipeline.raw_files.find_file_tag(filename=)",
+            path,
+            filename,
+            required="path",
+        )
+    )
     for tag in tags:
-        if tag in filename:
+        if tag in path:
             return tag
     return ""
 
@@ -72,8 +96,8 @@ def find_file_tag(
 def guess_instrument_filename(  # noqa: C901
     instrument_config: dict[str, Any],
     mooring_name: str,
-    raw_mooring_dir: Path | None,
-    input_dir: Path | None,
+    raw_mooring_dir: PathLike | None,
+    input_dir: PathLike | None,
 ) -> tuple | None:
     """Find a raw file by recovery-file naming; return ``(filename, file_type, header_or_None)`` or None.
 
@@ -86,6 +110,9 @@ def guess_instrument_filename(  # noqa: C901
       else ``converted_raw/A{serial}*/Average Velocity DF3.csv`` + ``String Data.csv`` (``nortek-csv``)
     * ``ADCP``: ``{serial}_{mooring_name}_recovery.000``, then ``{serial}_{mooring_prefix}_recovery.000`` (``rdi-raw``)
     """
+    raw_mooring_dir, input_dir = (
+        None if d is None else Path(d) for d in (raw_mooring_dir, input_dir)
+    )
     instr_type = str(instrument_config.get("instrument", "")).lower()
     raw_serial = str(instrument_config.get("serial", "")).split(",")[0].strip()
     if not raw_serial or raw_serial == "unknown":

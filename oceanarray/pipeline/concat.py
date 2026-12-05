@@ -1047,24 +1047,31 @@ def adcp_bins(ds: xr.Dataset) -> dict[tuple[int, str], list[int]]:
     return out
 
 
-def shown_depths(ds: xr.Dataset, *, bins: str = "all") -> np.ndarray:
+def shown_depths(
+    ds: xr.Dataset, *, which_bins: str | None = None, bins: str | None = None
+) -> np.ndarray:
     """Return which depths of a site stack a figure draws (no ADCP bin at or above 0 m).
 
     Parameters
     ----------
     ds : xarray.Dataset
         A site stack.
+    which_bins : {"all", "three"}, optional
+        Every ADCP bin below the surface (default), or the three :func:`adcp_bins` picks.
     bins : {"all", "three"}, optional
-        Every ADCP bin below the surface, or the three :func:`adcp_bins` picks.
+        Deprecated name of *which_bins*; removed in 0.8.0.
 
     Returns
     -------
     numpy.ndarray of bool
     """
+    which_bins = _deprecated.resolve_keyword(
+        "oceanarray.pipeline.concat.shown_depths(bins=)", which_bins, bins
+    )
     family = ds["depth_family"].values.astype(str)
     is_bin = family == "adcp"
     keep = ~(is_bin & (ds["nominal_depth"].values <= 0))
-    if bins == "three":
+    if which_bins == "three":
         chosen = np.zeros_like(keep)
         for picks in adcp_bins(ds).values():
             chosen[picks] = True

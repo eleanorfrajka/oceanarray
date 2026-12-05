@@ -79,7 +79,7 @@ def process(
     Examples
     --------
     >>> import oceanarray as oa
-    >>> paths = oa.Paths.standard("/data/OSNAP")  # doctest: +SKIP
+    >>> paths = oa.Paths.from_root("/data/OSNAP")  # doctest: +SKIP
     >>> oa.process(paths.mooring_path("M2_2016"), paths)  # doctest: +SKIP
     """
     wanted = _canonical_stages(stages)

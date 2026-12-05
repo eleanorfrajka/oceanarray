@@ -16,8 +16,8 @@ import pandas as pd
 import xarray as xr
 from scipy.signal import find_peaks
 
+from oceanarray import _deprecated, paths
 from oceanarray import mooring as _mooring
-from oceanarray import paths
 from oceanarray.analysis.clock import deployment as find_deployment
 from oceanarray.mooring.instruments import instrument_entries
 
@@ -27,8 +27,10 @@ _STAGE2_TAG = paths.stage_suffix(2).removesuffix(".nc")
 def load_mooring_instruments(
     mooring_name,
     base_dir,  # noqa: ARG001
-    output_path,
+    proc_dir=None,
     file_suffix=_STAGE2_TAG,
+    *,
+    output_path=None,
 ):
     """Load all instruments for a mooring from netCDF files and enrich with YAML metadata.
 
@@ -38,10 +40,12 @@ def load_mooring_instruments(
         Name of the mooring (e.g., 'dsE_1_2018')
     base_dir : str
         Base directory path (currently unused — reserved for future use)
-    output_path : str
-        Path to processed data directory
+    proc_dir : str or os.PathLike
+        Folder that holds the mooring folders
     file_suffix : str, optional
         File suffix to use (e.g. '_stage2', '_stage3'), default '_stage2'
+    output_path : str, optional
+        Deprecated name of *proc_dir*; removed in 0.8.0.
 
     Returns
     -------
@@ -51,8 +55,14 @@ def load_mooring_instruments(
         YAML metadata for the mooring
 
     """
-    proc_dir = output_path + mooring_name
-    mooring_path = proc_dir + "/" + mooring_name + ".mooring.yaml"
+    proc_dir = _deprecated.resolve_keyword(
+        "oceanarray.pipeline.clock.offsets.load_mooring_instruments(output_path=)",
+        proc_dir,
+        output_path,
+        required="proc_dir",
+    )
+    mooring_dir = str(Path(proc_dir) / mooring_name)
+    mooring_path = mooring_dir + "/" + mooring_name + ".mooring.yaml"
 
     mooring_dict = _mooring.load(mooring_path)
 
@@ -65,7 +75,7 @@ def load_mooring_instruments(
     datasets = []
     for i in instrument_list:
         fname = mooring_name + "_" + str(i["serial"]) + file_suffix + ".nc"
-        rawfile = proc_dir + "/" + i["instrument"] + "/" + fname
+        rawfile = mooring_dir + "/" + i["instrument"] + "/" + fname
 
         if Path(rawfile).exists():
             print(rawfile)
@@ -746,7 +756,9 @@ def lag_correlation(
     return corrs
 
 
-def split_value(data: np.ndarray, nbins: int = 30) -> float:
+def split_value(
+    values: np.ndarray | None = None, nbins: int = 30, *, data: np.ndarray | None = None
+) -> float:
     """Find the histogram-based threshold between two data modes.
 
     Computes a ``nbins``-bin histogram, locates the two highest peaks, and
@@ -754,11 +766,13 @@ def split_value(data: np.ndarray, nbins: int = 30) -> float:
 
     Parameters
     ----------
-    data : np.ndarray
+    values : np.ndarray
         1-D array (NaNs are removed before binning).
     nbins : int, optional
         Number of histogram bins (default 30).  Increase if the two modes
         are not resolved.
+    data : np.ndarray, optional
+        Deprecated name of *values*; removed in 0.8.0.
 
     Returns
     -------
@@ -773,9 +787,15 @@ def split_value(data: np.ndarray, nbins: int = 30) -> float:
         two modes.
 
     """
-    data = data[~np.isnan(data)]  # Remove NaNs for histogram
+    values = _deprecated.resolve_keyword(
+        "oceanarray.pipeline.clock.offsets.split_value(data=)",
+        values,
+        data,
+        required="values",
+    )
+    values = values[~np.isnan(values)]  # Remove NaNs for histogram
     # Step 1: Create histogram
-    counts, bins = np.histogram(data, bins=nbins)
+    counts, bins = np.histogram(values, bins=nbins)
 
     # Step 2: Find peaks
     peaks, _ = find_peaks(counts)

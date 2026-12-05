@@ -154,7 +154,7 @@ def test_knockdown_is_built_once_per_deployment_report(tmp_path, monkeypatch) ->
 
     monkeypatch.setattr(_mooring, "build_knockdown", counted)
     MooringReport(proc_dir=str(_DUNE2.parent)).generate(
-        "dune2_1_2026", force=True, outdir=str(tmp_path)
+        "dune2_1_2026", force=True, out_dir=str(tmp_path)
     )
     assert len(calls) == 1
 

@@ -95,28 +95,15 @@ def cruise_label(mooring_dict: Mapping[str, Any]) -> str:
     return str(deploy) if deploy == recover else f"{deploy} / {recover}"
 
 
-def format_position(mooring_dict: Mapping[str, Any]) -> tuple[str, str]:
-    """Return a mooring YAML's (latitude, longitude) in degrees and decimal minutes.
-
-    Parameters
-    ----------
-    mooring_dict : Mapping
-        A loaded mooring YAML.
-
-    Returns
-    -------
-    tuple[str, str]
-        For example ``("65° 43.91′ N", "027° 48.00′ W")``; ``("—", "—")`` when no
-        position key pair parses (stage 1 already warns about that).
-
-    """
+def _position_texts(mooring_dict: Mapping[str, Any]) -> tuple[str, str]:
+    """Return a mooring YAML's (latitude, longitude) as text, ``("—", "—")`` when it has none."""
     lat, lon, source = location.parse_latlon_with_source(dict(mooring_dict))
     if location.is_unknown_latlon_source(source):
         return MISSING, MISSING
-    return location.format_ddm(lat, is_lat=True), location.format_ddm(lon, is_lat=False)
+    return location.latitude_text(lat), location.longitude_text(lon)
 
 
-def format_instrument_counts(
+def instrument_counts_text(
     entries: Iterable[Any],
     *,
     labels: Mapping[str, str] | None = None,
@@ -197,7 +184,7 @@ def common_facts(mooring_dict: Mapping[str, Any], entries: Iterable[Any]) -> lis
     """
     deploy_dt = _parse_dt(mooring_dict.get("deployment_time"))
     recover_dt = _parse_dt(mooring_dict.get("recovery_time"))
-    latitude, longitude = format_position(mooring_dict)
+    latitude, longitude = _position_texts(mooring_dict)
     return [
         _fact("Deployment cruise", _first(mooring_dict, "deployment_cruise", "cruise")),
         _fact("Deployment ship", _first(mooring_dict, "deployment_ship", "ship")),
@@ -209,7 +196,7 @@ def common_facts(mooring_dict: Mapping[str, Any], entries: Iterable[Any]) -> lis
         _fact("Deployment", _format_dt(deploy_dt)),
         _fact("Recovery", _format_dt(recover_dt)),
         _fact("Duration", _format_duration(deploy_dt, recover_dt)),
-        _fact("Instruments", format_instrument_counts(entries)),
+        _fact("Instruments", instrument_counts_text(entries)),
     ]
 
 
