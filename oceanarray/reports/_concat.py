@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import functools
 import logging
 import math
 import os
@@ -1216,12 +1217,18 @@ def generate_concat_page(
                 )
             ),
             "ts_by_deployment": drawn(
-                _ts.draw_ts_by_deployment, "ts_by_deployment", slot="half"
+                _ts.fig_ts_by_deployment, "ts_by_deployment", slot="half"
             ),
             "ts_points": drawn(
-                _ts.draw_ts_points_by_deployment, "ts_points", slot="half"
+                functools.partial(_ts.fig_ts_by_deployment, show="points"),
+                "ts_points",
+                slot="half",
             ),
-            "ts_medians": drawn(_ts.draw_ts_medians, "ts_medians", slot="half"),
+            "ts_medians": drawn(
+                functools.partial(_ts.fig_ts_by_deployment, show="medians"),
+                "ts_medians",
+                slot="half",
+            ),
             "trajectories_aquadopp": as_panel(
                 lambda: (
                     _make_multi_aquadopp_progressive_vector_b64(depth_view)

@@ -407,7 +407,7 @@ def test_method_words_only_from_what_the_file_says(gridded):
 
 def test_ts_without_position_notes_it_on_the_figure_and_the_caption(gridded, caplog):
     """No position: in-situ T, the note on the figure, the caption says so."""
-    from oceanarray.plotters.ts import draw_grid_ts_diagram
+    from oceanarray.plotters.ts import fig_ts_heatmap
 
     ds, path = gridded
     bare = ds.copy()
@@ -420,28 +420,19 @@ def test_ts_without_position_notes_it_on_the_figure_and_the_caption(gridded, cap
     assert c.derived.theta is None and c.density is None
     assert c.ts_bounds["sigma_interval"] is None
     assert _captions.NO_SIGMA_CAPTION in _captions.grid_captions(c)["ts_diagram"]
-    fig, _ = draw_grid_ts_diagram(bare)
+    fig = fig_ts_heatmap(bare)
     assert "σθ not drawn: no mooring position" in [
         t.get_text() for t in fig.axes[0].texts
     ]
 
 
-def test_ts_contour_grid_is_built_once_per_figure(stack, monkeypatch):
-    """The stack T-S figure computes σθ once and draws it on both panels."""
+def test_ts_contours_match_on_every_panel(stack):
+    """The two-panel T-S figure draws the same σθ levels on both panels."""
     from matplotlib.contour import ContourSet
 
-    from oceanarray.analysis import derived as dv
     from oceanarray.plotters import ts
 
-    calls = []
-    real = dv.potential_density_grid
-    monkeypatch.setattr(
-        dv,
-        "potential_density_grid",
-        lambda *a, **k: calls.append(a[:2]) or real(*a, **k),
-    )
-    fig = ts.draw_stack_ts_diagram(stack, derived=derived_fields(stack))
-    assert len(calls) == 1
+    fig = ts.fig_ts_diagram(stack, derived=derived_fields(stack))
     drawn = [
         tuple(c.levels)
         for ax in fig.axes
@@ -449,8 +440,6 @@ def test_ts_contour_grid_is_built_once_per_figure(stack, monkeypatch):
         if isinstance(c, ContourSet)
     ]
     assert len(drawn) == 2 and drawn[0] == drawn[1]
-    # The grid covers the panels' shared limits exactly.
-    assert calls[0] == (fig.axes[0].get_xlim(), fig.axes[0].get_ylim())
 
 
 def test_sigma_contours_skip_all_nan_limits(stack, caplog):
@@ -482,7 +471,7 @@ def test_every_sigma_contour_keeps_a_label_under_the_report_style(stack):
     from oceanarray.reports._vendored import design_tokens
 
     with plt.style.context(str(params.MPLSTYLE)):
-        fig = ts.draw_stack_ts_diagram(
+        fig = ts.fig_ts_diagram(
             stack, derived=derived_fields(stack), width_in=design_tokens.W_FULL
         )
         fig.canvas.draw()

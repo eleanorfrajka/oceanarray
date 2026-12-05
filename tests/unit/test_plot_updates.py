@@ -18,7 +18,6 @@ from oceanarray.analysis import site
 from oceanarray.config import parameters as params
 from oceanarray.pipeline.concat import cell_deployment, concat
 from oceanarray.plotters import current, helpers, ts
-from oceanarray.plotters import site as site_plots
 from oceanarray.plotters.primitives import pcolormesh_panel
 from oceanarray.plotters.timeseries import _mark_deployments
 
@@ -127,7 +126,7 @@ def test_the_median_line_averages_colocated_levels():
 def test_ts_by_deployment_draws_outlines_medians_and_lines(flmb_site, monkeypatch):
     # Draw every level regardless of size, to check the outline/median/line logic.
     monkeypatch.setattr(ts, "TS_MIN_LEVEL_POINTS", 1)
-    fig = ts.draw_ts_by_deployment(flmb_site)
+    fig = ts.fig_ts_by_deployment(flmb_site)
     assert fig is not None
     ax = fig.axes[0]
     assert ax.collections, "no outline was drawn"
@@ -141,7 +140,7 @@ def test_a_short_full_deployment_is_not_dropped(flmb_site):
     # The fixture's deployments are ~2 weeks each; at the default minimum they are
     # still drawn (a short but complete deployment is kept, not dropped for being
     # shorter than some duration — which would lose a mooring like dune2).
-    fig = ts.draw_ts_by_deployment(flmb_site)
+    fig = ts.fig_ts_by_deployment(flmb_site)
     assert fig is not None
     plt.close(fig)
 
@@ -149,7 +148,7 @@ def test_a_short_full_deployment_is_not_dropped(flmb_site):
 def test_too_many_outlines_leave_medians_and_lines_only(flmb_site, monkeypatch):
     monkeypatch.setattr(ts, "TS_MIN_LEVEL_POINTS", 1)
     monkeypatch.setattr(ts, "TS_MAX_OUTLINES", 0)
-    fig = ts.draw_ts_by_deployment(flmb_site)
+    fig = ts.fig_ts_by_deployment(flmb_site)
     contours = [c for c in fig.axes[0].collections if "Contour" in c.__class__.__name__]
     # Only the σ0 background remains.
     assert len(contours) == 1
@@ -253,9 +252,7 @@ def test_site_ts_marks_each_pin_on_its_curve(flmb_site):
         th[k, inside] = np.interp(
             pressure[inside], np.array(p)[order], np.array(t)[order]
         )
-    fig = site_plots.draw_site_ts(
-        th, sa, names, None, None, pressure=pressure, pins=pins
-    )
+    fig = ts.fig_ts_profiles(th, sa, names, None, None, pressure=pressure, pins=pins)
     circles = [ln for ln in fig.axes[0].lines if ln.get_marker() == "o"]
     expected = 0
     for k in range(len(names)):

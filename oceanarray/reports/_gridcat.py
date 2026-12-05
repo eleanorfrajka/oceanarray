@@ -18,6 +18,7 @@ from ..config import parameters as params
 from ..pipeline.dataset import canonical_grid_attrs
 from ..plotters import helpers as _helpers
 from ..plotters import site as site_plots
+from ..plotters import ts as ts_plots
 from ..plotters.site import section_cmap, symmetric_limit
 from . import _captions as _captions_mod
 from . import _masthead
@@ -400,7 +401,7 @@ def _figures(  # noqa: C901
                 temperature, salinity, pressure, *position
             )
         return render_slot(
-            site_plots.draw_site_ts,
+            ts_plots.fig_ts_profiles,
             temperature,
             salinity,
             names,

@@ -746,7 +746,7 @@ def ts_caption(ds: Any, record: Mapping[str, Any], counts: Mapping[int, int]) ->
         An instrument's stage file.
     record : Mapping
         What the figure drew: ``theta`` (bool), ``sigma_interval`` (float or None),
-        ``colour`` (``"pressure"`` or ``"sample"``), ``oxygen`` (bool).
+        ``colour`` (``"pressure"`` or None), ``oxygen`` (bool).
     counts : Mapping of int to int
         Values marked per flag.
 
@@ -759,15 +759,10 @@ def ts_caption(ds: Any, record: Mapping[str, Any], counts: Mapping[int, int]) ->
         if record.get("theta", True)
         else f"In-situ temperature ({record.get('no_sigma') or 'position unknown'}, no σθ)"
     )
-    colour = (
-        "pressure"
-        if record.get("colour", "pressure") == "pressure"
-        else "sample number"
-    )
+    colour = " coloured by pressure" if record.get("colour", "pressure") else ""
     text = (
         f"{t} against salinity ({labels.variable_unit_text(ds, 'salinity')}). Left: "
-        f"each sample coloured by {colour}. Right: "
-        "number of samples in each bin (log scale)."
+        f"each sample{colour}. Right: number of samples in each bin (log scale)."
     )
     if record.get("oxygen"):
         text += " A third panel colours each sample by oxygen saturation."

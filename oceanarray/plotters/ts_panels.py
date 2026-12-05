@@ -420,6 +420,44 @@ def draw_ts_outlines(
     return drawn
 
 
+def draw_ts_flags(
+    ax: plt.Axes,
+    x: Any,
+    y: Any,
+    *,
+    flags: Any,
+    markers: dict[int, tuple[str, dict]],
+) -> dict[int, int]:
+    """Mark the values whose flag has a marker, with a legend when any is marked.
+
+    Parameters
+    ----------
+    ax : matplotlib.axes.Axes
+        T-S axes.
+    x, y : array-like
+        Salinity and temperature.
+    flags : array-like
+        One flag per value.
+    markers : dict
+        Flag -> (legend label, ``Axes.scatter`` style).
+
+    Returns
+    -------
+    dict of int to int
+        Values marked per flag.
+    """
+    xv, yv, fv = np.asarray(x), np.asarray(y), np.asarray(flags)
+    counts = {}
+    for flag, (label, style) in markers.items():
+        pick = fv == flag
+        counts[flag] = int(pick.sum())
+        if counts[flag]:
+            ax.scatter(xv[pick], yv[pick], label=label, **style)
+    if any(counts.values()):
+        ax.legend(loc="best", framealpha=0.8)
+    return counts
+
+
 def _interval_format(interval: float) -> str:
     """Return the ``%`` format that prints each multiple of *interval* with its digits."""
     digits = max(0, -int(np.floor(np.log10(interval) + 1e-9)))

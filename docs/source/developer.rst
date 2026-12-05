@@ -419,7 +419,13 @@ drawn at the width of its place on the page, never resized after; ``None`` means
 "not applicable to this file". It picks the data (masking, θ) and builds the figure
 from ``plot_<what>`` panels and ``draw_<what>`` elements (section 5). Figure
 functions written before this rule are still named ``draw_<what>``; each family is
-renamed when it moves onto panels (T-S first). The report adapter ``_make_<what>_b64`` calls
+renamed when it moves onto panels. T-S has moved: ``plotters/ts.py`` holds
+``fig_ts_diagram`` (instrument and stack pages), ``fig_ts_heatmap`` (grid),
+``fig_ts_by_deployment`` (``show=`` picks outlines, points or medians) and
+``fig_ts_profiles`` (site pages), each drawn on ``ts_axes`` from the panels and
+elements of ``plotters/ts_panels.py``. A difference between two pages is an argument
+of the figure function (``flag_sources=``, ``full_range=``), never of a panel. The
+report adapter ``_make_<what>_b64`` calls
 ``render_b64``, which applies the report style, encodes and closes the figure. A
 plotter may use pyplot (``plt.subplots``); ``render_b64`` closes every figure it
 encodes, and the test suite checks that none is left open. A plotter does not call
@@ -474,7 +480,8 @@ grid and the captions agree on what was left out.
 a statistic or the grid. A figure that *shows* flags (colored markers on suspect
 points, the flag rows) is a different job: it reads the flag variable through
 ``marker_flags`` and draws every flagged point, including the ones masking hides
-elsewhere.
+elsewhere. ``fig_ts_diagram`` does both: its dots and counts are masked, and with
+``flag_sources=`` the element ``draw_ts_flags`` marks every suspect and bad value.
 
 .. code-block:: python
 
@@ -489,8 +496,9 @@ figure that drops flags itself. Planned: ``plotters/helpers.py``,
 ``reports/_read.py`` still drop ``QC_BAD_FLAGS`` (3, 4, 9) directly; the fix moves
 them to ``masking`` and retires ``QC_BAD_FLAGS``.
 
-*Planned:* a figure function returns the figure plus a small record of what it drew, and
-captions read that record.
+A figure function returns the figure and fills a ``record=`` dict with what it drew
+(the σθ interval, the coloring, flag counts, axis bounds); the caption reads that
+record. The T-S figures do this; for the others it is planned.
 
 3.8 Pages
 ~~~~~~~~~
@@ -906,7 +914,7 @@ The rest:
        - ``mooring.check``
      * - a figure
        - ``fig_<what>(…)``, returning ``Figure | None``
-       - ``fig_ts_medians`` (planned)
+       - ``fig_ts_diagram``
      * - one complete panel
        - ``plot_<what>(ax, x, y, …)``, returning the mappable or ``None``
        - ``plot_ts_scatter``
@@ -1021,7 +1029,7 @@ The rest:
 ``calc_psal``); ``format_*`` and ``*_label`` display helpers become ``*_text``
 (``format_ddm``, ``format_durations``, ``unit_label``, ``cruise_label``);
 ``generate_*_report`` becomes ``generate_*_page`` (array); the figure functions
-``draw_<what>(ds, …)`` become ``fig_<what>``; ``plot_title`` and
+``draw_<what>(ds, …)`` other than T-S become ``fig_<what>``; ``plot_title`` and
 ``plot_climatology`` become ``draw_title`` and ``draw_climatology``, because they
 add an element; ``plot_deployment_boundaries`` makes a figure and becomes
 ``fig_deployment_boundaries``; the

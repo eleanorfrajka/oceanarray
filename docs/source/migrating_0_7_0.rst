@@ -174,6 +174,43 @@ These names still work, with a ``DeprecationWarning``, until 0.8.0.
    * - ``oceanarray.config.parameters.COLORBAR_PHIGH``
      - ``oceanarray.plotters.colorbars.colorbar_norm(percentiles=...)``
 
+T-S figures
+-----------
+
+The T-S figure functions are named ``fig_<what>``. The old names still work, with
+a ``DeprecationWarning``, until 0.8.0. One figure, ``fig_ts_diagram``, replaces
+the instrument and stack two-panel figures: it takes a dataset (open an instrument
+file with ``xarray.load_dataset``), and ``flag_sources=`` marks suspect and bad
+values. ``fig_ts_heatmap`` returns the figure alone and puts the bounds that
+``draw_grid_ts_diagram`` returned in ``record=``.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Old name
+     - Use instead
+   * - ``oceanarray.plotters.ts.draw_ts_diagram``
+     - ``oceanarray.plotters.ts.fig_ts_diagram``
+   * - ``oceanarray.plotters.ts.draw_stack_ts_diagram``
+     - ``oceanarray.plotters.ts.fig_ts_diagram``
+   * - ``oceanarray.plotters.ts.draw_grid_ts_diagram``
+     - ``oceanarray.plotters.ts.fig_ts_heatmap``
+   * - ``oceanarray.plotters.ts.draw_ts_by_deployment``
+     - ``oceanarray.plotters.ts.fig_ts_by_deployment``
+   * - ``oceanarray.plotters.ts.draw_ts_points_by_deployment``
+     - ``oceanarray.plotters.ts.fig_ts_by_deployment(show='points')``
+   * - ``oceanarray.plotters.ts.draw_ts_medians``
+     - ``oceanarray.plotters.ts.fig_ts_by_deployment(show='medians')``
+   * - ``oceanarray.plotters.site.draw_site_ts``
+     - ``oceanarray.plotters.ts.fig_ts_profiles``
+   * - ``oceanarray.plotters.draw_ts_diagram``
+     - ``oceanarray.plotters.fig_ts_diagram``
+   * - ``oceanarray.plotters.draw_stack_ts_diagram``
+     - ``oceanarray.plotters.fig_ts_diagram``
+   * - ``oceanarray.plotters.draw_grid_ts_diagram``
+     - ``oceanarray.plotters.fig_ts_heatmap``
+
 Keywords that say what they carry
 ---------------------------------
 

@@ -352,7 +352,7 @@ A site's gridded record over the years: display averaging, anomalies, medians.
 
 site figures
 ^^^^^^^^^^^^
-Sections over the years, profiles and T-S per deployment.
+Sections over the years and profiles per deployment.
 
 .. automodule:: oceanarray.plotters.site
    :members:
@@ -645,7 +645,7 @@ Power spectra and rotary spectrum figures.
 
 ts
 ^^
-T-S scatter and density-colored scatter figures.
+T-S figures (``fig_ts_*``): instrument, stack, grid, by deployment and site profiles.
 
 .. automodule:: oceanarray.plotters.ts
    :members:

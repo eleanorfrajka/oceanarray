@@ -141,8 +141,8 @@ def test_grid_hydrography_panel_title_is_salinity_psu():
 
 def test_stack_ts_axis_is_salinity_psu():
     """The stack T-S diagram's x-axis reads "Salinity (PSU)"."""
-    from oceanarray.plotters.ts import draw_stack_ts_diagram
+    from oceanarray.plotters.ts import fig_ts_diagram
 
     with xr.open_dataset(_FIX / _DUNE2 / f"{_DUNE2}_stack.nc", engine="netcdf4") as ds:
-        fig = _quiet(draw_stack_ts_diagram, ds.load())
+        fig = _quiet(fig_ts_diagram, ds.load())
     assert fig.axes[0].get_xlabel() == "Salinity (PSU)"

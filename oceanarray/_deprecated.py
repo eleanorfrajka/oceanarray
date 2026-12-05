@@ -310,6 +310,28 @@ RENAMED_NEXT: dict[str, str] = {
     "oceanarray.plotters.ts.sigma_contour_levels": (
         "oceanarray.plotters.ts_panels.sigma_contour_levels"
     ),
+    "oceanarray.plotters.ts.draw_ts_diagram": (
+        "oceanarray.plotters.ts.fig_ts_diagram on the opened file, flag_sources= to mark flags"
+    ),
+    "oceanarray.plotters.ts.draw_stack_ts_diagram": "oceanarray.plotters.ts.fig_ts_diagram",
+    "oceanarray.plotters.ts.draw_grid_ts_diagram": (
+        "oceanarray.plotters.ts.fig_ts_heatmap (it returns the figure and fills record= with the bounds)"
+    ),
+    "oceanarray.plotters.ts.draw_ts_by_deployment": "oceanarray.plotters.ts.fig_ts_by_deployment",
+    "oceanarray.plotters.ts.draw_ts_points_by_deployment": (
+        "oceanarray.plotters.ts.fig_ts_by_deployment(show='points')"
+    ),
+    "oceanarray.plotters.ts.draw_ts_medians": (
+        "oceanarray.plotters.ts.fig_ts_by_deployment(show='medians')"
+    ),
+    "oceanarray.plotters.site.draw_site_ts": "oceanarray.plotters.ts.fig_ts_profiles",
+    "oceanarray.plotters.draw_ts_diagram": (
+        "oceanarray.plotters.fig_ts_diagram on the opened file, flag_sources= to mark flags"
+    ),
+    "oceanarray.plotters.draw_stack_ts_diagram": "oceanarray.plotters.fig_ts_diagram",
+    "oceanarray.plotters.draw_grid_ts_diagram": (
+        "oceanarray.plotters.fig_ts_heatmap (it returns the figure and fills record= with the bounds)"
+    ),
     "oceanarray.plotters.primitives.colorbar_norm": (
         "oceanarray.plotters.colorbars.colorbar_norm"
     ),

@@ -7,7 +7,8 @@ import numpy as np
 import xarray as xr
 
 from oceanarray.plotters.colorbars import colorbar_extend, unit_colorbar
-from oceanarray.plotters.ts import ts_axes
+from oceanarray.plotters.helpers import FLAG_SOURCES
+from oceanarray.plotters.ts import fig_ts_diagram, ts_axes
 from oceanarray.plotters.ts_panels import (
     draw_ts_contours,
     plot_ts_heatmap,
@@ -122,3 +123,19 @@ def test_colorbar_marks_only_the_ends_the_data_pass():
         assert unit_colorbar(cax, dots).extend == "min"
     finally:
         plt.close(fig)
+
+
+def test_instrument_figure_full_range_keeps_every_value_in_view():
+    """With flags marked and ``full_range``, the axes cover every finite S and T (dune2 MicroCAT)."""
+    ds = xr.load_dataset(_MICROCAT)
+    s, t = ds["salinity"].values, ds["temperature"].values
+    fig = fig_ts_diagram(ds, flag_sources=FLAG_SOURCES, full_range=True)
+    tight = fig_ts_diagram(ds, flag_sources=FLAG_SOURCES)
+    try:
+        (x0, x1), (y0, y1) = fig.axes[0].get_xlim(), fig.axes[0].get_ylim()
+        assert x0 <= np.nanmin(s) and x1 >= np.nanmax(s)
+        assert y0 <= np.nanmin(t) and y1 >= np.nanmax(t)
+        assert tight.axes[0].get_ylim()[0] > y0
+    finally:
+        plt.close(fig)
+        plt.close(tight)

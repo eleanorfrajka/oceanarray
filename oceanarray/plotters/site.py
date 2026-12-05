@@ -1,4 +1,4 @@
-"""Figures of a site's gridded record: sections over the years, profiles and T-S per deployment.
+"""Figures of a site's gridded record: sections over the years and profiles per deployment.
 
 Tier-2 plotters for the site grid page; the numbers come from
 :mod:`oceanarray.analysis.site`. Each ``draw_*`` takes plain arrays and returns a
@@ -7,26 +7,20 @@ Figure (or None when there is nothing to draw).
 
 from __future__ import annotations
 
-import functools
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
+from oceanarray import _deprecated
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
 from ..config import labels
 from ..config import parameters as params
-from .helpers import (
-    _velocity_panel_style,
-    deployment_color,
-    deployment_line,
-    legend_below,
-)
+from . import ts
+from .helpers import _velocity_panel_style, deployment_line, legend_below
 from .primitives import date_axis, pcolormesh_panel
 from .timeseries import _label_line_ends, _mark_deployments
-from .ts import ts_axes
-from .ts_panels import draw_ts_contours, plot_ts_profiles
 
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
@@ -374,114 +368,7 @@ def draw_site_profiles(
     return fig
 
 
-def draw_site_ts(
-    theta: np.ndarray,
-    salinity: np.ndarray,
-    names: Sequence[str],
-    longitude: float | None,
-    latitude: float | None,
-    *,
-    sigma0_levels: Sequence[float] = (),
-    sigma2_levels: Sequence[float] = (),
-    pressure: np.ndarray | None = None,
-    pins: Sequence[Sequence[float]] | None = None,
-    width_in: float = report_tokens.W_HALF,
-) -> plt.Figure | None:
-    """θ-S of each deployment's median profile, with σ₀ and σ₂ contours and instrument pins.
-
-    Parameters
-    ----------
-    theta, salinity : numpy.ndarray
-        Median θ (°C) and salinity, ``(deployment, pressure)``.
-    names : sequence of str
-        Deployment names.
-    longitude, latitude : float or None
-        Site position; None: in-situ temperature, no contours.
-    sigma0_levels, sigma2_levels : sequence of float, optional
-        Isopycnals (kg m⁻³).
-    pressure : numpy.ndarray, optional
-        Grid pressure levels (dbar).
-    pins : sequence of sequence of float, optional
-        Instrument mean pressures per deployment, circled.
-    width_in : float, optional
-        Figure width (inches).
-
-    Returns
-    -------
-    matplotlib.figure.Figure or None
-        None when no deployment has both θ and S.
-    """
-    from oceanarray.analysis.derived import potential_density_grid
-
-    ok = np.isfinite(theta) & np.isfinite(salinity)
-    if not ok.any():
-        return None
-    fig, (ax,), _ = ts_axes(width_in, colorbar=False)
-    # The full range of the medians, so a bad record stays in view.
-    s_lo, s_hi = float(salinity[ok].min()), float(salinity[ok].max())
-    t_lo, t_hi = float(theta[ok].min()), float(theta[ok].max())
-    s_pad = max(0.1 * (s_hi - s_lo), 0.01)
-    t_pad = max(0.1 * (t_hi - t_lo), 0.05)
-    ax.set_xlim(s_lo - s_pad, s_hi + s_pad)
-    ax.set_ylim(t_lo - t_pad, t_hi + t_pad)
-    known = longitude is not None and latitude is not None
-    styles = [deployment_line(k, len(names)) for k in range(theta.shape[0])]
-    plot_ts_profiles(
-        ax,
-        salinity,
-        theta,
-        colors=[st["color"] for st in styles],
-        linestyles=[st["ls"] for st in styles],
-        legend_labels=list(names),
-        linewidth=1.3,
-        xlabel=labels.registry_label("salinity"),
-        ylabel=labels.registry_label(
-            "potential_temperature" if known else "temperature"
-        ),
-    )
-    if pins is not None and pressure is not None:
-        p_all = np.asarray(pressure, dtype=float)
-        half = 0.5 * float(np.median(np.diff(p_all))) if p_all.size > 1 else 0.0
-        for k in np.flatnonzero(ok.any(axis=1)):
-            p_ok = p_all[ok[k]]
-            at = [
-                float(np.clip(x, p_ok.min(), p_ok.max()))
-                for x in (pins[k] if k < len(pins) else ())
-                if p_ok.min() - half <= x <= p_ok.max() + half
-            ]
-            if at:
-                ax.plot(
-                    np.interp(at, p_ok, salinity[k][ok[k]]),
-                    np.interp(at, p_ok, theta[k][ok[k]]),
-                    ls="none",
-                    marker="o",
-                    ms=4,
-                    color=deployment_color(k, len(names)),
-                    mec="black",
-                    mew=0.4,
-                    zorder=4,
-                )
-    # σ0 thin and dark, σ2 thick and light: on a T-S diagram they cross, so they
-    # must differ. Each entry: levels, reference (dbar), color, line width, name.
-    for levels, reference, color, width, name in (
-        (sigma2_levels, 2000, "0.7", 1.2, r"$\sigma_2$"),
-        (sigma0_levels, 0, "0.4", 0.6, r"$\sigma_0$"),
-    ):
-        if levels and known:
-            draw_ts_contours(
-                ax,
-                functools.partial(
-                    potential_density_grid,
-                    latitude=latitude,
-                    longitude=longitude,
-                    n_grid=100,
-                    reference_dbar=reference,
-                ),
-                levels=list(levels),
-                fmt=f"{name} %g",
-                color=color,
-                linewidth=width,
-                fontsize="small",
-            )
-    ax.legend(fontsize=report_tokens.ANNOT_FS, ncols=2)
-    return fig
+#: Released names now in :mod:`.ts`: each still imports, warning, until 0.8.0.
+__getattr__ = _deprecated.moved_names(
+    __name__, {"draw_site_ts": lambda: ts.fig_ts_profiles}
+)

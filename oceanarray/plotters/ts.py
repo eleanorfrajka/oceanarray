@@ -2,10 +2,10 @@
 
 from __future__ import annotations
 
+import functools
 import logging
-from collections.abc import Iterable, Sequence
+from collections.abc import Callable, Iterable, Sequence
 from dataclasses import dataclass
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import numpy as np
@@ -22,11 +22,12 @@ from .colorbars import (
     nice_colorbar_ticks,
     unit_colorbar,
 )
+from .helpers import FLAG_SOURCES, as_dataset
 from .helpers import QC_MARKER as _QC_MARKER
-from .helpers import as_dataset
 from .primitives import plot_title, square_axes_grid
 from .ts_panels import (
     draw_ts_contours,
+    draw_ts_flags,
     draw_ts_outlines,
     plot_ts_heatmap,
     plot_ts_medians,
@@ -45,6 +46,12 @@ logger = logging.getLogger(__name__)
 #: x-axis label of every T-S panel: ``"Salinity (PSU)"`` (practical salinity, PSS-78).
 SALINITY_LABEL: str = labels.registry_label("salinity")
 
+#: Legend label and marker of the suspect (3) and bad (4) values on the instrument page.
+_FLAG_MARKERS: dict[int, tuple[str, dict]] = {
+    3: ("suspect", _QC_MARKER[3]),
+    4: ("bad", _QC_MARKER[4]),
+}
+
 
 def _theta(
     ds: xr.Dataset,
@@ -52,83 +59,32 @@ def _theta(
     salinity: np.ndarray,
     pressure: np.ndarray | None,
     derived: DerivedFields | None = None,
-) -> tuple[np.ndarray, tuple[float, float] | None, str]:
-    """Return θ where the position is known (else in-situ T), the position or None, and the y label."""
-    from oceanarray.analysis.derived import mooring_position, potential_temperature_of
+) -> tuple[np.ndarray, Callable | None, str]:
+    """Return θ where the position is known (else in-situ T), σθ on a grid there (else None), and the y label."""
+    from oceanarray.analysis.derived import (
+        mooring_position,
+        potential_density_grid,
+        potential_temperature_of,
+    )
 
     if derived is not None:
         lat, lon = derived.latitude, derived.longitude
-        theta = derived.theta
-        if theta is not None and np.shape(theta) == np.shape(temperature):
-            values = np.where(
-                np.isfinite(temperature), np.asarray(theta, float), np.nan
-            )
-            return values, (lat, lon), labels.label_text(ds, "potential_temperature")
     else:
         lat, lon = mooring_position(ds)
-    if pressure is not None and lat is not None and lon is not None:
-        values = potential_temperature_of(temperature, salinity, pressure, lat, lon)
-        return values, (lat, lon), labels.label_text(ds, "potential_temperature")
-    return temperature, None, labels.label_text(ds, "temperature")
-
-
-@dataclass(frozen=True)
-class _SigmaContours:
-    """σθ on a salinity × θ grid, with its contour interval and levels."""
-
-    salinity: np.ndarray
-    theta: np.ndarray
-    sigma: np.ndarray
-    interval: float
-    levels: np.ndarray
-
-
-def _sigma0_contours(
-    s_lim: tuple[float, float],
-    t_lim: tuple[float, float],
-    position: tuple[float, float] | None,
-    n_grid: int = 200,
-) -> _SigmaContours | None:
-    """Return σθ over the limits at *position*, or None (the deprecated ``sigma0_contours``)."""
-    from oceanarray.analysis.derived import potential_density_grid
-
-    if position is None:
-        return None
-    limits = np.asarray([*s_lim, *t_lim], dtype=float)
-    if np.all(np.isfinite(limits)) and s_lim[1] > s_lim[0] and t_lim[1] > t_lim[0]:
-        grid = potential_density_grid(s_lim, t_lim, *position, n_grid=n_grid)
-        if np.isfinite(grid[2]).any():
-            return _SigmaContours(
-                *grid,
-                *ts_panels.sigma_contour_levels(
-                    float(np.nanmin(grid[2])), float(np.nanmax(grid[2]))
-                ),
-            )
-    logger.debug("σθ contours not drawn: T-S limits %s, %s", s_lim, t_lim)
-    return None
-
-
-def _draw_sigma0_contours(
-    ax: plt.Axes, contours: _SigmaContours | None
-) -> float | None:
-    """Draw *contours* at their levels, labeled, and return their interval (the deprecated ``draw_sigma0_contours``)."""
-    if contours is None:
-        return None
-    S, T = contours.salinity, contours.theta
-    cs = ax.contour(
-        S,
-        T,
-        contours.sigma,
-        levels=contours.levels,
-        colors="0.35",
-        linewidths=0.6,
-        linestyles="--",
-        zorder=1,
+    known = lat is not None and lon is not None
+    sigma0 = (
+        functools.partial(potential_density_grid, latitude=lat, longitude=lon)
+        if known
+        else None
     )
-    extent = np.array([[S.min(), S.max()], [T.min(), T.max()]], dtype=float)
-    fmt = ts_panels._interval_format(contours.interval)
-    ts_panels._label_along(ax, cs, extent, fmt, report_tokens.CLABEL_FS)
-    return contours.interval
+    theta = None if derived is None else derived.theta
+    if theta is not None and np.shape(theta) == np.shape(temperature):
+        values = np.where(np.isfinite(temperature), np.asarray(theta, float), np.nan)
+        return values, sigma0, labels.label_text(ds, "potential_temperature")
+    if pressure is not None and known:
+        values = potential_temperature_of(temperature, salinity, pressure, lat, lon)
+        return values, sigma0, labels.label_text(ds, "potential_temperature")
+    return temperature, None, labels.label_text(ds, "temperature")
 
 
 #: The on-figure note and the caption words for a T-S figure without σθ.
@@ -158,42 +114,25 @@ def no_sigma_reason(ds: xr.Dataset, derived: DerivedFields | None = None) -> str
     return "no mooring position" if lat is None or lon is None else "no pressure"
 
 
-def _draw_sigma(
-    axes: Sequence[plt.Axes],
-    ds: xr.Dataset,
-    derived: DerivedFields | None,
-    position: tuple[float, float] | None,
-) -> tuple[float | None, str | None]:
-    """Draw σθ on each of *axes* from one grid, or note on the first why not; return the first's interval and the reason for none."""
-    if position is not None:
-        from oceanarray.analysis import derived as dv
-
-        # Every panel shares the same limits, so the σθ grid is built once.
-        xyv = dv.potential_density_grid(
-            axes[0].get_xlim(), axes[0].get_ylim(), *position
-        )
-        interval = None
-        for ax in axes:
-            interval = draw_ts_contours(ax, lambda *_: xyv)
-        return interval, None if interval is not None else no_sigma_reason(ds, derived)
+def _note_no_sigma(ax: plt.Axes, ds: xr.Dataset, derived: DerivedFields | None) -> None:
+    """Write on *ax* why σθ is not drawn, and log it; None, as no contour interval."""
     reason = no_sigma_reason(ds, derived)
     logger.warning(
         "%s: σθ contours not drawn on the T-S figure: %s",
         ds.attrs.get("mooring_name", "product"),
         reason,
     )
-    axes[0].text(
+    ax.text(
         0.02,
         0.98,
         NO_SIGMA_NOTE.format(reason=reason),
-        transform=axes[0].transAxes,
+        transform=ax.transAxes,
         ha="left",
         va="top",
         fontsize=report_tokens.ANNOT_FS,
         color="0.35",
         zorder=5,
     )
-    return None, reason
 
 
 #: Height (inches) of one row of a deployment legend below a T-S panel.
@@ -262,193 +201,10 @@ def _worse_flags(ds: xr.Dataset, n: int, sources: tuple[str, ...]) -> np.ndarray
     for var in ("temperature", "salinity"):
         flags = marker_flags(ds, var, sources)
         if flags is not None:
+            flags = flags.ravel()
             for f in (3, 4):
                 combined[flags == f] = np.maximum(combined[flags == f], f)
     return combined
-
-
-def _mark_flagged(
-    ax: plt.Axes, S: np.ndarray, T: np.ndarray, masks: dict[str, np.ndarray]
-) -> None:
-    """Mark the suspect and bad values on *ax*, with a legend when there are any."""
-    for (name, mask), flag in zip(masks.items(), (3, 4), strict=True):
-        if mask.any():
-            ax.scatter(S[mask], T[mask], label=name, **_QC_MARKER[flag])
-    if any(mask.any() for mask in masks.values()):
-        ax.legend(loc="best", framealpha=0.8)
-
-
-def _draw_oxygen_dots(
-    ax: plt.Axes,
-    cax: plt.Axes,
-    S: np.ndarray,
-    T: np.ndarray,
-    saturation: np.ndarray,
-    axis_labels: dict,
-    **style: Any,
-) -> None:
-    """Draw T-S dots colored by O₂ saturation, its 2–98 % range in 11 steps, with its colorbar."""
-    _, norm = colorbar_norm(
-        vmin=float(np.nanpercentile(saturation, 2)),
-        vmax=float(np.nanpercentile(saturation, 98)),
-        n=11,
-    )
-    plot_ts_scatter(
-        ax,
-        S,
-        T,
-        c=saturation,
-        cax=cax,
-        norm=norm,
-        zorder=2,
-        cbar_label="%",
-        **axis_labels,
-        **style,
-    )
-
-
-def draw_ts_diagram(
-    nc_path: Path,
-    *,
-    width_in: float = report_tokens.W_FULL,
-    derived: DerivedFields | None = None,
-    flag_sources: tuple[str, ...] | None = None,
-    record: dict | None = None,
-) -> plt.Figure | None:
-    """T-S of one instrument file: by pressure, as counts and by O₂ saturation, flagged values marked.
-
-    Parameters
-    ----------
-    nc_path : Path
-        Stage-3 NetCDF file.
-    width_in : float, optional
-        Figure width (inches).
-    derived : DerivedFields or None, optional
-        The page's position and θ; read from the file when not given.
-    flag_sources : tuple of str or None, optional
-        Flag-variable suffixes read for the markers.
-    record : dict or None, optional
-        Filled with ``theta``, ``sigma_interval``, ``no_sigma``, ``colour``, ``oxygen``, ``counts``.
-
-    Returns
-    -------
-    plt.Figure or None
-        None without enough temperature and salinity.
-    """
-    from .helpers import FLAG_SOURCES
-
-    sources = flag_sources if flag_sources is not None else FLAG_SOURCES
-
-    with as_dataset(nc_path) as ds:
-        if "temperature" not in ds.data_vars or "salinity" not in ds.data_vars:
-            return None
-
-        T = ds["temperature"].values.astype(float)
-        S = ds["salinity"].values.astype(float)
-        finite = np.isfinite(T) & np.isfinite(S)
-        if finite.sum() < 5:
-            return None
-
-        if "pressure" in ds.data_vars:
-            C = ds["pressure"].values.astype(float)
-            _cbar_unit = labels.variable_unit_text(ds, "pressure")
-            cmap_sc = "viridis_r"
-        else:
-            C = np.arange(len(T), dtype=float)
-            _cbar_unit = ""  # sample index — no unit
-            cmap_sc = "plasma"
-
-        combined_flags = _worse_flags(ds, len(T), sources)
-        suspect_mask = finite & (combined_flags == 3)
-        bad_mask = finite & (combined_flags == 4)
-        good_mask = finite & ~suspect_mask & ~bad_mask
-
-        has_sat = "oxygen_saturation_pct" in ds.data_vars
-        sat_data = ds["oxygen_saturation_pct"].values.astype(float) if has_sat else None
-        T, position, t_label = _theta(
-            ds,
-            T,
-            S,
-            ds["pressure"].values.astype(float) if "pressure" in ds.data_vars else None,
-            derived,
-        )
-        finite = np.isfinite(T) & np.isfinite(S)
-        good_mask &= finite
-        suspect_mask &= finite
-        bad_mask &= finite
-        if finite.sum() < 5:
-            return None
-
-    from matplotlib.colors import Normalize
-
-    ncols = 3 if has_sat else 2
-    fig, _ax, _cax = ts_axes(width_in, ncols)
-    ax_l, ax_r = _ax[0], _ax[1]
-    ax_sat = _ax[2] if has_sat else None
-    # Shared T-S axis limits (the dot plot's data range) so the heatmap and O₂
-    # panels use identical axes, and one σθ grid over them.
-    _sf, _tf = S[finite], T[finite]
-    _sp = 0.02 * (float(np.nanmax(_sf) - np.nanmin(_sf)) + 1e-9)
-    _tp = 0.02 * (float(np.nanmax(_tf) - np.nanmin(_tf)) + 1e-9)
-    _s_lim = (float(np.nanmin(_sf)) - _sp, float(np.nanmax(_sf)) + _sp)
-    _t_lim = (float(np.nanmin(_tf)) - _tp, float(np.nanmax(_tf)) + _tp)
-    _set_limits(_ax, _s_lim, _t_lim)
-    axis_labels = {"xlabel": SALINITY_LABEL, "ylabel": t_label}
-
-    # Panel 1: T-S scatter colored by pressure (every value; flagged ones marked)
-    vmin = np.nanpercentile(C[finite], 5)
-    vmax = np.nanpercentile(C[finite], 95)
-    plot_ts_scatter(
-        ax_l,
-        S[finite],
-        T[finite],
-        c=C[finite],
-        cax=_cax[0],
-        cmap=cmap_sc,
-        norm=Normalize(vmin, vmax),
-        zorder=2,
-        cbar_label=_cbar_unit,
-        **axis_labels,
-    )
-    if _cbar_unit:
-        _cax[0].invert_yaxis()  # shallow at the top
-    _mark_flagged(ax_l, S, T, {"suspect": suspect_mask, "bad": bad_mask})
-    plot_title(ax_l, f"T-S (colour = {'pressure' if _cbar_unit else 'sample'})")
-
-    # Panel 2: count heatmap (shares the dot plot's limits + matched colorbar)
-    plot_ts_heatmap(ax_r, S[finite], T[finite], cax=_cax[1], **axis_labels)
-    plot_title(ax_r, "T-S heat map")
-
-    # Panel 3: T-S scatter colored by O2 saturation (when available)
-    oxygen = False
-    if ax_sat is not None and sat_data is not None:
-        sat_finite = good_mask & np.isfinite(sat_data)
-        oxygen = bool(sat_finite.any())
-        if oxygen:
-            _draw_oxygen_dots(
-                ax_sat,
-                _cax[2],
-                S[sat_finite],
-                T[sat_finite],
-                sat_data[sat_finite],
-                axis_labels,
-                cmap="BrBG",
-            )
-        ax_sat.set(**axis_labels)
-        plot_title(ax_sat, "T-S (colour = O₂ sat.)")
-    interval, no_sigma = _draw_sigma(
-        [ax_l, ax_r, ax_sat][: 3 if oxygen else 2], ds, derived, position
-    )
-    if record is not None:
-        record.update(
-            theta=position is not None,
-            sigma_interval=interval,
-            no_sigma=no_sigma,
-            colour="pressure" if _cbar_unit else "sample",
-            oxygen=oxygen,
-            counts={3: int(suspect_mask.sum()), 4: int(bad_mask.sum())},
-        )
-    return fig
 
 
 def _nice_axis_limits(
@@ -469,163 +225,186 @@ def _nice_axis_limits(
     return float(np.floor(lo / step) * step), float(np.ceil(hi / step) * step)
 
 
-def draw_stack_ts_diagram(
+def _masked_ts(ds: xr.Dataset, derived: DerivedFields | None) -> tuple:
+    """Return flat S, θ (else T), masked pressure or None, the values masking keeps, σθ on a grid and the y label."""
+    has_p = "pressure" in ds.data_vars
+    S = ds["salinity"].values.astype(float)
+    T, sigma0, t_label = _theta(
+        ds,
+        ds["temperature"].values.astype(float),
+        S,
+        ds["pressure"].values.astype(float) if has_p else None,
+        derived,
+    )
+    S, T = S.ravel(), T.ravel()
+    # Pressure: nominal and interpolated values (7, 8) are kept.
+    P = masked(ds, "pressure").ravel() if has_p else None
+    shown = np.isfinite(S) & np.isfinite(T)
+    for var in ("temperature", "salinity"):
+        shown &= np.isfinite(masked(ds, var).ravel())
+    if P is not None:
+        shown &= np.isfinite(P)
+    return S, T, P, shown, sigma0, t_label
+
+
+def fig_ts_diagram(
     ds: xr.Dataset,
     *,
     width_in: float = report_tokens.W_FULL,
     derived: DerivedFields | None = None,
-    record: dict | None = None,
+    flag_sources: tuple[str, ...] | None = None,
     full_range: bool = False,
+    record: dict | None = None,
 ) -> plt.Figure | None:
-    """T-S of a stack, masked: by pressure, as counts and by O₂ saturation.
+    """T-S of an instrument file or a stack, masked: by pressure, as counts and by O₂ saturation.
 
     Parameters
     ----------
-    ds : xr.Dataset
-        Stacked mooring dataset.
+    ds : xarray.Dataset
+        An instrument's stage file or a stack.
     width_in : float, optional
         Figure width (inches).
     derived : DerivedFields or None, optional
         The page's position and θ; read from *ds* when not given.
-    record : dict or None, optional
-        Filled with ``theta``, ``sigma_interval``, ``no_sigma``, ``colour``, ``oxygen``.
+    flag_sources : tuple of str or None, optional
+        Flag-variable suffixes whose suspect and bad values are marked; None marks none.
     full_range : bool, optional
-        Axes over every value, not the 1–99 % range.
+        Axes over every value, not the 1–99 % range; with *flag_sources*, the flagged ones too.
+    record : dict or None, optional
+        Filled with ``theta``, ``sigma_interval``, ``no_sigma``, ``colour``,
+        ``oxygen``, and ``counts`` when flags are marked.
 
     Returns
     -------
-    plt.Figure or None
+    matplotlib.figure.Figure or None
         None without enough temperature and salinity.
     """
     if "temperature" not in ds.data_vars or "salinity" not in ds.data_vars:
         return None
-
-    S_all = masked(ds, "salinity")
-    T_all, position, t_label = _theta(
-        ds,
-        masked(ds, "temperature"),
-        S_all,
-        ds["pressure"].values.astype(float) if "pressure" in ds.data_vars else None,
-        derived,
-    )
-
-    T_flat = T_all.ravel()
-    S_flat = S_all.ravel()
-
-    # Pressure: nominal and interpolated values (7, 8) are kept.
-    P_flat = masked(ds, "pressure").ravel() if "pressure" in ds.data_vars else None
-
-    finite = np.isfinite(T_flat) & np.isfinite(S_flat)
-    if P_flat is not None:
-        finite &= np.isfinite(P_flat)
-    if finite.sum() < 5:
+    S, T, P, shown, sigma0, t_label = _masked_ts(ds, derived)
+    if shown.sum() < 5:
         return None
-
-    # O2 saturation: optional third panel.
     sat = (
         ds["oxygen_saturation_pct"].values.astype(float).ravel()
         if "oxygen_saturation_pct" in ds.data_vars
         else None
     )
-    has_sat = sat is not None and np.isfinite(sat).any()
-    ncols = 3 if has_sat else 2
+    oxygen = sat is not None and bool(np.isfinite(sat[shown]).any())
+
     # The count colorbar's label ("log10(count)") is wider than the standard reserve.
-    fig, _ax, _cax = ts_axes(width_in, ncols, cbar_txt_in=0.42)
-    ax_scatter, ax_heat = _ax[0], _ax[1]
-    # Shared limits (1/99 percentiles unless full_range, padded and rounded outward);
-    # the heatmap matches, and one σθ grid covers them.
+    fig, axes, caxes = ts_axes(width_in, 3 if oxygen else 2, cbar_txt_in=0.42)
+    # With flags marked, the full range takes the flagged values too, so they stay in view.
     pct = {"plow": 0.0, "phigh": 100.0} if full_range else {}
+    span = np.isfinite(S) & np.isfinite(T) if full_range and flag_sources else shown
     _set_limits(
-        _ax,
-        _nice_axis_limits(S_flat[finite], **pct),
-        _nice_axis_limits(T_flat[finite], **pct),
+        axes,
+        _nice_axis_limits(S[span], **pct),
+        _nice_axis_limits(T[span], **pct),
     )
     axis_labels = {"xlabel": SALINITY_LABEL, "ylabel": t_label}
+    x, y = S[shown], T[shown]
 
-    # --- Left panel: T-S scatter colored by pressure ---
-    if P_flat is not None:
-        pv = P_flat[finite]
-        _, norm_p = colorbar_norm(
-            vmin=float(np.nanpercentile(pv, 2)),
-            vmax=float(np.nanpercentile(pv, 98)),
+    if P is not None:
+        _, norm = colorbar_norm(
+            vmin=float(np.nanpercentile(P[shown], 2)),
+            vmax=float(np.nanpercentile(P[shown], 98)),
         )
         plot_ts_scatter(
-            ax_scatter,
-            S_flat[finite],
-            T_flat[finite],
-            c=pv,
-            cax=_cax[0],
+            axes[0],
+            x,
+            y,
+            c=P[shown],
+            cax=caxes[0],
             cmap="viridis_r",
-            norm=norm_p,
+            norm=norm,
             s=2,
             alpha=0.5,
             zorder=2,
             cbar_label=labels.variable_unit_text(ds, "pressure"),
             **axis_labels,
         )
-        _cax[0].invert_yaxis()  # shallow at the top
+        caxes[0].invert_yaxis()  # shallow at the top
+        plot_title(axes[0], "T-S (colour = pressure)")
     else:
-        _cax[0].set_visible(False)  # no pressure → no colorbar
-        plot_ts_scatter(
-            ax_scatter, S_flat[finite], T_flat[finite], s=2, alpha=0.4, **axis_labels
+        caxes[0].set_visible(False)
+        plot_ts_scatter(axes[0], x, y, s=2, alpha=0.4, **axis_labels)
+        plot_title(axes[0], "T-S")
+    counts = None
+    # The dots and heat map show what masking keeps; the marks, every flagged value.
+    if flag_sources is not None:
+        flags = _worse_flags(ds, S.size, flag_sources)
+        flags[~(np.isfinite(S) & np.isfinite(T))] = 1
+        counts = draw_ts_flags(axes[0], S, T, flags=flags, markers=_FLAG_MARKERS)
+
+    plot_ts_heatmap(axes[1], x, y, cax=caxes[1], **axis_labels)
+    plot_title(axes[1], "T-S heat map")
+
+    if oxygen:
+        ok = shown & np.isfinite(sat)
+        _, norm = colorbar_norm(
+            vmin=float(np.nanpercentile(sat[ok], 2)),
+            vmax=float(np.nanpercentile(sat[ok], 98)),
+            n=11,
         )
-    plot_title(ax_scatter, "T-S (colour = pressure)")
-
-    # --- Middle panel: count heatmap (shares the scatter's limits) ---
-    plot_ts_heatmap(ax_heat, S_flat[finite], T_flat[finite], cax=_cax[1], **axis_labels)
-    plot_title(ax_heat, "T-S heat map")
-
-    # --- Right panel: T-S scatter colored by O2 saturation ---
-    if has_sat:
-        sat_finite = finite & np.isfinite(sat)
-        _draw_oxygen_dots(
-            _ax[2],
-            _cax[2],
-            S_flat[sat_finite],
-            T_flat[sat_finite],
-            sat[sat_finite],
-            axis_labels,
+        plot_ts_scatter(
+            axes[2],
+            S[ok],
+            T[ok],
+            c=sat[ok],
+            cax=caxes[2],
             cmap="BrBG",
+            norm=norm,
             s=2,
             alpha=0.5,
+            zorder=2,
+            cbar_label="%",
+            **axis_labels,
         )
-        plot_title(_ax[2], "T-S (colour = O₂ sat.)")
-    interval, no_sigma = _draw_sigma(_ax, ds, derived, position)
+        plot_title(axes[2], "T-S (colour = O₂ sat.)")
+
+    interval = None if sigma0 else _note_no_sigma(axes[0], ds, derived)
+    for ax in axes if sigma0 else ():
+        interval = draw_ts_contours(ax, sigma0)
     if record is not None:
         record.update(
-            theta=position is not None,
+            theta=sigma0 is not None,
             sigma_interval=interval,
-            no_sigma=no_sigma,
-            colour="pressure" if P_flat is not None else None,
-            oxygen=has_sat,
+            no_sigma=None if interval is not None else no_sigma_reason(ds, derived),
+            colour="pressure" if P is not None else None,
+            oxygen=oxygen,
         )
+        if counts is not None:
+            record["counts"] = counts
     return fig
 
 
-def draw_grid_ts_diagram(
+def fig_ts_heatmap(
     ds: xr.Dataset,
-    n_bins: int = 60,
     *,
+    n_bins: int = 60,
     width_in: float = report_tokens.W_FULL,
     derived: DerivedFields | None = None,
-) -> tuple[plt.Figure, dict] | None:
+    record: dict | None = None,
+) -> plt.Figure | None:
     """T-S of a grid: counts per bin and median O₂ saturation per bin.
 
     Parameters
     ----------
-    ds : xr.Dataset
+    ds : xarray.Dataset
         Gridded mooring dataset.
-    n_bins : int
+    n_bins : int, optional
         Bins per axis.
     width_in : float, optional
         Figure width (inches).
     derived : DerivedFields or None, optional
         The page's position and θ; read from *ds* when not given.
+    record : dict or None, optional
+        Filled with ``t_lim``, ``s_lim``, ``o2_lim``, ``sigma_interval``.
 
     Returns
     -------
-    tuple of (plt.Figure, dict) or None
-        The figure and ``t_lim``, ``s_lim``, ``o2_lim``, ``sigma_interval``.
+    matplotlib.figure.Figure or None
+        None with fewer than ten values.
     """
     from scipy.stats import binned_statistic_2d
 
@@ -639,20 +418,19 @@ def draw_grid_ts_diagram(
         if "pressure" in ds.coords or "pressure" in ds.data_vars
         else None
     )
-    T2, position, t_label = _theta(ds, T_insitu, S2, p_grid, derived)
+    T2, sigma0, t_label = _theta(ds, T_insitu, S2, p_grid, derived)
     T, S = T2.ravel(), S2.ravel()
     finite = np.isfinite(T) & np.isfinite(S)
     if finite.sum() < 10:
         return None
 
     # Axis limits from robust percentiles (1/99, padded and rounded outward) so
-    # outliers don't stretch the box.  The bounds returned for the hydro panels are
+    # outliers don't stretch the box.  The bounds recorded for the hydro panels are
     # those of in-situ temperature, which they show.
     s_lo, s_hi = _nice_axis_limits(S[finite])
     t_lo, t_hi = _nice_axis_limits(T[finite])
-    insitu = T_insitu.ravel()[finite]
-    ts_bounds: dict = {
-        "t_lim": _nice_axis_limits(insitu),
+    bounds: dict = {
+        "t_lim": _nice_axis_limits(T_insitu.ravel()[finite]),
         "s_lim": (s_lo, s_hi),
         "o2_lim": None,
     }
@@ -662,25 +440,21 @@ def draw_grid_ts_diagram(
     o2_valid = finite & np.isfinite(O2) if (O2 is not None) else np.zeros_like(finite)
     has_o2 = has_o2 and o2_valid.any()
 
-    ncols = 2 if has_o2 else 1
-    fig, _ax, _cax = ts_axes(width_in, ncols)
-    axes = list(_ax)
+    fig, axes, caxes = ts_axes(width_in, 2 if has_o2 else 1)
     _set_limits(axes[:1], (s_lo, s_hi), (t_lo, t_hi))
-
-    # Panel 1: count heatmap (shares the data limits + matched colorbar)
     plot_ts_heatmap(
         axes[0],
         S[finite],
         T[finite],
         bins=n_bins,
-        cax=_cax[0],
+        cax=caxes[0],
         xlabel=SALINITY_LABEL,
         ylabel=t_label,
     )
     plot_title(axes[0], "Values per bin")
     with_sigma = axes[:1]
 
-    # Panel 2: median O2 saturation per T-S bin
+    # Median O2 saturation per T-S bin
     if has_o2 and O2 is not None:
         s_edges = np.linspace(s_lo, s_hi, n_bins + 1)
         t_edges = np.linspace(t_lo, t_hi, n_bins + 1)
@@ -701,30 +475,33 @@ def draw_grid_ts_diagram(
         if valid_vals.size:
             o2_vmin = float(np.nanpercentile(valid_vals, 2))
             o2_vmax = float(np.nanpercentile(valid_vals, 98))
-            ts_bounds["o2_lim"] = (o2_vmin, o2_vmax)
-            bounds, norm = colorbar_norm(vmin=o2_vmin, vmax=o2_vmax, n=11)
-            cmap = clear_bad_cmap("BrBG")
+            bounds["o2_lim"] = (o2_vmin, o2_vmax)
+            edges, norm = colorbar_norm(vmin=o2_vmin, vmax=o2_vmax, n=11)
             _set_limits(axes[1:], (s_lo, s_hi), (t_lo, t_hi))
             pc = axes[1].pcolormesh(
                 s_edges,
                 t_edges,
                 o2_masked.T,
-                cmap=cmap,
+                cmap=clear_bad_cmap("BrBG"),
                 norm=norm,
                 shading="flat",
             )
             unit_colorbar(
-                _cax[1],
+                caxes[1],
                 pc,
                 unit="%",
-                ticks=nice_colorbar_ticks(float(bounds[0]), float(bounds[-1])),
+                ticks=nice_colorbar_ticks(float(edges[0]), float(edges[-1])),
             )
             with_sigma = axes
         axes[1].set_xlabel(labels.label_text(ds, "salinity"))
         axes[1].set_ylabel(t_label)
         plot_title(axes[1], "Median O₂ saturation per T-S bin")
-    ts_bounds["sigma_interval"], _ = _draw_sigma(with_sigma, ds, derived, position)
-    return fig, ts_bounds
+    interval = None if sigma0 else _note_no_sigma(axes[0], ds, derived)
+    for ax in with_sigma if sigma0 else ():
+        interval = draw_ts_contours(ax, sigma0)
+    if record is not None:
+        record.update(bounds, sigma_interval=interval)
+    return fig
 
 
 #: Share of a level's T-S points enclosed by its outline on the T-S by deployment figure.
@@ -777,14 +554,14 @@ def _median_line(
 
 
 def _concat_ts(ds: xr.Dataset, derived: DerivedFields | None) -> tuple | None:
-    """Return a concatenated stack's masked S and θ, position, y label, short deployment names and ``cell_deployment``; None when one is missing."""
+    """Return a concatenated stack's masked S and θ, σθ on a grid, y label, short deployment names and ``cell_deployment``; None when one is missing."""
     from .helpers import short_names
 
     needed = ("temperature", "salinity", "cell_deployment", "deployment_name")
     if any(v not in ds.variables for v in needed):
         return None
     S = masked(ds, "salinity")
-    T, position, t_label = _theta(
+    T, sigma0, t_label = _theta(
         ds,
         masked(ds, "temperature"),
         S,
@@ -792,7 +569,7 @@ def _concat_ts(ds: xr.Dataset, derived: DerivedFields | None) -> tuple | None:
         derived,
     )
     names = short_names([str(n) for n in ds["deployment_name"].values])
-    return S, T, position, t_label, names, ds["cell_deployment"].values
+    return S, T, sigma0, t_label, names, ds["cell_deployment"].values
 
 
 def _legend_rows(used: Iterable[int]) -> int:
@@ -819,50 +596,81 @@ def _deployment_handles(names: list[str], used: Iterable[int], **style: Any) -> 
     ]
 
 
-def draw_ts_by_deployment(
+def fig_ts_by_deployment(
     ds: xr.Dataset,
     *,
+    show: str = "outlines",
     width_in: float = report_tokens.W_HALF,
     derived: DerivedFields | None = None,
     record: dict | None = None,
 ) -> plt.Figure | None:
-    """T-S of a concatenated stack: an outline and a median per level and deployment, masked.
+    """T-S of a concatenated stack, by deployment, masked.
 
     Parameters
     ----------
     ds : xr.Dataset
         Concatenated stack with ``cell_deployment`` and ``deployment_name``.
+    show : {"outlines", "points", "medians"}, optional
+        ``"outlines"``: an outline and a median per level and deployment;
+        ``"points"``: the thinned T-S points, a color per deployment;
+        ``"medians"``: the level medians with interquartile whiskers.
     width_in : float, optional
         Figure width (inches).
     derived : DerivedFields or None, optional
         The page's position and θ; read from *ds* when not given.
     record : dict or None, optional
-        Filled with ``levels``, ``outlines``, ``sigma_interval``.
+        Filled with ``sigma_interval`` (``"outlines"`` also sets ``levels``, ``outlines``).
 
     Returns
     -------
     plt.Figure or None
         None when no level has enough data.
     """
-    from .helpers import (
-        deployment_color,
-        deployment_line,
-        deployment_marker,
-        legend_below,
-    )
+    from .helpers import legend_below
 
+    kinds = {
+        "outlines": (_outlines_pick, _outlines_draw),
+        "points": (_points_pick, _points_draw),
+        "medians": (_medians_pick, _medians_draw),
+    }
+    if show not in kinds:
+        raise ValueError(
+            f"show must be 'outlines', 'points' or 'medians', not {show!r}"
+        )
     got = _concat_ts(ds, derived)
     if got is None:
         return None
-    S, T, position, t_label, names, cell_dep = got
+    pick, draw = kinds[show]
+    picked = pick(ds, got)
+    if picked is None:
+        return None
+    s_lim, t_lim, legend_rows, title, data = picked
+    fig, (ax,), _ = ts_axes(width_in, colorbar=False, legend_rows=legend_rows)
+    _set_limits([ax], s_lim, t_lim)
+    handles, extra = draw(ax, data)
+    sigma0 = got[2]
+    interval = (
+        draw_ts_contours(ax, sigma0) if sigma0 else _note_no_sigma(ax, ds, derived)
+    )
+    if record is not None:
+        record.update(sigma_interval=interval, **extra)
+    if legend_rows:
+        legend_below(fig, handles)
+    else:
+        ax.legend(handles=handles, loc="best", fontsize="small")
+    plot_title(ax, title)
+    return fig
+
+
+def _outlines_pick(ds: xr.Dataset, got: tuple) -> tuple | None:
+    """Return the outlines kind's limits, legend rows, title and (cells, names, n_dep, P, t_label)."""
+    S, T, _sigma0, t_label, names, cell_dep = got
     P = (
         ds["pressure"].values.astype(float)
         if "pressure" in ds and ds["pressure"].shape == T.shape
         else None
     )
-    n_dep = len(names)
-
-    # (k, column, S, T) of every level that is drawn.
+    # (k, column, S, T, ok) of every level that is drawn.
     cells = []
     for j in range(cell_dep.shape[1]):
         for k in np.unique(cell_dep[:, j][cell_dep[:, j] >= 0]):
@@ -877,13 +685,23 @@ def draw_ts_by_deployment(
     # median line runs off the panel.
     s_med = [float(np.median(c[2])) for c in cells]
     t_med = [float(np.median(c[3])) for c in cells]
-    s_lim = _cover(_nice_axis_limits(s_all, plow=0.0, phigh=100.0), s_med)
-    t_lim = _cover(_nice_axis_limits(t_all, plow=0.0, phigh=100.0), t_med)
-
-    fig, (ax,), _ = ts_axes(
-        width_in, colorbar=False, legend_rows=_legend_rows({c[0] for c in cells})
+    s_lim = _cover(_nice_axis_limits(s_all), s_med)
+    t_lim = _cover(_nice_axis_limits(t_all), t_med)
+    legend_rows = _legend_rows({c[0] for c in cells})
+    return (
+        s_lim,
+        t_lim,
+        legend_rows,
+        "T-S by deployment",
+        (cells, names, len(names), P, t_label),
     )
-    _set_limits([ax], s_lim, t_lim)
+
+
+def _outlines_draw(ax: plt.Axes, data: tuple) -> tuple[list, dict]:
+    """Draw the outlines and median lines; return the legend handles and ``levels``/``outlines``."""
+    from .helpers import deployment_color, deployment_line, deployment_marker
+
+    cells, names, n_dep, P, t_label = data
     outlines = len(cells) <= TS_MAX_OUTLINES
     if outlines:
         draw_ts_outlines(
@@ -925,45 +743,13 @@ def draw_ts_by_deployment(
             xlabel=SALINITY_LABEL,
             ylabel=t_label,
         )
-    interval, _ = _draw_sigma([ax], ds, derived, position)
-    if record is not None:
-        record.update(levels=len(cells), outlines=outlines, sigma_interval=interval)
-    legend_below(fig, _deployment_handles(names, sorted(medians), mec="black", mew=0.4))
-    plot_title(ax, "T-S by deployment")
-    return fig
+    handles = _deployment_handles(names, sorted(medians), mec="black", mew=0.4)
+    return handles, {"levels": len(cells), "outlines": outlines}
 
 
-def draw_ts_points_by_deployment(
-    ds: xr.Dataset,
-    *,
-    width_in: float = report_tokens.W_HALF,
-    derived: DerivedFields | None = None,
-    record: dict | None = None,
-) -> plt.Figure | None:
-    """T-S points of a concatenated stack, a color per deployment, thinned and masked.
-
-    Parameters
-    ----------
-    ds : xr.Dataset
-        Concatenated stack with ``cell_deployment`` and ``deployment_name``.
-    width_in : float, optional
-        Figure width (inches).
-    derived : DerivedFields or None, optional
-        The page's position and θ; read from *ds* when not given.
-    record : dict or None, optional
-        Filled with ``sigma_interval``.
-
-    Returns
-    -------
-    plt.Figure or None
-        None with no value left.
-    """
-    from .helpers import deployment_color, deployment_marker, legend_below
-
-    got = _concat_ts(ds, derived)
-    if got is None:
-        return None
-    S, T, position, t_label, names, cell_dep = got
+def _points_pick(_ds: xr.Dataset, got: tuple) -> tuple | None:
+    """Return the points kind's limits, legend rows, title and the thinned points by deployment."""
+    S, T, _sigma0, t_label, names, cell_dep = got
     n_dep = len(names)
     rng = np.random.default_rng(TS_POINTS_SEED)
     s_pts, t_pts, k_pts = [], [], []
@@ -981,14 +767,23 @@ def draw_ts_points_by_deployment(
         return None
     k_all = np.concatenate(k_pts)
     order = rng.permutation(s_all.size)
-    fig, (ax,), _ = ts_axes(
-        width_in, colorbar=False, legend_rows=_legend_rows(np.unique(k_all))
+    s_lim = _nice_axis_limits(s_all)
+    t_lim = _nice_axis_limits(t_all)
+    title = f"T-S by deployment (≤ {TS_MAX_POINTS:,} points each)"
+    return (
+        s_lim,
+        t_lim,
+        _legend_rows(np.unique(k_all)),
+        title,
+        (s_all, t_all, k_all, order, names, n_dep, t_label),
     )
-    _set_limits(
-        [ax],
-        _nice_axis_limits(s_all, plow=0.0, phigh=100.0),
-        _nice_axis_limits(t_all, plow=0.0, phigh=100.0),
-    )
+
+
+def _points_draw(ax: plt.Axes, data: tuple) -> tuple[list, dict]:
+    """Draw the thinned points, a marker-shape at a time; return the legend handles."""
+    from .helpers import deployment_color, deployment_marker
+
+    s_all, t_all, k_all, order, names, n_dep, t_label = data
     # One scatter call per marker shape; points of every deployment interleaved.
     markers = np.array([deployment_marker(k, n_dep) for k in range(n_dep)])
     colors = np.array([deployment_color(k, n_dep) for k in range(n_dep)])
@@ -1005,49 +800,13 @@ def draw_ts_points_by_deployment(
             xlabel=SALINITY_LABEL,
             ylabel=t_label,
         )
-    interval, _ = _draw_sigma([ax], ds, derived, position)
-    if record is not None:
-        record["sigma_interval"] = interval
     used = [k for k in range(n_dep) if (k_all == k).any()]
-    legend_below(fig, _deployment_handles(names, used, ls="none", ms=6))
-    plot_title(ax, f"T-S by deployment (≤ {TS_MAX_POINTS:,} points each)")
-    return fig
+    return _deployment_handles(names, used, ls="none", ms=6), {}
 
 
-def draw_ts_medians(
-    ds: xr.Dataset,
-    *,
-    width_in: float = report_tokens.W_HALF,
-    derived: DerivedFields | None = None,
-    record: dict | None = None,
-) -> plt.Figure | None:
-    """Median T-S of each level and deployment with interquartile whiskers, masked.
-
-    Parameters
-    ----------
-    ds : xr.Dataset
-        Concatenated stack with ``cell_deployment`` and ``deployment_name``.
-    width_in : float, optional
-        Figure width (inches).
-    derived : DerivedFields or None, optional
-        The page's position and θ; read from *ds* when not given.
-    record : dict or None, optional
-        Filled with ``sigma_interval``.
-
-    Returns
-    -------
-    plt.Figure or None
-        None when no level has both temperature and salinity.
-    """
-    from matplotlib.ticker import FormatStrFormatter, MaxNLocator
-
-    from .helpers import deployment_color, deployment_marker
-
-    got = _concat_ts(ds, derived)
-    if got is None:
-        return None
-    S, T, position, t_label, names, cell_dep = got
-    n_dep = len(names)
+def _medians_pick(_ds: xr.Dataset, got: tuple) -> tuple | None:
+    """Return the medians kind's full-range limits, legend rows (0: inside), title and rows."""
+    S, T, _sigma0, t_label, names, cell_dep = got
     rows = []
     for j in range(cell_dep.shape[1]):
         t, s = T[:, j], S[:, j]
@@ -1066,12 +825,24 @@ def draw_ts_medians(
         return None
     all_s = np.concatenate([[r[1][0], r[1][2]] for r in rows])
     all_t = np.concatenate([[r[2][0], r[2][2]] for r in rows])
-    fig, (ax,), _ = ts_axes(width_in, colorbar=False)
-    _set_limits(
-        [ax],
-        _nice_axis_limits(all_s, plow=0.0, phigh=100.0),
-        _nice_axis_limits(all_t, plow=0.0, phigh=100.0),
+    s_lim = _nice_axis_limits(all_s, plow=0.0, phigh=100.0)
+    t_lim = _nice_axis_limits(all_t, plow=0.0, phigh=100.0)
+    return (
+        s_lim,
+        t_lim,
+        0,
+        "T-S medians (IQR whiskers)",
+        (rows, len(names), t_label, names),
     )
+
+
+def _medians_draw(ax: plt.Axes, data: tuple) -> tuple[list, dict]:
+    """Draw the median whiskers and the three-decimal x-axis; return the legend handles."""
+    from matplotlib.ticker import FormatStrFormatter, MaxNLocator
+
+    from .helpers import deployment_color, deployment_marker
+
+    rows, n_dep, t_label, names = data
     for k, sq, tq in rows:
         # Whiskers from the median to each quartile.
         plot_ts_medians(
@@ -1085,33 +856,217 @@ def draw_ts_medians(
             xlabel=SALINITY_LABEL,
             ylabel=t_label,
         )
-    interval, _ = _draw_sigma([ax], ds, derived, position)
-    if record is not None:
-        record["sigma_interval"] = interval
     ax.xaxis.set_major_locator(MaxNLocator(4))
     ax.xaxis.set_major_formatter(FormatStrFormatter("%.3f"))
-    ax.legend(
-        handles=_deployment_handles(
-            names,
-            sorted({r[0] for r in rows}),
-            ls="none",
-            markeredgecolor="black",
-            markeredgewidth=0.4,
-        ),
-        loc="best",
-        fontsize="small",
+    handles = _deployment_handles(
+        names,
+        sorted({r[0] for r in rows}),
+        ls="none",
+        markeredgecolor="black",
+        markeredgewidth=0.4,
     )
-    plot_title(ax, "T-S medians (IQR whiskers)")
+    return handles, {}
+
+
+def fig_ts_profiles(
+    theta: np.ndarray,
+    salinity: np.ndarray,
+    names: Sequence[str],
+    longitude: float | None,
+    latitude: float | None,
+    *,
+    sigma0_levels: Sequence[float] = (),
+    sigma2_levels: Sequence[float] = (),
+    pressure: np.ndarray | None = None,
+    pins: Sequence[Sequence[float]] | None = None,
+    width_in: float = report_tokens.W_HALF,
+) -> plt.Figure | None:
+    """θ-S of each deployment's median profile, with σ₀ and σ₂ contours and instrument pins.
+
+    Parameters
+    ----------
+    theta, salinity : numpy.ndarray
+        Median θ (°C) and salinity, ``(deployment, pressure)``.
+    names : sequence of str
+        Deployment names.
+    longitude, latitude : float or None
+        Site position; None: in-situ temperature, no contours.
+    sigma0_levels, sigma2_levels : sequence of float, optional
+        Isopycnals (kg m⁻³).
+    pressure : numpy.ndarray, optional
+        Grid pressure levels (dbar).
+    pins : sequence of sequence of float, optional
+        Instrument mean pressures per deployment, circled.
+    width_in : float, optional
+        Figure width (inches).
+
+    Returns
+    -------
+    matplotlib.figure.Figure or None
+        None when no deployment has both θ and S.
+    """
+    from oceanarray.analysis.derived import potential_density_grid
+
+    from .helpers import deployment_color, deployment_line
+
+    ok = np.isfinite(theta) & np.isfinite(salinity)
+    if not ok.any():
+        return None
+    fig, (ax,), _ = ts_axes(width_in, colorbar=False)
+    # The full range of the medians, so a bad record stays in view.
+    s_lo, s_hi = float(salinity[ok].min()), float(salinity[ok].max())
+    t_lo, t_hi = float(theta[ok].min()), float(theta[ok].max())
+    s_pad = max(0.1 * (s_hi - s_lo), 0.01)
+    t_pad = max(0.1 * (t_hi - t_lo), 0.05)
+    ax.set_xlim(s_lo - s_pad, s_hi + s_pad)
+    ax.set_ylim(t_lo - t_pad, t_hi + t_pad)
+    known = longitude is not None and latitude is not None
+    styles = [deployment_line(k, len(names)) for k in range(theta.shape[0])]
+    plot_ts_profiles(
+        ax,
+        salinity,
+        theta,
+        colors=[st["color"] for st in styles],
+        linestyles=[st["ls"] for st in styles],
+        legend_labels=list(names),
+        linewidth=1.3,
+        xlabel=SALINITY_LABEL,
+        ylabel=labels.registry_label(
+            "potential_temperature" if known else "temperature"
+        ),
+    )
+    if pins is not None and pressure is not None:
+        p_all = np.asarray(pressure, dtype=float)
+        half = 0.5 * float(np.median(np.diff(p_all))) if p_all.size > 1 else 0.0
+        for k in np.flatnonzero(ok.any(axis=1)):
+            p_ok = p_all[ok[k]]
+            at = [
+                float(np.clip(x, p_ok.min(), p_ok.max()))
+                for x in (pins[k] if k < len(pins) else ())
+                if p_ok.min() - half <= x <= p_ok.max() + half
+            ]
+            if at:
+                ax.plot(
+                    np.interp(at, p_ok, salinity[k][ok[k]]),
+                    np.interp(at, p_ok, theta[k][ok[k]]),
+                    ls="none",
+                    marker="o",
+                    ms=4,
+                    color=deployment_color(k, len(names)),
+                    mec="black",
+                    mew=0.4,
+                    zorder=4,
+                )
+    # σ0 thin and dark, σ2 thick and light: on a T-S diagram they cross, so they
+    # must differ. Each entry: levels, reference (dbar), color, line width, name.
+    for levels, reference, color, width, name in (
+        (sigma2_levels, 2000, "0.7", 1.2, r"$\sigma_2$"),
+        (sigma0_levels, 0, "0.4", 0.6, r"$\sigma_0$"),
+    ):
+        if levels and known:
+            draw_ts_contours(
+                ax,
+                functools.partial(
+                    potential_density_grid,
+                    latitude=latitude,
+                    longitude=longitude,
+                    n_grid=100,
+                    reference_dbar=reference,
+                ),
+                levels=list(levels),
+                fmt=f"{name} %g",
+                color=color,
+                linewidth=width,
+                fontsize="small",
+            )
+    ax.legend(fontsize=report_tokens.ANNOT_FS, ncols=2)
     return fig
 
 
-#: Released names now private or moved: each still imports, warning, until 0.8.0.
+@dataclass(frozen=True)
+class _SigmaContours:
+    """σθ on a salinity × θ grid, with its contour interval and levels."""
+
+    salinity: np.ndarray
+    theta: np.ndarray
+    sigma: np.ndarray
+    interval: float
+    levels: np.ndarray
+
+
+def _sigma0_contours(
+    s_lim: tuple[float, float],
+    t_lim: tuple[float, float],
+    position: tuple[float, float] | None,
+    n_grid: int = 200,
+) -> _SigmaContours | None:
+    """Return σθ over the limits at *position*, or None (the deprecated ``sigma0_contours``)."""
+    from oceanarray.analysis.derived import potential_density_grid
+
+    limits = np.asarray([*s_lim, *t_lim], dtype=float) if position else [np.nan]
+    if np.all(np.isfinite(limits)) and s_lim[1] > s_lim[0] and t_lim[1] > t_lim[0]:
+        grid = potential_density_grid(s_lim, t_lim, *position, n_grid=n_grid)
+        if np.isfinite(grid[2]).any():
+            return _SigmaContours(
+                *grid,
+                *ts_panels.sigma_contour_levels(
+                    float(np.nanmin(grid[2])), float(np.nanmax(grid[2]))
+                ),
+            )
+    logger.debug("σθ contours not drawn: T-S limits %s, %s", s_lim, t_lim)
+    return None
+
+
+def _draw_sigma0_contours(
+    ax: plt.Axes, contours: _SigmaContours | None
+) -> float | None:
+    """Draw *contours* at their levels, labeled, and return their interval (the deprecated ``draw_sigma0_contours``)."""
+    if contours is not None:
+        grid = (contours.salinity, contours.theta, contours.sigma)
+        draw_ts_contours(ax, lambda *_: grid, levels=contours.levels)
+        return contours.interval
+    return None
+
+
+def _draw_ts_diagram(
+    nc_path: Any, *, flag_sources: tuple[str, ...] | None = None, **kwargs: Any
+) -> plt.Figure | None:
+    """Adapt the released ``draw_ts_diagram(nc_path)`` call to :func:`fig_ts_diagram`."""
+    return fig_ts_diagram(
+        as_dataset(nc_path),
+        flag_sources=flag_sources or FLAG_SOURCES,
+        full_range=True,
+        **kwargs,
+    )
+
+
+def _draw_grid_ts_diagram(
+    ds: Any, n_bins: int = 60, **kwargs: Any
+) -> tuple[plt.Figure, dict] | None:
+    """Adapt the released ``draw_grid_ts_diagram`` (returned ``(fig, bounds)``) to :func:`fig_ts_heatmap`."""
+    bounds: dict = {}
+    fig = fig_ts_heatmap(ds, n_bins=n_bins, record=bounds, **kwargs)
+    return None if fig is None else (fig, bounds)
+
+
+#: The released by-deployment names select `fig_ts_by_deployment`'s `show=`.
+_draw_ts_points_by_deployment = functools.partial(fig_ts_by_deployment, show="points")
+_draw_ts_medians = functools.partial(fig_ts_by_deployment, show="medians")
+
+
+#: Released names now private, moved or renamed: each still imports, warning, until 0.8.0.
 __getattr__ = _deprecated.moved_names(
     __name__,
     {
         "SigmaContours": lambda: _SigmaContours,
         "sigma0_contours": lambda: _sigma0_contours,
         "draw_sigma0_contours": lambda: _draw_sigma0_contours,
+        "draw_ts_diagram": lambda: _draw_ts_diagram,
+        "draw_stack_ts_diagram": lambda: fig_ts_diagram,
+        "draw_grid_ts_diagram": lambda: _draw_grid_ts_diagram,
+        "draw_ts_by_deployment": lambda: fig_ts_by_deployment,
+        "draw_ts_points_by_deployment": lambda: _draw_ts_points_by_deployment,
+        "draw_ts_medians": lambda: _draw_ts_medians,
     },
     moved=dict.fromkeys(
         (

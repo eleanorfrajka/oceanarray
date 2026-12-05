@@ -65,11 +65,7 @@ from ..plotters.timeseries import (
     draw_grid_velocity_stacked,
     draw_stack_timeseries,
 )
-from ..plotters.ts import (
-    draw_grid_ts_diagram,
-    draw_stack_ts_diagram,
-    draw_ts_diagram,
-)
+from ..plotters.ts import fig_ts_diagram, fig_ts_heatmap
 from ._figdebug import render_b64
 from ._read import _QC_LABELS
 from ._slots import render as render_slot
@@ -431,16 +427,26 @@ def _make_data_histogram_b64(
 def _make_ts_diagram_b64(
     nc_path: Path | xr.Dataset, *, record: dict | None = None
 ) -> str | None:
-    """Return base64 PNG: T-S diagram (scatter by pressure, heatmap, optional O2 panel).
+    """Return base64 PNG: T-S diagram (scatter by pressure, heatmap, optional O2 panel) over every value.
 
     Parameters
     ----------
     nc_path : Path
         The instrument's stage file.
     record : dict or None, optional
-        Filled with what the figure drew (see ``plotters.ts.draw_ts_diagram``).
+        Filled with what the figure drew (see ``plotters.ts.fig_ts_diagram``).
     """
-    return render_b64(draw_ts_diagram, nc_path, record=record, optional=True)
+    from ..plotters.helpers import FLAG_SOURCES
+
+    return render_b64(
+        fig_ts_diagram,
+        as_dataset(nc_path),
+        flag_sources=FLAG_SOURCES,
+        # The instrument page is where bad data are looked for: show every value.
+        full_range=True,
+        record=record,
+        optional=True,
+    )
 
 
 def _make_grid_potential_density_b64(
@@ -556,11 +562,9 @@ def _make_stack_ts_diagram_b64(
 ) -> str | None:
     """Return base64 PNG: T-S diagram for a stacked dataset (*derived*: the page's).
 
-    Keywords (``record``, ``full_range``) go to ``plotters.ts.draw_stack_ts_diagram``.
+    Keywords (``record``, ``full_range``) go to ``plotters.ts.fig_ts_diagram``.
     """
-    return render_b64(
-        draw_stack_ts_diagram, ds, derived=derived, optional=True, **kwargs
-    )
+    return render_b64(fig_ts_diagram, ds, derived=derived, optional=True, **kwargs)
 
 
 # ---------------------------------------------------------------------------
@@ -582,24 +586,19 @@ def _make_grid_ts_diagram_b64_and_limits(
 ) -> tuple[str | None, dict]:
     """Return (b64_str_or_None, bounds_dict): T-S diagram for gridded mooring data."""
     ts_bounds: dict = {}
-
-    def _draw(*, width_in: float = report_tokens.W_FULL) -> plt.Figure | None:
-        result = draw_grid_ts_diagram(ds, n_bins, width_in=width_in, derived=derived)
-        if result is None:
-            return None
-        nonlocal ts_bounds
-        fig, ts_bounds = result
-        return fig
-
     # Displayed at half width (template slot-half); rendering at that width keeps
     # the PNG px == display px.  With O₂ the diagram gains a panel but the page
     # still shows it at half — now without the oversample.
-    return (
-        render_slot(
-            _draw, slot="half", optional=True, source=source_for(draw_grid_ts_diagram)
-        ),
-        ts_bounds,
+    b64 = render_slot(
+        fig_ts_heatmap,
+        ds,
+        n_bins=n_bins,
+        derived=derived,
+        record=ts_bounds,
+        slot="half",
+        optional=True,
     )
+    return b64, ts_bounds
 
 
 def _make_velocity_iqr_profile_b64(ds: xr.Dataset, scale: Any = None) -> str | None:
