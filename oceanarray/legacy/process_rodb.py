@@ -6,7 +6,6 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated
 
 from . import rodb
 
@@ -163,14 +162,6 @@ def to_zscore_dataset(ds, percent=95):
     return ds_norm
 
 
-
-normalize_by_middle_percent = _deprecated.alias(
-    "oceanarray.legacy.process_rodb.normalize_by_middle_percent", to_zscore
-)
-normalize_dataset_by_middle_percent = _deprecated.alias(
-    "oceanarray.legacy.process_rodb.normalize_dataset_by_middle_percent",
-    to_zscore_dataset,
-)
 
 def trim_suggestion(ds, percent=95, threshold=6, vars_to_check=["T", "C", "P"]):
     """Normalize dataset variables using the middle percentile and determine suggested

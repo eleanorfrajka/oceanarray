@@ -8,6 +8,11 @@ Upgrading from 0.5 to 0.6
 (``DeprecationWarning``) and are removed in 0.7.0. The changes below are grouped by
 what you have to do.
 
+.. note::
+
+   As of 0.7.0 the names this page calls "removed in 0.7.0" are gone, not
+   deprecated. See :ref:`migrating-0-7-0` for what replaces them.
+
 The verbs
 ---------
 

@@ -75,7 +75,6 @@ from oceanarray.plotters.spectrum import (
 # ---------------------------------------------------------------------------
 from oceanarray.plotters.timeseries import (
     draw_analog_timeseries,
-    draw_grid,
     draw_grid_hydro,
     draw_grid_n2,
     draw_grid_potential_density,
@@ -106,7 +105,6 @@ __all__ = [
     "draw_hodograph",
     "animate_hodograph",
     # draw_* — timeseries
-    "draw_grid",
     "draw_grid_hydro",
     "draw_grid_velocity_stacked",
     "draw_grid_sigma",

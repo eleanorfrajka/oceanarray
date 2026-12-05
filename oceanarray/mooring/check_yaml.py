@@ -84,7 +84,7 @@ def check(
     - ``depth:`` is not read (WARNING; see
       :func:`~oceanarray.mooring.validation.check_depth_key`);
     - serials must be unique (see :func:`serial_collision_errors`);
-    - an unknown top-level key is a WARNING.
+    - an unknown top-level key is an ERROR.
 
     Parameters
     ----------
@@ -149,10 +149,11 @@ def _check_data(data: object, dir_name: str | None) -> list[ValidationIssue]:
             if key not in KNOWN_KEYS:
                 issues.append(
                     ValidationIssue(
-                        "WARNING",
+                        "ERROR",
                         f"Unknown top-level key '{key}' — not one of the recognised "
-                        f"mooring keys. Check the spelling; it is ignored by the "
-                        f"pipeline.",
+                        f"mooring keys. Check the spelling, or move its content to "
+                        f"a known key (a note on a value to its <field>_source, "
+                        f"where the data came from to the source: block).",
                     )
                 )
     return issues

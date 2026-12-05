@@ -429,6 +429,8 @@ def _globals(
         "date_created": _stage.iso_time(now),
         "history": history,
     }
+    if mooring.get("institution"):
+        attrs["institution"] = str(mooring["institution"])
     if mooring.get("waterdepth") is not None:
         attrs["sea_floor_depth_below_sea_surface"] = float(mooring["waterdepth"])
     if array_dict.get("site_code"):

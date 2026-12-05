@@ -1,7 +1,6 @@
 import logging
 
 import numpy as np
-import pytest
 
 from oceanarray import logger
 
@@ -38,22 +37,6 @@ def test_attach_stage_handlers_writes_the_stage_log(tmp_path):
 
 def test_attach_stage_handlers_none_attaches_nothing():
     assert logger.attach_stage_handlers(None) == []
-
-
-def test_disable_logging_is_deprecated_and_disables():
-    try:
-        with pytest.warns(DeprecationWarning):
-            logger.disable_logging()
-        assert logging.getLogger("oceanarray").disabled is True
-    finally:
-        logging.getLogger("oceanarray").disabled = False
-
-
-def test_enable_logging_is_deprecated_and_enables():
-    logging.getLogger("oceanarray").disabled = True
-    with pytest.warns(DeprecationWarning):
-        logger.enable_logging()
-    assert logging.getLogger("oceanarray").disabled is False
 
 
 def test_format_time_rounds_to_whole_seconds():

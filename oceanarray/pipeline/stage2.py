@@ -19,11 +19,10 @@ import pandas as pd
 import xarray as xr
 
 from oceanarray import _deprecated, paths
-from oceanarray import mooring as _mooring
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
-from oceanarray.logger import StageLog, format_time
+from oceanarray.logger import format_time
 from oceanarray.mooring.instruments import (
     clock_seconds,
     instrument_entries,
@@ -416,8 +415,6 @@ def _add_missing_metadata(
     # read_mooring stamps the identity attributes; the report and stack also expect
     # these scalar variables.
     identity = _stage.identity_variables(instrument_config, ds.attrs.get("waterdepth"))
-    # Stage-1 files before 0.6.1 hold these as InstrDepth and serial_number.
-    ds = ds.drop_vars(list(_stage.OLD_IDENTITY_NAMES), errors="ignore")
     ds = ds.assign({k: v for k, v in identity.items() if k not in ds.variables})
     instrument = instrument_config.get("instrument")
     if "instrument" not in ds.variables and instrument is not None:
@@ -619,103 +616,6 @@ def stage2(
         result = _stage2_instrument(ds, entry, mooring_name, deploy_time, recover_time)
         out[serial] = _stage.stamp(as_stored(result), 2)
     return out
-
-
-class Stage2Processor:
-    """Handles Stage 2 processing: clock correction and temporal trimming.
-
-    .. deprecated:: 0.6.0
-        Removed in 0.7.0; see the migration page.
-    """
-
-    def __init__(self, *, proc_dir: str) -> None:
-        """Set the cruise-level processed directory (``/{mooring}/`` is appended).
-
-        Parameters
-        ----------
-        proc_dir : str
-            Cruise-level processed output directory.
-        """
-        from oceanarray import _deprecated
-
-        _deprecated.warn("oceanarray.pipeline.stage2.Stage2Processor")
-        self._proc_dir = Path(proc_dir).expanduser()
-        self.log_file = None
-
-    def _rel(self, path: Path) -> str:
-        """Return a short display path relative to proc_dir."""
-        if self._proc_dir:
-            try:
-                return str(path.relative_to(self._proc_dir))
-            except ValueError:
-                pass
-        return path.name
-
-    def process_mooring(
-        self,
-        mooring_name: str,
-        output_path: str | None = None,
-        serials: list[str] | None = None,
-        force: bool = False,
-    ) -> bool:
-        """Process stage 2 for one mooring.
-
-        Parameters
-        ----------
-        mooring_name : str
-            The mooring to process.
-        output_path : str or None, optional
-            Custom output path.
-        serials : list of str or None, optional
-            Only these serials; None for all.
-        force : bool, optional
-            Re-process existing output.
-
-        Returns
-        -------
-        bool
-            True on success.
-        """
-        # Set up paths — {proc_dir}/{mooring}/
-        if output_path is None:
-            proc_dir = paths.Paths(proc_dir=self._proc_dir).mooring_dir(mooring_name)
-        else:
-            proc_dir = Path(output_path) / mooring_name
-
-        if not proc_dir.exists():
-            raise MooringError(
-                f"{mooring_name}: processing directory not found: {proc_dir}"
-            )
-
-        # Set up logging
-        with StageLog(mooring_name, "stage2", proc_dir) as log:
-            self.log_file = log.file
-            log(f"Starting Stage 2 processing for mooring: {mooring_name}")
-
-            # Load configuration
-            mooring_path = proc_dir / f"{mooring_name}.mooring.yaml"
-            if not mooring_path.exists():
-                raise MooringError(
-                    f"{mooring_name}: mooring YAML not found: {mooring_path}"
-                )
-
-            try:
-                mooring_dict = _mooring.load(mooring_path)
-            except Exception as e:  # noqa: BLE001  — intentional broad catch at I/O boundary
-                log(f"ERROR: Failed to load configuration: {e}")
-                return False
-
-            run = _stage2_files(
-                mooring_dict,
-                proc_dir,
-                serials=serials,
-                force=force,
-                log=log,
-                rel=self._rel,
-            )
-            # Partial success is still success: the instruments that processed are
-            # written and the log names the ones that failed.
-            return run.matched > len(run.failed)
 
 
 def _stage2_files(

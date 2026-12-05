@@ -2,7 +2,7 @@
 
 Grid sections (pressure × time): :func:`draw_grid_hydro`,
 :func:`draw_grid_velocity_stacked`, :func:`draw_grid_sigma`, :func:`draw_grid_n2`,
-:func:`draw_grid_timeseries` (``draw_grid`` is deprecated, removed in 0.7.0). Stack:
+:func:`draw_grid_timeseries`. Stack:
 :func:`draw_stack_timeseries`. Instrument: :func:`draw_analog_timeseries`.
 """
 
@@ -67,84 +67,6 @@ from .primitives import (
 from .ticks import direction_ticks, nice_ticks
 
 log = logging.getLogger(__name__)
-
-
-def _draw_grid(
-    da: xr.DataArray,
-    title: str,
-    units: str,
-    cmap: str,
-    style: str = "pcolormesh",
-    contour_levels: list | None = None,
-    symmetric: bool = False,
-    vmin: float | None = None,
-    vmax: float | None = None,
-    *,
-    width_in: float = report_tokens.W_FULL,
-) -> plt.Figure:
-    """Render a grid figure from *da* (dims time × pressure); return a Figure.
-
-    Parameters
-    ----------
-    da : xr.DataArray
-        Data array with ``time`` and ``pressure`` dimensions.
-    title : str
-        Panel title and colorbar label prefix.
-    units : str
-        Unit string appended to the colorbar label.
-    cmap : str
-        Matplotlib colormap name.
-    style : str
-        ``"pcolormesh"`` (default) or ``"contourf"``.
-    contour_levels : list, optional
-        If given, overlay black contour lines at these levels.
-    symmetric : bool
-        If True, force a symmetric (diverging) color range.
-    vmin, vmax : float, optional
-        Override the automatic percentile-based color limits.
-
-    width_in : float, optional
-        Figure width (inches), the report slot; default the full content width.
-
-    Returns
-    -------
-    plt.Figure
-
-    """
-    import matplotlib.pyplot as plt
-
-    time = da.coords["time"].values
-    pressure = da.coords["pressure"].values
-    data = da.transpose("pressure", "time").values
-
-    fig, ax = plt.subplots(
-        figsize=(width_in, params.GRID_PANEL_ROW_IN), layout="constrained"
-    )
-    bounds, norm = colorbar_norm(data, vmin=vmin, vmax=vmax, symmetric=symmetric)
-    if style == "contourf":
-        pc = ax.contourf(time, pressure, data, levels=bounds, cmap=cmap, extend="both")
-    else:
-        pc = ax.pcolormesh(
-            time, pressure, data, shading="nearest", cmap=cmap, norm=norm
-        )
-    if contour_levels:
-        ct = ax.contour(
-            time,
-            pressure,
-            data,
-            levels=contour_levels,
-            colors="k",
-            linewidths=0.8,
-            alpha=0.75,
-        )
-        ax.clabel(ct, fmt="%.1f", fontsize=report_tokens.CLABEL_FS, inline=True)
-    cb = fig.colorbar(pc, ax=ax, pad=0.02, ticks=bounds)
-    cb.set_label(f"{title} ({units})" if units else title)
-    pressure_axis(ax)
-    date_axis(ax)
-    ax.set_xlabel("Time")
-    plot_title(ax, f"{title} [{style}]")
-    return fig
 
 
 #: Percentiles of a section's values its colour limits are set at; values beyond
@@ -1167,6 +1089,3 @@ def _mark_deployments(
             fontsize="small",
             in_layout=False,
         )
-
-
-draw_grid = _deprecated.alias("oceanarray.plotters.timeseries.draw_grid", _draw_grid)

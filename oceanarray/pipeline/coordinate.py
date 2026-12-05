@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated, logger
+from oceanarray import _deprecated
 from oceanarray.config import parameters as params
 from oceanarray.physics import flow_direction
 
@@ -52,13 +52,12 @@ def xyz_to_enu(
     return east, north, up
 
 
-def apply_beam_to_enu(
+def apply_beam_to_enu(  # noqa: C901
     ds: xr.Dataset,
     entry: dict[str, Any],
     latitude: float | None = None,
     longitude: float | None = None,
     latlon_source: str = "unknown",
-    log_fn: Any = None,
     *,
     lat: float | None = None,
     lon: float | None = None,
@@ -83,8 +82,6 @@ def apply_beam_to_enu(
         Deployment longitude, for the declination.
     latlon_source : str, optional
         Where lat/lon came from (an unknown position is recorded).
-    log_fn : callable, optional
-        Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional
         Deprecated name of *latitude*; removed in 0.8.0.
     lon : float, optional
@@ -106,18 +103,6 @@ def apply_beam_to_enu(
         lon,
         required="longitude",
     )
-    with logger.deprecated_log_fn(log_fn):
-        return _beam_to_enu(ds, entry, latitude, longitude, latlon_source)
-
-
-def _beam_to_enu(  # noqa: C901
-    ds: xr.Dataset,
-    entry: dict[str, Any],
-    lat: float,
-    lon: float,
-    latlon_source: str = "unknown",
-) -> xr.Dataset:
-    """Implement :func:`apply_beam_to_enu` (without ``log_fn``)."""
     coord_sys = ds.attrs.get("coordinate_system", "ENU")
     if coord_sys == "UNK":
         log.warning(
@@ -149,7 +134,7 @@ def _beam_to_enu(  # noqa: C901
 
     # Magnetic declination via ppigrf
     declination = 0.0
-    if lat == 0.0 and lon == 0.0 and "unknown" in latlon_source.lower():
+    if latitude == 0.0 and longitude == 0.0 and "unknown" in latlon_source.lower():
         log.warning(
             f"BEAM→ENU — lat/lon unknown for serial {entry.get('serial', '?')}. "
             "Skipping magnetic declination to avoid silently applying the Gulf of Guinea value. "
@@ -169,7 +154,7 @@ def _beam_to_enu(  # noqa: C901
             t_mid = time_vals[len(time_vals) // 2]
             t_mid_s = int(t_mid.astype("datetime64[s]").astype("int64"))
             t_mid_dt = _dt.datetime.utcfromtimestamp(t_mid_s)
-            Be, Bn, _ = ppigrf.igrf(float(lon), float(lat), 0.0, t_mid_dt)
+            Be, Bn, _ = ppigrf.igrf(float(longitude), float(latitude), 0.0, t_mid_dt)
             declination = float(
                 np.degrees(
                     np.arctan2(float(np.atleast_1d(Be)[0]), float(np.atleast_1d(Bn)[0]))
@@ -183,8 +168,8 @@ def _beam_to_enu(  # noqa: C901
             ds.attrs["magnetic_declination_method"] = (
                 "ppigrf IGRF at deployment midpoint"
             )
-            ds.attrs["magnetic_declination_lat"] = lat
-            ds.attrs["magnetic_declination_lon"] = lon
+            ds.attrs["magnetic_declination_lat"] = latitude
+            ds.attrs["magnetic_declination_lon"] = longitude
             ds.attrs["magnetic_declination_latlon_source"] = (
                 f"mooring YAML ({latlon_source})"
             )
@@ -278,7 +263,6 @@ def apply_declination_to_enu(
     latitude: float | None = None,
     longitude: float | None = None,
     latlon_source: str = "unknown",
-    log_fn: Any = None,
     *,
     lat: float | None = None,
     lon: float | None = None,
@@ -299,8 +283,6 @@ def apply_declination_to_enu(
         Deployment longitude, for the declination.
     latlon_source : str, optional
         Where lat/lon came from (an unknown position is recorded).
-    log_fn : callable, optional
-        Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional
         Deprecated name of *latitude*; removed in 0.8.0.
     lon : float, optional
@@ -322,17 +304,6 @@ def apply_declination_to_enu(
         lon,
         required="longitude",
     )
-    with logger.deprecated_log_fn(log_fn):
-        return _declination_to_enu(ds, latitude, longitude, latlon_source)
-
-
-def _declination_to_enu(
-    ds: xr.Dataset,
-    lat: float,
-    lon: float,
-    latlon_source: str = "unknown",
-) -> xr.Dataset:
-    """Implement :func:`apply_declination_to_enu` (without ``log_fn``)."""
     if "magnetic_declination" in ds.attrs:
         return ds  # already applied
     if "originator_magnetic_declination" in ds.attrs:
@@ -341,7 +312,7 @@ def _declination_to_enu(
     if "east_velocity" not in ds.data_vars or "north_velocity" not in ds.data_vars:
         return ds
 
-    if lat == 0.0 and lon == 0.0 and "unknown" in latlon_source.lower():
+    if latitude == 0.0 and longitude == 0.0 and "unknown" in latlon_source.lower():
         log.warning(
             "ENU declination correction skipped — lat/lon unknown. "
             "Applying declination from (0°N, 0°E) would silently rotate velocities by "
@@ -362,7 +333,7 @@ def _declination_to_enu(
         t_mid = time_vals[len(time_vals) // 2]
         t_mid_s = int(t_mid.astype("datetime64[s]").astype("int64"))
         t_mid_dt = _dt.datetime.utcfromtimestamp(t_mid_s)
-        Be, Bn, _ = ppigrf.igrf(float(lon), float(lat), 0.0, t_mid_dt)
+        Be, Bn, _ = ppigrf.igrf(float(longitude), float(latitude), 0.0, t_mid_dt)
         declination = float(
             np.degrees(
                 np.arctan2(float(np.atleast_1d(Be)[0]), float(np.atleast_1d(Bn)[0]))
@@ -381,8 +352,8 @@ def _declination_to_enu(
         ds.attrs["magnetic_declination_units"] = "degree"
         ds.attrs["magnetic_declination_sign_convention"] = "positive_east"
         ds.attrs["magnetic_declination_method"] = "ppigrf IGRF at deployment midpoint"
-        ds.attrs["magnetic_declination_lat"] = lat
-        ds.attrs["magnetic_declination_lon"] = lon
+        ds.attrs["magnetic_declination_lat"] = latitude
+        ds.attrs["magnetic_declination_lon"] = longitude
         ds.attrs["magnetic_declination_latlon_source"] = (
             f"mooring YAML ({latlon_source})"
         )

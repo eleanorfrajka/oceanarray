@@ -35,8 +35,7 @@ folder of the file, also where the file gives a mooring its own folder. With a p
 mooring the array YAML lists, and ``run --all`` every mooring YAML in ``yaml_dir``;
 the run goes on to the next mooring when one fails, and exits 1 if any failed.
 
-``--only SERIAL ...`` restricts a command to those instruments (``--serial`` is the
-old spelling, accepted until 0.7.0).  Progress goes to stderr through standard
+``--only SERIAL ...`` restricts a command to those instruments.  Progress goes to stderr through standard
 logging, tagged by level and module, about one line per step; a command's result
 stays on stdout (so ``oceanarray list | grep`` works).  ``-v`` (before or after the
 command name) adds the per-instrument debug detail; ``-q`` prints only warnings and
@@ -225,8 +224,7 @@ See what each stage would write, without writing anything:
 
    oceanarray process /data/proc/dsG3_1_2026 --dry-run
 
-The stack and grid are built by ``oceanarray run`` (``process --stage stack grid``
-still works, with a note, until 0.7.0):
+The stack and grid are built by ``oceanarray run``:
 
 .. code-block:: bash
 
@@ -463,41 +461,10 @@ be installed for GIF output.
 Deprecated flags
 ----------------
 
-Renamed in 0.6.0
-~~~~~~~~~~~~~~~~
-
-The old spellings still work until 0.7.0, with a warning naming the new one.
-
-.. list-table::
-   :header-rows: 1
-
-   * - Command
-     - Old
-     - New
-   * - ``process``, ``run``, ``report``, ``animate``
-     - ``--serial``
-     - ``--only``
-   * - ``run``, ``process``
-     - ``--dt``
-     - ``--dt-seconds``
-   * - ``report``
-     - ``-i``, ``-s``, ``-g``, ``-A``
-     - ``--instruments``, ``--stack``, ``--grid``, ``--all``
-   * - ``process``
-     - ``--report``
-     - ``--summary``
-   * - ``stamp``
-     - ``--stage``
-     - ``--declare``
-   * - ``export``
-     - ``--overwrite``
-     - ``--force``
-   * - ``plot``
-     - ``--downsample``
-     - ``--downsample-seconds``
-   * - ``plot``
-     - ``--var_y``, ``--var_color``
-     - ``--var-y``, ``--var-color``
+The spellings renamed in 0.6.0 (``--serial``, ``--dt``, ``report -i/-s/-g/-A``,
+``process --report``, ``stamp --stage``, ``export --overwrite``, ``plot
+--downsample``, ``plot --var_y/--var_color``) were removed in 0.7.0; see
+:doc:`migrating_0_7_0`.
 
 ``--basedir DIR`` (removed)
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~

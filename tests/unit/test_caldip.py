@@ -291,8 +291,7 @@ def test_apply_caldip_is_stub():
 
 # ── stage 3: caldip_dir is a data-null action that stamps stub provenance ────
 def _run_stage3(tmp_root: Path, *, caldip_dir: str | None) -> Path:
-    """Copy the mooring fixture into a fresh tree and run Stage 3; return its proc root."""
-    from oceanarray.pipeline.stage3 import Stage3Processor
+    """Copy the mooring fixture into a fresh tree and run Stage 3; return its folder."""
 
     dest = tmp_root / MOORING
     shutil.copytree(
@@ -300,10 +299,20 @@ def _run_stage3(tmp_root: Path, *, caldip_dir: str | None) -> Path:
         dest,
         ignore=shutil.ignore_patterns("report", "*_grid.nc", "*_stack.nc", "logs"),
     )
-    proc = Stage3Processor(proc_dir=str(tmp_root))
-    ok = proc.process_mooring(MOORING, force=True, caldip_dir=caldip_dir)
-    assert ok, "process_mooring returned False"
+    _stage3(tmp_root, caldip_dir=caldip_dir, force=True)
     return dest
+
+
+def _stage3(tmp_root: Path, *, caldip_dir: str | None, force: bool) -> list[Path]:
+    """Run stage 3 on the mooring under *tmp_root*."""
+    import oceanarray as oa
+
+    return oa.process(
+        tmp_root / MOORING / f"{MOORING}.mooring.yaml",
+        oa.Paths(proc_dir=tmp_root, caldip_dir=caldip_dir),
+        stages=3,
+        force=force,
+    )
 
 
 def test_stage3_caldip_dir_is_data_null_action_with_stub_provenance(tmp_path):
@@ -341,8 +350,6 @@ def test_caldip_dir_reprocesses_existing_outputs(tmp_path):
     (no --force) and never gain `caldip_applied` — leaving stub-written and pre-stub files
     indistinguishable from their attributes.
     """
-    from oceanarray.pipeline.stage3 import Stage3Processor
-
     root = _run_stage3(
         tmp_path / "m", caldip_dir=None
     )  # first pass: no marker on any output
@@ -352,8 +359,7 @@ def test_caldip_dir_reprocesses_existing_outputs(tmp_path):
 
     # re-run WITHOUT force but WITH caldip_dir: skip-exists must be invalidated and every
     # existing output re-stamped.
-    proc = Stage3Processor(proc_dir=str(root.parent))
-    assert proc.process_mooring(MOORING, caldip_dir=str(FIXTURE.parent))
+    _stage3(root.parent, caldip_dir=str(FIXTURE.parent), force=False)
 
     outputs = list(root.rglob("*_stage3.nc"))
     assert outputs

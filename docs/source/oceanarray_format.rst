@@ -265,7 +265,8 @@ written at stage 1 and carried forward.
 
 Where a mooring-level value came from, or why it was corrected, is written beside
 it when the mooring YAML says so: ``waterdepth_source``, ``deployment_time_source``,
-``recovery_time_source``, ``latitude_source``, ``longitude_source`` (stage 1 adds a
+``recovery_time_source``, ``latitude_source``, ``longitude_source``,
+``cruise_source`` (stage 1 adds a
 history line, e.g. ``waterdepth 3125.0 m from the mooring YAML: <source>``). The
 stack carries them, and the Stack cat lists them per deployment beside the record
 variable (``deployment_waterdepth_source``, ``deployment_time_source``, ...; an

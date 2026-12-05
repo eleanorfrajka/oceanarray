@@ -16,7 +16,7 @@ import xarray as xr
 
 from oceanarray import _deprecated, paths, readers
 from oceanarray import mooring as _mooring
-from oceanarray.exceptions import MooringError
+from oceanarray.exceptions import MooringError, StageError
 from oceanarray.history import append_history
 from oceanarray.mooring.instruments import instrument_entries
 from oceanarray.mooring.location import (
@@ -360,20 +360,11 @@ def _read_stage(
             f"(CLI --allow-mixed-stages)."
         )
     ds = readers.read(stage_path)
-    # A file older than the marker is stamped in memory only: reading never writes
-    # to disk, so the read/write pair stays symmetric. ``stamp`` persists it.
     if _stage.STAGE_ATTR not in ds.attrs:
-        log.warning(
-            "%s: %s s/n %s stage-%s file has no '%s' marker (written before it "
-            "existed); inferring stage %s from the filename. Run stamp to persist it.",
-            name,
-            instrument_type,
-            serial,
-            stage,
-            _stage.STAGE_ATTR,
-            stage,
+        raise StageError(
+            f"{name}: {stage_path.name} has no '{_stage.STAGE_ATTR}' marker (written "
+            f"before it existed); mark it with 'oceanarray stamp FILE --declare {stage}'."
         )
-        ds = _stage.stamp(ds, stage, inferred=True)
     return ds
 
 

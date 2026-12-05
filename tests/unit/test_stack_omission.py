@@ -2,8 +2,7 @@
 
 An instrument with unrecognised units (or an unreadable file) is dropped from the
 stack rather than aborting it — partial stacks are operationally useful — but the
-omission is recorded in an ``instruments_omitted`` global attribute and the stack
-returns False so the CLI exits 1 ("something failed", file still written).
+omission is recorded in an ``instruments_omitted`` global attribute.
 """
 
 from __future__ import annotations
@@ -15,8 +14,10 @@ import pytest
 import xarray as xr
 import yaml
 
+from oceanarray import mooring as _mooring
 from oceanarray.exceptions import MooringError
-from oceanarray.pipeline.stack import MooringStacker
+from oceanarray.pipeline.read_mooring import read_mooring
+from oceanarray.pipeline.stack import stack
 
 _FIXTURE = Path(__file__).resolve().parents[1] / "fixtures" / "proc" / "dune2_1_2026"
 
@@ -26,6 +27,12 @@ def _corrupt_units(nc_path: Path, var: str, bad_units: str) -> None:
     ds.close()
     ds[var].attrs["units"] = bad_units
     ds.to_netcdf(nc_path, engine="netcdf4")
+
+
+def _stack(proc: Path) -> xr.Dataset:
+    """Stack the stage-3 files of the mooring in *proc*."""
+    cfg = _mooring.load(proc / "dune2_1_2026.mooring.yaml")
+    return stack(read_mooring(cfg, stage=3, mooring_dir=proc), cfg)
 
 
 def test_stack_without_deployment_window_raises(tmp_path):
@@ -38,7 +45,7 @@ def test_stack_without_deployment_window_raises(tmp_path):
     cfg.pop("recovery_time", None)
     mooring_path.write_text(yaml.dump(cfg))
     with pytest.raises(MooringError, match="deployment_time"):
-        MooringStacker(proc_dir=str(tmp_path)).stack("dune2_1_2026", force=True)
+        _stack(proc)
 
 
 def test_stack_omits_bad_units_instrument_but_builds_and_records(tmp_path):
@@ -50,13 +57,7 @@ def test_stack_omits_bad_units_instrument_but_builds_and_records(tmp_path):
         proc / "microcat" / "dune2_1_2026_2941_stage3.nc", "temperature", "Kelvin"
     )
 
-    ok = MooringStacker(proc_dir=str(tmp_path)).stack("dune2_1_2026", force=True)
-
-    stack_path = proc / "dune2_1_2026_stack.nc"
-    assert stack_path.exists(), "a partial stack must still be written"
-    assert ok is False, "an omission must make stack() return False (CLI exit 1)"
-
-    ds = xr.open_dataset(stack_path, engine="netcdf4", decode_timedelta=False)
+    ds = _stack(proc)
     omitted = ds.attrs.get("instruments_omitted", "")
     # The omitted instrument must leave NO phantom level: N_LEVELS and the recorded
     # omission agree (one of two instruments dropped -> exactly one level, 9920).
@@ -64,15 +65,13 @@ def test_stack_omits_bad_units_instrument_but_builds_and_records(tmp_path):
     assert "2941" not in [str(s) for s in ds["serial"].values], (
         "the omitted serial must not appear as a stack level"
     )
-    ds.close()
     assert "2941" in omitted, f"omitted instrument not recorded: {omitted!r}"
     assert "units error" in omitted.lower()
 
 
-def test_stack_all_instruments_omitted_writes_no_file(tmp_path):
+def test_stack_all_instruments_omitted_raises(tmp_path):
     shutil.copytree(_FIXTURE, tmp_path / "dune2_1_2026")
     proc = tmp_path / "dune2_1_2026"
-    (proc / "dune2_1_2026_stack.nc").unlink()  # drop the committed fixture stack
     # Corrupt BOTH instruments so every one is omitted.
     _corrupt_units(
         proc / "microcat" / "dune2_1_2026_2941_stage3.nc", "temperature", "Kelvin"
@@ -81,12 +80,8 @@ def test_stack_all_instruments_omitted_writes_no_file(tmp_path):
         proc / "aquadopp" / "dune2_1_2026_9920_stage3.nc", "temperature", "Kelvin"
     )
 
-    ok = MooringStacker(proc_dir=str(tmp_path)).stack("dune2_1_2026", force=True)
-
-    assert ok is False
-    assert not (proc / "dune2_1_2026_stack.nc").exists(), (
-        "an all-omitted mooring must not write a stack file"
-    )
+    with pytest.raises(MooringError):
+        _stack(proc)
 
 
 def _set_yaml_key(proc: Path, serial: int, key: str, value: object) -> None:
@@ -104,13 +99,10 @@ def test_stack_false_excludes_and_records_without_failing(tmp_path):
     shutil.copytree(_FIXTURE, tmp_path / "dune2_1_2026")
     proc = tmp_path / "dune2_1_2026"
     _set_yaml_key(proc, 2941, "stack", False)
-    ok = MooringStacker(proc_dir=str(tmp_path)).stack("dune2_1_2026", force=True)
-    assert ok is True, "an exclusion is deliberate, not a failure"
-    ds = xr.open_dataset(proc / "dune2_1_2026_stack.nc", engine="netcdf4")
+    ds = _stack(proc)
     assert ds.sizes["N_LEVELS"] == 1
     assert "2941" in ds.attrs["instruments_excluded"]
     assert "instruments_omitted" not in ds.attrs
-    ds.close()
 
 
 def test_low_passed_file_without_stack_false_is_omitted(tmp_path):
@@ -121,11 +113,8 @@ def test_low_passed_file_without_stack_false_is_omitted(tmp_path):
     ds.close()
     ds.attrs["originator_low_passed"] = "2-day low-pass, 12-hour time step"
     ds.to_netcdf(nc, engine="netcdf4")
-    ok = MooringStacker(proc_dir=str(tmp_path)).stack("dune2_1_2026", force=True)
-    assert ok is False
-    out = xr.open_dataset(proc / "dune2_1_2026_stack.nc", engine="netcdf4")
+    out = _stack(proc)
     assert "stack: false" in out.attrs["instruments_omitted"]
-    out.close()
 
 
 def test_stack_names_an_entry_with_no_hab():

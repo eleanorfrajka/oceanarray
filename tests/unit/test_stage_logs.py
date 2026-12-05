@@ -1,10 +1,9 @@
-"""Stage log files: one helper for the stage classes and the verbs, and no import-time level."""
+"""Stage log files: one helper for the verbs, and no import-time level."""
 
 import logging
 import shutil
 import subprocess
 import sys
-import warnings
 from pathlib import Path
 
 import pytest
@@ -25,23 +24,6 @@ def cruise(tmp_path):
 
 def _file_handlers(logger: logging.Logger) -> list[logging.Handler]:
     return [h for h in logger.handlers if isinstance(h, logging.FileHandler)]
-
-
-def test_stage_class_writes_its_log_and_detaches(cruise):
-    """The deprecated stage 1 class writes its log through StageLog and leaves no handler."""
-    from oceanarray.pipeline.stage1 import MooringProcessor
-
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        proc = MooringProcessor(
-            raw_dir=str(cruise / "raw"), proc_dir=str(cruise / "proc")
-        )
-    assert proc.process_mooring(NAME, force=True)
-    assert proc.log_file.parent == cruise / "proc" / NAME / "processing_logs"
-    assert f"Processing mooring: {NAME}" in proc.log_file.read_text(encoding="utf-8")
-    assert not _file_handlers(logging.getLogger("oceanarray"))
-    for name in ("seasenselib", "pycnv"):
-        assert not _file_handlers(logging.getLogger(name))
 
 
 def test_verb_log_keeps_debug_lines(cruise):
@@ -110,41 +92,3 @@ def test_run_puts_back_the_users_level(cruise):
         assert package.level == logging.WARNING
     finally:
         package.setLevel(logging.NOTSET)
-
-
-def test_log_fn_still_receives_messages(cruise):
-    """The deprecated ``log_fn`` callback still gets the package's messages."""
-    import xarray as xr
-
-    from oceanarray.pipeline.units import to_canonical_units
-
-    _process_all(cruise)
-    (stage1,) = sorted((cruise / "proc" / NAME).rglob("*_stage1.nc"))[:1]
-    with xr.open_dataset(stage1) as ds:
-        ds = ds.load()
-    var = next(v for v in ds.data_vars if ds[v].attrs.get("units") == "degree_Celsius")
-    ds[var].attrs["units"] = "degC"
-    got: list[str] = []
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        to_canonical_units(ds, log_fn=got.append)
-    assert got
-
-
-@pytest.mark.parametrize("stage", [2, 3])
-def test_stage2_and_stage3_classes_write_their_logs(cruise, stage):
-    """The deprecated stage 2 and 3 classes log under processing_logs/ and detach."""
-    from oceanarray.pipeline.stage2 import Stage2Processor
-    from oceanarray.pipeline.stage3 import Stage3Processor
-
-    paths = oa.Paths(raw_dir=cruise / "raw", proc_dir=cruise / "proc")
-    mooring_path = cruise / "proc" / NAME / f"{NAME}.mooring.yaml"
-    oa.process(mooring_path, paths, stages=tuple(range(1, stage)), force=True)
-    cls = Stage2Processor if stage == 2 else Stage3Processor
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        proc = cls(proc_dir=str(cruise / "proc"))
-    assert proc.process_mooring(NAME)
-    assert proc.log_file.parent == cruise / "proc" / NAME / "processing_logs"
-    assert proc.log_file.read_text(encoding="utf-8").strip()
-    assert not _file_handlers(logging.getLogger("oceanarray"))

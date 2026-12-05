@@ -11,7 +11,6 @@ from oceanarray.cli._common import (
     _mooring_location,
     _verb_inputs,
 )
-from oceanarray.cli._deprecate import DeprecatedAlias
 
 
 def cmd_export(args: argparse.Namespace) -> int:
@@ -91,14 +90,6 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
     p.add_argument("--no-grid", action="store_true", help="Leave the grid out.")
     p.add_argument(
         "--force", action="store_true", help="Replace OceanSITES files that exist."
-    )
-    p.add_argument(
-        "--overwrite",
-        dest="force",
-        nargs=0,
-        action=DeprecatedAlias,
-        new="--force",
-        help=argparse.SUPPRESS,
     )
     p.add_argument(
         "-n",

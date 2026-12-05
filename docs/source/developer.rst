@@ -347,21 +347,17 @@ Message style: what (instrument and serial), what is wrong, what to do; lazy
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~
 
 **Rule.** Files written by a released version keep working. Renamed variables are
-mapped on read in one table per rename, through one helper; e.g. the identity
-scalars renamed in 0.6.1 (``OLD_IDENTITY_NAMES``) through
-``pipeline._stage.normalize_identity_names`` (to be renamed
-``canonical_identity_names``, see :ref:`dev-naming`). A compatibility branch names
-the version it serves and goes when that version is no longer supported.
+mapped on read in one table per rename, through one helper; e.g. the grid
+attributes renamed in 0.7.0 (``OLD_GRID_ATTR_NAMES``) through
+``pipeline.dataset.canonical_grid_attrs``. A compatibility branch names the
+version it serves and goes when that version is no longer supported.
 
 .. code-block:: python
 
-   def nominal_depth_text(ds: xr.Dataset) -> str:
-       ds = normalize_identity_names(ds)
-       if "instrument_depth" in ds.variables:
-           return f"{float(ds['instrument_depth'].values):.0f} m"
-       return "?"
+   attrs = canonical_grid_attrs(ds.attrs)
+   pmin = attrs.get("pmin_dbar")
 
-**Not.** ``ds.get("InstrDepth", ds.get("instrument_depth"))`` at a call site;
+**Not.** ``ds.attrs.get("p_start_dbar", ds.attrs.get("pmin_dbar"))`` at a call site;
 compatibility for unreleased development builds.
 
 3.6 Display formatting
@@ -533,7 +529,7 @@ made in ctdcast and copied back. If a macro you need is missing, ask for it ther
 
 **Rule.** Every top-level key is listed in ``KNOWN_KEYS`` in
 ``oceanarray/mooring/yaml_keys.py`` and documented in :doc:`yaml_configuration`.
-``mooring.check`` reports an unknown top-level key as a WARNING; inside a block
+``mooring.check`` reports an unknown top-level key as an ERROR; inside a block
 (``caldip``, ``qc_*``, ``stack``, ``grid``) every shape mistake is an ERROR naming
 the allowed set. The YAML key, the Python keyword and the CLI flag are the same
 word (``pmin``, ``--pmin``).
@@ -555,8 +551,7 @@ Planned: two keys still hold a path relative to the YAML, ``sensor_catalog`` and
 
 **Not.** A key read by the pipeline but missing from ``KNOWN_KEYS``; a path of
 any kind in the YAML. Planned: ``caldip.root`` and ``sensor_catalog`` are still
-YAML keys. *Planned for 0.7.0:* an unknown top-level key becomes an ERROR, after
-a survey of real mooring YAMLs.
+YAML keys.
 
 3.10 Configuration defaults
 ~~~~~~~~~~~~~~~~~~~~~~~~~~~
@@ -602,12 +597,14 @@ render time instead of at import.
 Python name goes in ``_deprecated.RENAMED`` and is wrapped with
 ``_deprecated.alias``; a renamed CLI flag uses ``cli._deprecate.DeprecatedAlias``
 with ``help=argparse.SUPPRESS``. The removal release is one constant,
-``_deprecated.REMOVED_IN``; the migration page lists every entry (a test checks
-it). A name deprecated during 0.7.x (0.7.0, 0.7.1, …) is removed in 0.8.0: the
-next minor release, never a patch release. Those names go in the second table,
+``_deprecated.REMOVED_IN``; a moved module's alias names that constant too, and
+the migration page lists every entry (a test checks it). A name deprecated
+during 0.7.x (0.7.0, 0.7.1, …) is removed in 0.8.0: the next minor release,
+never a patch release. A name deprecated during 0.8.x goes in the second table,
 ``_deprecated.RENAMED_NEXT``, removed in the second constant,
-``_deprecated.REMOVED_IN_NEXT``; a moved module's alias names that constant
-too, and the 0.7.0 migration page lists every entry (a test checks it). A
+``_deprecated.REMOVED_IN_NEXT`` (0.9.0). At each removal release the first
+table's entries and the code behind them go, and the second table becomes the
+first. A
 renamed keyword is written ``<function>(<old keyword>=)``: the old keyword
 becomes keyword-only, positional calls keep working, and
 ``_deprecated.resolve_keyword`` warns and returns the argument given. When the
@@ -617,8 +614,7 @@ an old keyword, with one warning (``<function>(positional arguments)``).
 
 .. code-block:: python
 
-   vars = _deprecated.alias("oceanarray.inspect.vars", variables)
-   attrs = _deprecated.alias("oceanarray.inspect.attrs", attributes)
+   masked = _deprecated.alias("oceanarray.plotters.helpers.masked", masking.masked)
 
    def resolve_spectrum_markers(mooring_dict=None, *, description=None):
        mooring_dict = _deprecated.resolve_keyword(
@@ -896,7 +892,7 @@ The rest:
        - ``to_oceansites``
      * - the one accepted form
        - ``canonical_<thing>``
-       - ``canonical_identity_names``
+       - ``canonical_grid_attrs``
      * - pick among sources by priority
        - ``resolve_<what>``
        - ``resolve_mooring``
@@ -1010,8 +1006,6 @@ The rest:
   ``tilt_limits``) and ``plotters/_labels.py`` (``serial_text``,
   ``nominal_depth_text``, ``duration_words``, ``short_names``); ``tukey_smooth``
   moves to ``analysis/``.
-- ``normalize_identity_names`` becomes ``canonical_identity_names``; the old name
-  stays as a deprecated alias until 0.8.0.
 - 0.7.0: everything about the data provider is named ``originator_*``:
   ``source_citation``, ``source_doi``, ``source_license``,
   ``source_acknowledgement`` become ``originator_*``, and ``source_file`` merges
@@ -1283,10 +1277,6 @@ that makes the change.
      - A type checker in CI
      - pyright on ``pipeline/``, ``readers/``, ``writers/`` (section 7)
      - planned
-   * - An unknown top-level YAML key is a WARNING
-     - Unknown keys rejected
-     - An ERROR, after a survey of real mooring YAMLs
-     - 0.7.0
    * - ``reports/_verb.py`` reassigns ``SIGMA_GRID``
      - Settings passed in
      - Passed as an argument (section 3.10)

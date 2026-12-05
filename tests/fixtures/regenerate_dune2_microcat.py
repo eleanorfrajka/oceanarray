@@ -22,9 +22,7 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from oceanarray.pipeline.stage1 import MooringProcessor
-from oceanarray.pipeline.stage2 import Stage2Processor
-from oceanarray.pipeline.stage3 import Stage3Processor
+import oceanarray as oa
 
 MOORING = "dune2_1_2026"
 SERIAL = "2941"
@@ -50,15 +48,12 @@ def main() -> None:
         (tmp / MOORING).mkdir(parents=True)
         shutil.copy(FIXTURE_PROC / f"{MOORING}.mooring.yaml", tmp / MOORING)
 
-        assert MooringProcessor(
-            raw_dir=str(FIXTURE_RAW.parent), proc_dir=str(tmp)
-        ).process_mooring(MOORING, force=True), "stage1 failed"
-        assert Stage2Processor(proc_dir=str(tmp)).process_mooring(
-            MOORING, force=True
-        ), "stage2 failed"
-        assert Stage3Processor(proc_dir=str(tmp)).process_mooring(
-            MOORING, force=True
-        ), "stage3 failed"
+        oa.process(
+            tmp / MOORING / f"{MOORING}.mooring.yaml",
+            oa.Paths(raw_dir=FIXTURE_RAW.parent, proc_dir=tmp),
+            force=True,
+            keep_going=False,
+        )
 
         for stage in ("stage1", "stage2", "stage3"):
             fname = f"{MOORING}_{SERIAL}_{stage}.nc"

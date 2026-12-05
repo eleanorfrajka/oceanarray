@@ -370,25 +370,25 @@ def test_instrument_rose_leaves_out_what_the_rule_hides():
     plt.close(fig)
 
 
-_OLD_STAGE3 = Path(
+_EGM2_STAGE3 = Path(
     "tests/fixtures/proc/egM2_concat/egM2_2018/microcat/egM2_2018_13220_stage3.nc"
 )
 
 
-def test_plot_titles_read_files_before_0_6_1():
-    """InstrDepth and serial_number (text or integer) reach the titles and labels."""
+def test_plot_titles_read_the_identity_scalars():
+    """instrument_depth and instrument_serial reach the titles and labels."""
     from oceanarray.config import parameters as params
     from oceanarray.plotters import _cli_legacy
     from oceanarray.plotters.helpers import nominal_depth_text, serial_text
 
-    with xr.open_dataset(_OLD_STAGE3) as ds:
+    with xr.open_dataset(_EGM2_STAGE3) as ds:
         assert (serial_text(ds), nominal_depth_text(ds)) == ("13220", "1500 m")
-        label = _cli_legacy._instrument_label(_OLD_STAGE3, ds)
+        label = _cli_legacy._instrument_label(_EGM2_STAGE3, ds)
         title = _cli_legacy.draw_microcat_raw(ds).axes[0].get_title()
     assert label == f"{params.INSTRUMENT_ABBREV['microcat']}13220 1500m"
     assert title == "MicroCAT s/n: 13220  |  Target depth: 1500 m"
-    old_int = Path(
+    earlier = Path(
         "tests/fixtures/proc/before_sensor_records/dune2_1_2026_2941_stage3.nc"
     )
-    with xr.open_dataset(old_int) as ds:
+    with xr.open_dataset(earlier) as ds:
         assert (serial_text(ds), nominal_depth_text(ds)) == ("2941", "320 m")

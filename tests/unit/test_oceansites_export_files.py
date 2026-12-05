@@ -114,6 +114,14 @@ def test_site_code_only_from_the_array_description(description: dict) -> None:
     assert out.attrs["site_code"] == "MIXSED"
 
 
+def test_institution_from_the_mooring_description(description: dict) -> None:
+    """``institution`` is written from the mooring YAML, and left out without one."""
+    ds = xr.open_dataset(_MICROCAT)
+    assert "institution" not in to_oceansites(ds, description).attrs
+    description["institution"] = "Universität Hamburg"
+    assert to_oceansites(ds, description).attrs["institution"] == "Universität Hamburg"
+
+
 def test_dimensions_and_depth(description: dict) -> None:
     """Variables are on (TIME, DEPTH); DEPTH is the nominal depth, PRES the measured one."""
     out = to_oceansites(xr.open_dataset(_MICROCAT), description)
@@ -310,8 +318,8 @@ def test_adcp_flags_bin_pressure_from_the_transducer_and_seabed_on_velocity() ->
     assert set(np.unique(ucur_qc[:, 0])) <= {0, 9}
 
 
-def test_depth_of_a_stage3_file_before_0_6_1(description: dict) -> None:
-    """A file with InstrDepth exports at that depth, without falling back to the HAB."""
+def test_depth_of_a_stage3_file_without_a_hab(description: dict) -> None:
+    """A file with instrument_depth exports at that depth, without falling back to the HAB."""
     with xr.open_dataset(_PROC.parent / "before_sensor_records" / _MICROCAT.name) as f:
         old = f.load()
     del old.attrs["hab"]

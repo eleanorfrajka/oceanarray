@@ -26,8 +26,7 @@ def test_build_parser_has_expected_subcommands():
     choices = set(subparsers_actions[0].choices.keys())
     for cmd in ("process", "report", "validate", "init", "run"):
         assert cmd in choices, f"subcommand '{cmd}' missing from parser"
-    # 'stack' and 'grid' were removed as standalone subcommands; they survive
-    # only as --stage tokens on 'process'/'run'.
+    # 'stack' and 'grid' are not subcommands; 'run' builds them.
     assert "stack" not in choices
     assert "grid" not in choices
 
@@ -45,41 +44,6 @@ def test_build_parser_version_action_present():
             ["process", "mymoor", "--stage", "1", "2", "--proc-dir", "/tmp/p"],
             "stage",
             [1, 2],
-        ),
-        (
-            [
-                "process",
-                "mymoor",
-                "--stage",
-                "1",
-                "2",
-                "3",
-                "stack",
-                "grid",
-                "--proc-dir",
-                "/tmp/p",
-            ],
-            "stage",
-            [1, 2, 3, "stack", "grid"],
-        ),
-        (
-            ["process", "mymoor", "--stage", "stack", "--proc-dir", "/tmp/p"],
-            "dt_seconds",
-            None,
-        ),
-        (
-            [
-                "process",
-                "mymoor",
-                "--stage",
-                "grid",
-                "--proc-dir",
-                "/tmp/p",
-                "--dp",
-                "10",
-            ],
-            "dp",
-            10.0,
         ),
         (
             ["report", "mymoor", "--proc-dir", "/tmp/p", "--instruments"],
@@ -114,51 +78,12 @@ def test_build_parser_parses_basic_args(args, attr, expected):
     assert getattr(ns, attr) == expected
 
 
-class TestStageToken:
-    @pytest.mark.parametrize(
-        "value,expected",
-        [
-            ("1", 1),
-            ("2", 2),
-            ("3", 3),
-            ("stack", "stack"),
-            ("grid", "grid"),
-        ],
-    )
-    def test_valid_values(self, value, expected):
-        from oceanarray.cli import _parse_stage_token
-
-        assert _parse_stage_token(value) == expected
-
-    @pytest.mark.parametrize("value", ["4", "0", "bogus"])
-    def test_unknown_values_raise_argument_type_error(self, value):
-        import argparse
-
-        from oceanarray.cli import _parse_stage_token
-
-        with pytest.raises(argparse.ArgumentTypeError):
-            _parse_stage_token(value)
-
-    def test_stage1_alias_passes_type_conversion(self):
-        """'stage1' is a valid resolve_stage target so _parse_stage_token returns it
-        as a string; argparse choices then rejects it (not in [1,2,3,'stack','grid'])."""
-        from oceanarray.cli import _parse_stage_token
-
-        assert _parse_stage_token("stage1") == "stage1"
-
-    def test_choices_derived_from_stages(self):
-        """choices= for --stage is derived from STAGES, not a hardcoded list."""
-        from oceanarray.pipeline import STAGES
-
-        parser = build_parser()
-        process_sub = parser._subparsers._actions[-1].choices["process"]
-        stage_action = next(
-            a
-            for a in process_sub._actions
-            if "--stage" in getattr(a, "option_strings", [])
-        )
-        expected = [s.number if s.number is not None else s.name for s in STAGES]
-        assert stage_action.choices == expected
+@pytest.mark.parametrize("token", ["stack", "grid", "4"])
+def test_process_stage_takes_only_1_2_3(token):
+    """'process --stage' runs stages 1-3; anything else is argparse's usage error."""
+    with pytest.raises(SystemExit) as exc:
+        build_parser().parse_args(["process", "mymoor", "--stage", token])
+    assert exc.value.code == 2
 
 
 def test_run_accepts_shared_report_args():

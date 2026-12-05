@@ -803,7 +803,7 @@ class MooringReport:
                 )
             else:
                 log.info(
-                    "no stack file found — run 'oceanarray process %s --stage stack' first",
+                    "no stack file found — run 'oceanarray run %s' first",
                     mooring_name,
                 )
 

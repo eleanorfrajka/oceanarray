@@ -6,7 +6,6 @@ import argparse
 from pathlib import Path
 
 from oceanarray import paths
-from oceanarray._deprecated import REMOVED_IN_NEXT
 from oceanarray.cli._common import _add_dir_args, _is_bare_name, _named_mooring_path
 from oceanarray.cli._deprecate import DeprecatedAlias
 
@@ -83,7 +82,6 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
         nargs=0,
         action=DeprecatedAlias,
         new="--fail-on-warnings",
-        removed_in=REMOVED_IN_NEXT,
         help=argparse.SUPPRESS,
     )
     p_validate.set_defaults(func=cmd_validate)

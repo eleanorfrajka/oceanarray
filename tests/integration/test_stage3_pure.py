@@ -128,9 +128,9 @@ def test_stage3_leaves_its_input_datasets_unchanged():
         assert _values_identical(ds, before[serial]) == [], serial
 
 
-def test_stage3_processor_logs_to_console_and_stage_log(tmp_path, caplog):
-    """The pure function's messages reach the logger and the stage log, as before the carve."""
-    from oceanarray.pipeline.stage3 import Stage3Processor
+def test_stage3_logs_to_console_and_stage_log(tmp_path, caplog):
+    """The stage's messages reach the logger and the stage log."""
+    import oceanarray as oa
 
     shutil.copytree(
         _FIX,
@@ -138,25 +138,16 @@ def test_stage3_processor_logs_to_console_and_stage_log(tmp_path, caplog):
         ignore=shutil.ignore_patterns("*_stack.nc", "*_grid.nc"),
     )
     with caplog.at_level(logging.INFO, logger="oceanarray"):
-        assert Stage3Processor(proc_dir=str(tmp_path)).process_mooring(
-            "dune2_1_2026", force=True
+        oa.process(
+            tmp_path / "dune2_1_2026" / "dune2_1_2026.mooring.yaml",
+            oa.Paths(proc_dir=tmp_path),
+            stages=3,
+            force=True,
         )
     assert "Pressure sources (1): aquadopp 9920" in caplog.text
     logs = list((tmp_path / "dune2_1_2026").rglob("*stage3*.log"))
     assert logs, "no stage-3 log written"
     assert "Pressure sources (1): aquadopp 9920" in logs[0].read_text()
-
-
-def test_stage3_processor_names_files_from_the_description(tmp_path):
-    """A mooring directory named differently from name: still finds and writes the right files."""
-    from oceanarray.pipeline.stage3 import Stage3Processor
-
-    moor = tmp_path / "dune2_copy"
-    shutil.copytree(_FIX, moor, ignore=shutil.ignore_patterns("*_stage3.nc"))
-    (moor / "dune2_1_2026.mooring.yaml").rename(moor / "dune2_copy.mooring.yaml")
-    assert Stage3Processor(proc_dir=str(tmp_path)).process_mooring("dune2_copy")
-    assert (moor / "microcat" / "dune2_1_2026_2941_stage3.nc").exists()
-    assert (moor / "aquadopp" / "dune2_1_2026_9920_stage3.nc").exists()
 
 
 @pytest.fixture(scope="module")

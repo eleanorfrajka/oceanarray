@@ -288,7 +288,7 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
         "stage-2 files where stage 3 is missing, and records what was left out; "
         "the products are provisional (data_mode P) either way.",
     )
-    _add_stack_grid_args(p_run, from_description=True)
+    _add_stack_grid_args(p_run)
     _add_mask_flags_arg(p_run, from_description=True)
     _add_shared_report_args(p_run)
     p_run.set_defaults(func=cmd_run)

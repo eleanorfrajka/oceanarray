@@ -38,41 +38,6 @@ IDENTITY_ATTRS: dict[str, dict[str, str]] = {
 }
 
 
-#: The names stage files before 0.6.1 gave the identity scalars.
-OLD_IDENTITY_NAMES: dict[str, str] = {
-    "InstrDepth": "instrument_depth",
-    "serial_number": "instrument_serial",
-}
-
-
-def normalize_identity_names(ds: xr.Dataset) -> xr.Dataset:
-    """Return *ds* with ``InstrDepth`` → ``instrument_depth`` and ``serial_number`` → ``instrument_serial`` (since 0.6.1).
-
-    Parameters
-    ----------
-    ds : xarray.Dataset
-        A stage file or stack, of any version.
-
-    Returns
-    -------
-    xarray.Dataset
-        With :data:`IDENTITY_ATTRS`; *ds* itself when it has neither old name.
-    """
-    renames = {
-        old: new
-        for old, new in OLD_IDENTITY_NAMES.items()
-        if old in ds.variables and new not in ds.variables
-    }
-    if not renames:
-        return ds
-    ds = ds.rename(renames)
-    for new in renames.values():
-        var = ds[new].variable
-        values = var.values.astype(str) if new == "instrument_serial" else var.values
-        ds[new] = xr.Variable(var.dims, values, IDENTITY_ATTRS[new])
-    return ds
-
-
 def nominal_depths(ds: xr.Dataset) -> np.ndarray | None:
     """Return a product's nominal depths (m): ``instrument_depth``, else water depth minus hab.
 
@@ -88,7 +53,6 @@ def nominal_depths(ds: xr.Dataset) -> np.ndarray | None:
     """
     if "N_DEPTHS" in ds.dims:
         return ds["nominal_depth"].values.astype(float)
-    ds = normalize_identity_names(ds)
     depth = ds["instrument_depth"] if "instrument_depth" in ds.variables else None
     if depth is not None and ("N_LEVELS" not in ds.dims or depth.ndim == 1):
         return np.asarray(depth.values, dtype=float)
@@ -192,7 +156,6 @@ def stamp(
     stage: int,
     *,
     source: str | None = None,
-    inferred: bool = False,
 ) -> xr.Dataset:
     """Return a copy of *ds* marked as the output of *stage*, with a ``history`` line.
 
@@ -204,8 +167,6 @@ def stamp(
         The stage that produced *ds* (1, 2 or 3).
     source : str or None, optional
         Recorded as ``source_file`` unless one exists.
-    inferred : bool, optional
-        The stage was read off an unmarked file's name; the history says so.
 
     Returns
     -------
@@ -214,8 +175,6 @@ def stamp(
     out = ds.copy()
     out.attrs[STAGE_ATTR] = int(stage)
     note = f"stage {int(stage)}: {STAGE_WORDS.get(int(stage), 'written')} (processing_stage {int(stage)})"
-    if inferred:
-        note += " inferred from filename"
     append_history(out, note)
     if source is not None:
         out.attrs["source_file"] = source
@@ -245,21 +204,16 @@ def require(
     Raises
     ------
     StageError
-        A marker other than *stage*.
+        A dataset with no marker, or a marker other than *stage*.
     """
     items = datasets.items() if isinstance(datasets, Mapping) else enumerate(datasets)
     for key, ds in items:
         marker = ds.attrs.get(STAGE_ATTR)
         if marker is None:
-            log.warning(
-                "stage %s: dataset %r has no '%s' marker; "
-                "assuming stage %s (written before the marker existed).",
-                next_stage,
-                key,
-                STAGE_ATTR,
-                stage,
+            raise StageError(
+                f"stage {next_stage} expects stage-{stage} datasets; {key!r} has no "
+                f"'{STAGE_ATTR}' marker (oceanarray stamp FILE --declare {stage})."
             )
-            continue
         if int(marker) != stage:
             raise StageError(
                 f"stage {next_stage} expects stage-{stage} datasets; {key!r} is "

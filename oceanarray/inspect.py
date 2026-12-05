@@ -8,8 +8,6 @@ from typing import Any
 import xarray as xr
 from pandas import DataFrame
 
-from oceanarray import _deprecated
-
 _Data = str | xr.Dataset
 
 
@@ -108,8 +106,3 @@ def attributes(data: _Data) -> Any:
             dataset.close()
 
     return DataFrame(info).T
-
-
-#: Deprecated names (they shadow the builtin ``vars`` when imported by name).
-vars = _deprecated.alias("oceanarray.inspect.vars", variables)
-attrs = _deprecated.alias("oceanarray.inspect.attrs", attributes)

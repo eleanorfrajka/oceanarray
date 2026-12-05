@@ -20,7 +20,6 @@ from oceanarray.cli import stamp as _stamp
 from oceanarray.cli import validate as _validate
 from oceanarray.cli._common import (
     _cli_paths,
-    _parse_stage_token,  # noqa: F401  — used by the tests
     _split_paths_file,
 )
 

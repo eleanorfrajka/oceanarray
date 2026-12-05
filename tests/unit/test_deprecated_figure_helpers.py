@@ -60,8 +60,8 @@ def test_the_old_name_warns_at_the_caller(ruled_stack, old, call):
     ) as w:
         call(ruled_stack)
     assert len(w) == 1
-    assert _deprecated.RENAMED_NEXT[old] in str(w[0].message)
-    assert f"removed in {_deprecated.REMOVED_IN_NEXT};" in str(w[0].message)
+    assert _deprecated.RENAMED[old] in str(w[0].message)
+    assert f"removed in {_deprecated.REMOVED_IN};" in str(w[0].message)
     assert w[0].filename == __file__
 
 
@@ -70,7 +70,7 @@ def test_the_alias_docstring_names_the_next_removal(old):
     """The docstring says which release removes the alias."""
     func = getattr(helpers, old.rsplit(".", 1)[-1])
     assert func.__doc__.startswith("Deprecated alias of ")
-    assert func.__doc__.endswith(f"removed in {_deprecated.REMOVED_IN_NEXT}.")
+    assert func.__doc__.endswith(f"removed in {_deprecated.REMOVED_IN}.")
 
 
 def test_ruled_is_true_for_a_stack_with_a_rule(ruled_stack):

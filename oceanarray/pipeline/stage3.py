@@ -21,11 +21,9 @@ import numpy as np
 import xarray as xr
 
 from oceanarray import _deprecated, paths
-from oceanarray import mooring as _mooring
 from oceanarray.config import parameters as params
-from oceanarray.exceptions import MooringError, OceanarrayError
+from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
-from oceanarray.logger import StageLog
 from oceanarray.mooring.instruments import instrument_entries
 from oceanarray.mooring.location import parse_latlon_with_source
 from oceanarray.paths import PathLike, safe_serial
@@ -584,112 +582,6 @@ def _source_provenance(nc_path: Path) -> dict[str, str]:
         "stage2_source_mtime": mtime,
         "stage2_source_sha256": sha,
     }
-
-
-class Stage3Processor:
-    """Pressure interpolation + QARTOD QC for all mooring instruments.
-
-    .. deprecated:: 0.6.0
-        Removed in 0.7.0; see the migration page.
-    """
-
-    def __init__(
-        self,
-        *,
-        proc_dir: str,
-    ) -> None:
-        """Set the cruise-level processed directory (``/{mooring}/`` is appended).
-
-        Parameters
-        ----------
-        proc_dir : str
-            Cruise-level processed output directory.
-        """
-        from oceanarray import _deprecated
-
-        _deprecated.warn("oceanarray.pipeline.stage3.Stage3Processor")
-        self._proc_dir = Path(proc_dir).expanduser()
-        self.log_file = None
-
-    def process_mooring(
-        self,
-        mooring_name: str,
-        serials: list[str] | None = None,
-        force: bool = False,
-        dry_run: bool = False,
-        caldip_dir: str | None = None,
-    ) -> bool:
-        """Run stage 3 for all instruments on a mooring.
-
-        *caldip_dir* is a stub: data unchanged, ``caldip_applied`` stamped, and existing outputs reprocessed as with *force*.
-        """
-        proc_dir = paths.Paths(proc_dir=self._proc_dir).mooring_dir(mooring_name)
-        if not proc_dir.exists():
-            raise MooringError(
-                f"{mooring_name}: processing directory not found: {proc_dir}"
-            )
-
-        with StageLog(mooring_name, "stage3", proc_dir) as log:
-            self.log_file = log.file
-            mode = "DRY RUN — " if dry_run else ""
-            log(f"{mode}Stage 3 (pressure interpolation + QC) for: {mooring_name}")
-            if caldip_dir is not None:
-                log(
-                    "  WARNING: caldip correction requested but not implemented; Stage 3 "
-                    "science data is unchanged (see the caldip_applied attribute)."
-                )
-
-            mooring_path = proc_dir / f"{mooring_name}.mooring.yaml"
-            if not mooring_path.exists():
-                raise MooringError(
-                    f"{mooring_name}: mooring YAML not found: {mooring_path}"
-                )
-
-            try:
-                mooring_dict = _mooring.load(mooring_path)
-                if dry_run:
-                    datasets = read_mooring(
-                        mooring_dict,
-                        stage=2,
-                        serials=serials,
-                        allow_missing=True,
-                        mooring_dir=proc_dir,
-                    )
-                    if not datasets:
-                        if serials:
-                            log(
-                                "  No instruments found matching serial(s): "
-                                + ", ".join(serials)
-                            )
-                            return True
-                        log("ERROR: No _stage2 datasets found for this mooring")
-                        return False
-                    instruments = _build_instrument_table(datasets, mooring_dict)
-                    _, targets = _split_pressure_sources(instruments)
-                    for info in instruments:
-                        action = (
-                            "interpolate pressure + QC"
-                            if any(t is info for t in targets)
-                            else "QC only"
-                        )
-                        log(f"    {info['serial']} ({info['instrument']}): {action}")
-                    log("DRY RUN complete")
-                    return True
-                _stage3_files(
-                    mooring_dict,
-                    proc_dir,
-                    serials=serials,
-                    force=force,
-                    caldip_dir=caldip_dir,
-                    log=log,
-                )
-            except OceanarrayError as e:
-                log(f"ERROR: {e}")
-                return False
-            except Exception as e:  # noqa: BLE001  — intentional broad catch at I/O boundary
-                log(f"ERROR: Stage 3 failed: {e}")
-                return False
-            return True
 
 
 def _stage3_files(

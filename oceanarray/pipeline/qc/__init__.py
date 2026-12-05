@@ -9,7 +9,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated, logger, physics
+from oceanarray import _deprecated, physics
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import UnitsError
 
@@ -248,7 +248,6 @@ def apply_tilt_qc(
 
 def compute_salinity_data(
     ds: xr.Dataset,
-    log_fn: Any = None,
 ) -> xr.Dataset:
     """Add Practical Salinity (``salinity``) from T, C and P, in place; no flags yet.
 
@@ -259,8 +258,6 @@ def compute_salinity_data(
     ----------
     ds : xarray.Dataset
         Dataset with temperature, conductivity (``mS cm-1``) and pressure.
-    log_fn : callable, optional
-        Deprecated (removed in 0.7.0): configure logging instead.
 
     Returns
     -------
@@ -271,14 +268,13 @@ def compute_salinity_data(
     UnitsError
         Conductivity is not ``mS cm-1``.
     """
-    with logger.deprecated_log_fn(log_fn):
-        return _compute_salinity_data(ds)
+    return _compute_salinity_data(ds)
 
 
 def _compute_salinity_data(
     ds: xr.Dataset,
 ) -> xr.Dataset:
-    """Implement :func:`compute_salinity_data` (without ``log_fn``)."""
+    """Implement :func:`compute_salinity_data`."""
     required = {"temperature", "conductivity", "pressure"}
     if not required.issubset(ds.data_vars):
         return ds

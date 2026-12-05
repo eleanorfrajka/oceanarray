@@ -8,15 +8,15 @@ SOURCE_FIELDS: tuple[str, ...] = (
     "recovery_time",
     "latitude",
     "longitude",
+    "cruise",
 )
 
 # Keys the fixtures, ``cmd_init`` and real UHH configs are known to use. The
 # list is deliberately generous: ``cmd_init`` writes ``deployment_cruise`` /
 # ``recovery_ship`` etc. while older configs use ``cruise`` / ``ship`` /
-# ``status``, and both are valid. An unknown top-level key is a WARNING (not an
-# ERROR) for now so a real config carrying a key the fixtures never showed is
-# not rejected; promotion to ERROR is planned for a later release, once this list
-# has been checked against the configs on the drive (``scripts/survey_mooring_keys.py``).
+# ``status``, and both are valid. An unknown top-level key is an ERROR; a key
+# a real config needs is added here (``scripts/survey_mooring_keys.py`` lists
+# the unknown keys under a processed-data root).
 KNOWN_KEYS: frozenset[str] = frozenset(
     {
         # where a mooring-level value came from, or why it was corrected
@@ -30,6 +30,8 @@ KNOWN_KEYS: frozenset[str] = frozenset(
         # OceanSITES identity (read by the export; see ``_check_export_codes``)
         "platform_code",
         "deployment_code",
+        # the institution that ran the mooring (CF / ACDD ``institution`` on export)
+        "institution",
         # cruise / ship (both vocabularies)
         "cruise",
         "ship",
@@ -57,8 +59,8 @@ KNOWN_KEYS: frozenset[str] = frozenset(
         "qc_flat_line",
         # calibration-dip correction (read at the front of stage 3; ``_check_caldip``)
         "caldip",
-        # Deprecated: a raw-data root in the mooring YAML is a run-time fact; use
-        # raw_dir / --raw-dir. check() WARNs; the override is removed in 0.7.0.
+        # Not read: a raw-data root is a run-time fact (raw_dir / --raw-dir);
+        # check() reports it as an ERROR saying so.
         "directory",
         # instrument lists
         "clamp",

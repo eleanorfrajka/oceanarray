@@ -198,11 +198,6 @@ def test_a_site_grid_carries_the_deployment_record(flmb_site):
     )
     # The rotation is the report's choice: the file records none.
     assert not any(k.startswith("slope_") for k in out.attrs)
-    with pytest.warns(
-        DeprecationWarning, match="slope_angle= is deprecated.*rotate_to"
-    ):
-        given = grid(flmb_site, pmin=200, pmax=2600, dp=50, slope_angle=-30)
-    assert not any(k.startswith("slope_") for k in given.attrs)
 
 
 def test_the_turnaround_is_empty(egm2):
@@ -569,21 +564,14 @@ def test_a_given_angle_is_not_called_the_mean_flow(flmb_site):
     assert titles["cross_direction"] == "Cross direction"
 
 
-def test_concat_rotate_to_reaches_the_page_and_slope_angle_warns(flmb_site, tmp_path):
-    """``concat --slope-angle`` is the deprecated spelling of ``--rotate-to``."""
+def test_concat_rotate_to_reaches_the_page(flmb_site, tmp_path):
+    """``concat --rotate-to`` is parsed and reaches the Grid cat page."""
     from oceanarray.cli import build_parser
     from oceanarray.reports._gridcat import generate_gridcat_page
 
     parser = build_parser()
     args = parser.parse_args(["concat", "a", "b", "--name", "X", "--rotate-to", "210"])
     assert args.rotate_to == 210.0
-    with pytest.warns(
-        DeprecationWarning, match="--slope-angle is deprecated.*--rotate-to"
-    ):
-        old = parser.parse_args(
-            ["concat", "a", "b", "--name", "X", "--slope-angle", "210"]
-        )
-    assert old.rotate_to == 210.0
     oa.write(flmb_site, tmp_path / "FLMB_stackcat.nc")
     gridded = _quiet(grid_site, tmp_path / "FLMB_stackcat.nc", force=True)
     page = _quiet(generate_gridcat_page, gridded, tmp_path / "report", rotate_to=210)

@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated, logger
+from oceanarray import _deprecated
 
 log = logging.getLogger(__name__)
 
@@ -26,7 +26,6 @@ def apply_adcp_seabed_qc(
     water_depth_m: float,
     latitude: float | None = None,
     fail_margin_m: float | None = None,
-    log_fn: Any = None,
     *,
     lat: float | None = None,
 ) -> xr.Dataset:
@@ -44,8 +43,6 @@ def apply_adcp_seabed_qc(
         Latitude (°), for pressure to depth.
     fail_margin_m : float, optional
         Deprecated and ignored (removed in 0.8.0).
-    log_fn : callable, optional
-        Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional
         Deprecated name of *latitude*; removed in 0.8.0.
 
@@ -64,18 +61,16 @@ def apply_adcp_seabed_qc(
         _deprecated.warn(
             "oceanarray.pipeline.qc.adcp.apply_adcp_seabed_qc(fail_margin_m=)"
         )
-    with logger.deprecated_log_fn(log_fn):
-        if water_depth_m <= 0:
-            log.warning("  seabed QC: skipped (waterdepth not set in mooring YAML)")
-            return ds
-        return _apply_boundary_qc(ds, latitude, "seabed", float(water_depth_m))
+    if water_depth_m <= 0:
+        log.warning("  seabed QC: skipped (waterdepth not set in mooring YAML)")
+        return ds
+    return _apply_boundary_qc(ds, latitude, "seabed", float(water_depth_m))
 
 
 def apply_adcp_surface_qc(
     ds: xr.Dataset,
     latitude: float | None = None,
     suspect_margin_m: float | None = None,
-    log_fn: Any = None,
     *,
     lat: float | None = None,
 ) -> xr.Dataset:
@@ -89,8 +84,6 @@ def apply_adcp_surface_qc(
         Latitude (°), for pressure to depth.
     suspect_margin_m : float, optional
         Deprecated and ignored (removed in 0.8.0).
-    log_fn : callable, optional
-        Deprecated (removed in 0.7.0): configure logging instead.
     lat : float, optional
         Deprecated name of *latitude*; removed in 0.8.0.
 
@@ -109,8 +102,7 @@ def apply_adcp_surface_qc(
         _deprecated.warn(
             "oceanarray.pipeline.qc.adcp.apply_adcp_surface_qc(suspect_margin_m=)"
         )
-    with logger.deprecated_log_fn(log_fn):
-        return _apply_boundary_qc(ds, latitude, "surface", 0.0)
+    return _apply_boundary_qc(ds, latitude, "surface", 0.0)
 
 
 #: Per boundary: the flag variable, its long_name and the orientation that looks at it.
@@ -227,7 +219,6 @@ def apply_adcp_velocity_qc(
     prcnt_gd_bad: float,
     prcnt_gd_suspect: float,
     error_vel_threshold: float,
-    log_fn: Any = None,
 ) -> xr.Dataset:
     """Add the standalone ADCP flags on ``(time, N_BINS)``: velocity gross range, percent good, error velocity.
 
@@ -247,27 +238,11 @@ def apply_adcp_velocity_qc(
         Percent good (%) below which a bin is 3.
     error_vel_threshold : float
         ``|error_velocity|`` (m s-1) above which a bin is 4.
-    log_fn : callable, optional
-        Deprecated (removed in 0.7.0): configure logging instead.
 
     Returns
     -------
     xarray.Dataset
     """
-    with logger.deprecated_log_fn(log_fn):
-        return _apply_adcp_velocity_qc(
-            ds, gr_cfg, prcnt_gd_bad, prcnt_gd_suspect, error_vel_threshold
-        )
-
-
-def _apply_adcp_velocity_qc(
-    ds: xr.Dataset,
-    gr_cfg: dict[str, Any],
-    prcnt_gd_bad: float,
-    prcnt_gd_suspect: float,
-    error_vel_threshold: float,
-) -> xr.Dataset:
-    """Apply QC to ADCP 2D velocity variables; see :func:`apply_adcp_velocity_qc`."""
     # 1. Gross-range on each ENU velocity component independently.
     #    Flags only reflect whether that component's value is out of range.
     for varname in ("east_velocity", "north_velocity", "up_velocity"):

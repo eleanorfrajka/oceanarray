@@ -90,33 +90,6 @@ def test_strict_stack_is_all_stage3(ran):
         assert "stage2_instruments" not in ds.attrs
 
 
-def test_run_matches_the_stacker_and_gridder(ran, tmp_path):
-    """The stack and grid hold the same values as MooringStacker and MooringGridder make."""
-    from oceanarray.pipeline.grid import MooringGridder
-    from oceanarray.pipeline.stack import MooringStacker
-
-    mooring_path, files = ran
-    moor = tmp_path / _NAME
-    shutil.copytree(mooring_path.parent, moor, ignore=shutil.ignore_patterns("*.nc"))
-    for p in files[:6]:
-        dest = moor / p.relative_to(mooring_path.parent)
-        dest.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy(p, dest)
-    MooringStacker(proc_dir=str(tmp_path)).stack(_NAME, dt_seconds=3600, force=True)
-    MooringGridder(proc_dir=str(tmp_path)).grid(_NAME, force=True)
-    for product, ours in (("stack", files[-2]), ("grid", files[-1])):
-        with (
-            xr.open_dataset(ours) as a,
-            xr.open_dataset(
-                paths.product_file(moor, mooring_name=_NAME, product=product)
-            ) as b,
-        ):
-            for v in b.data_vars:
-                assert np.array_equal(
-                    a[v].values, b[v].values, equal_nan=a[v].dtype.kind == "f"
-                ), f"{product}: {v}"
-
-
 def test_grid_settings_come_from_the_description_unless_given(tmp_path):
     """A grid: block sets the levels; a keyword overrides it."""
     mooring_path = _fresh_tree(

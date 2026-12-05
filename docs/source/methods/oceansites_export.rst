@@ -35,7 +35,7 @@ that cannot be exported is listed and left out; the others are written.  ``--no-
 
 The mooring YAML needs ``platform_code``; ``deployment_code`` (``YYYYMM``) is optional and
 taken from ``deployment_time`` when absent — ``oceanarray validate`` warns when the two
-disagree.  The array YAML (``--array``) supplies ``site_code`` and ``project``.  See
+disagree.  The array YAML (``--array``) supplies ``site_code`` and ``project``; the mooring YAML's ``institution``, if set, becomes ``institution``.  See
 :doc:`../yaml_configuration`.
 
 Products

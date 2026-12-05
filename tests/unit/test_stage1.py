@@ -10,36 +10,20 @@ import xarray as xr
 pytest.importorskip("seasenselib", reason="seasenselib not installed")
 
 from oceanarray import paths, readers
+from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError
 from oceanarray.pipeline import stage1 as s1
 from oceanarray.pipeline.raw_files import find_file_tag
-from oceanarray.pipeline.stage1 import MooringProcessor
 
 
-class TestMooringProcessor:
-    """Test cases for MooringProcessor class."""
+class TestStage1:
+    """Stage-1 helpers."""
 
     @pytest.fixture
     def temp_dir(self):
         """Create a temporary directory for testing."""
         with tempfile.TemporaryDirectory() as tmpdir:
             yield Path(tmpdir)
-
-    @pytest.fixture
-    def processor(self, temp_dir):
-        """Create a MooringProcessor instance for testing."""
-        import logging
-
-        p = MooringProcessor(raw_dir=str(temp_dir), proc_dir=str(temp_dir))
-        yield p
-        # Close any FileHandlers left on library loggers so Windows can delete the
-        # temp directory at teardown.
-        for name in ("seasenselib", "pycnv"):
-            log = logging.getLogger(name)
-            for h in list(log.handlers):
-                if isinstance(h, logging.FileHandler):
-                    h.close()
-                    log.removeHandler(h)
 
     @pytest.fixture
     def sample_yaml_data(self):
@@ -55,7 +39,6 @@ class TestMooringProcessor:
             "recovery_time": "2018-08-26T20:47:24",
             "seabed_latitude": "60 00.000 N",
             "seabed_longitude": "030 00.000 W",
-            "directory": "moor/raw/test_deployment/",
             "instruments": [
                 {
                     "instrument": "microcat",
@@ -70,16 +53,8 @@ class TestMooringProcessor:
             ],
         }
 
-    def test_init(self, temp_dir):
-        """Test MooringProcessor initialization."""
-        processor = MooringProcessor(raw_dir=str(temp_dir), proc_dir=str(temp_dir))
-        assert processor._proc_dir == temp_dir
-        assert processor._raw_dir == temp_dir
-        assert processor.log_file is None
-
     def test_supported_file_types_completeness(self):
         """Test that SUPPORTED_FILE_TYPES contains expected format keys for seasenselib.read()."""
-        processor = MooringProcessor(raw_dir="/tmp", proc_dir="/tmp")
         expected_types = [
             "sbe-cnv",
             "sbe-ascii",
@@ -88,9 +63,9 @@ class TestMooringProcessor:
             "rbr-dat",
         ]
         for file_type in expected_types:
-            assert file_type in processor.SUPPORTED_FILE_TYPES
+            assert file_type in params.ALL_FILE_TYPES
 
-        assert len(processor.SUPPORTED_FILE_TYPES) >= 5
+        assert len(params.ALL_FILE_TYPES) >= 5
 
     def test_find_file_tag(self):
         """Test finding file tags."""
@@ -348,7 +323,7 @@ class TestRbrHexOaAlias:
         """
         from oceanarray.config import parameters as params
 
-        assert "rbr-hex-oa" not in MooringProcessor.SUPPORTED_FILE_TYPES
+        assert "rbr-hex-oa" not in params.ALL_FILE_TYPES
         assert params.DEPRECATED_FILE_TYPE_ALIASES["rbr-hex-oa"] == "rbr-hex"
 
 

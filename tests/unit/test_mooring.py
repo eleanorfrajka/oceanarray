@@ -141,21 +141,26 @@ def test_missing_deployment_window_warns_not_errors(mooring_yaml) -> None:
     assert mooring.load(mooring_yaml(cfg))["waterdepth"] == 100
 
 
-def test_unknown_key_warns(mooring_yaml) -> None:
-    """An unrecognised top-level key is a WARNING, not an ERROR."""
-    cfg = {
-        "name": "x",
-        "waterdepth": 100,
-        "deployment_time": "2026-01-01T00:00",
-        "recovery_time": "2026-02-01T00:00",
-        "wibble": 3,
-    }
-    issues = mooring.check(mooring_yaml(cfg))
-    warnings = [i for i in issues if i.level == "WARNING"]
-    assert any("wibble" in i.message for i in warnings)
-    assert not [i for i in issues if i.level == "ERROR"]
-    # A WARNING-only config still loads.
-    assert mooring.load(mooring_yaml(cfg))["wibble"] == 3
+_EGM2_2018 = Path("tests/fixtures/proc/egM2_concat/egM2_2018/egM2_2018.mooring.yaml")
+
+
+def test_unknown_key_is_an_error(mooring_yaml) -> None:
+    """egM2 2018's YAML with one unrecognised top-level key added is refused."""
+    import yaml
+
+    cfg = yaml.safe_load(_EGM2_2018.read_text())
+    path = mooring_yaml(cfg)
+    assert not [
+        i
+        for i in mooring.check(path)
+        if i.level == "ERROR" and "top-level" in i.message
+    ]
+    cfg["cruise_confidence"] = "report"
+    path = mooring_yaml(cfg)
+    errors = [i for i in mooring.check(path) if i.level == "ERROR"]
+    assert any("Unknown top-level key 'cruise_confidence'" in i.message for i in errors)
+    with pytest.raises(MooringError, match="cruise_confidence"):
+        mooring.load(path)
 
 
 def test_density_reference_is_a_known_key(tmp_path) -> None:

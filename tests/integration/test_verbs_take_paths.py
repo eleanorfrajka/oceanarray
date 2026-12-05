@@ -571,21 +571,14 @@ def test_a_second_argument_that_is_not_paths_is_refused(tmp_path, verb, kind):
         _VERBS[verb](mooring_path, given)
 
 
-def test_process_still_takes_the_pre_0_6_stage_second(tmp_path):
-    """process(name, 3, proc_dir=...) is still the pre-0.6.0 form, with its own warning."""
-    mooring_path = _old_tree(tmp_path)
-    with pytest.warns(DeprecationWarning, match=r"process\(name, stage, proc_dir"):
-        assert oa.process(_NAME, 3, proc_dir=mooring_path.parent.parent)
-
-
 @pytest.mark.parametrize(
     "extra", [{"stage": 3}, {"proc_dir": "proc"}, {"serial": ["2941"]}]
 )
-def test_process_refuses_the_pre_0_6_keywords_with_paths(tmp_path, extra):
-    """stage=, proc_dir= or an unknown keyword beside paths is a TypeError, not the old form."""
+def test_process_refuses_the_pre_0_6_keywords(tmp_path, extra):
+    """stage=, proc_dir= or an unknown keyword is a TypeError."""
     mooring_path = _old_tree(tmp_path)
     with pytest.raises(
-        TypeError, match=f"process\\(\\) got paths and {next(iter(extra))}="
+        TypeError, match=f"unexpected keyword argument '{next(iter(extra))}'"
     ):
         oa.process(mooring_path, _paths(mooring_path), **extra)
 

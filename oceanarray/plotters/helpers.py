@@ -19,7 +19,6 @@ from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import unit_label
 from oceanarray.paths import PathLike
 from oceanarray.pipeline import _stage, masking
-from oceanarray.pipeline._stage import normalize_identity_names
 from oceanarray.plotters.colorbars import colorbar_norm
 from oceanarray.plotters.ticks import nice_locator
 from oceanarray.reports._vendored import design_tokens as report_tokens
@@ -776,7 +775,6 @@ def nominal_depth_text(ds: xr.Dataset) -> str:
     str
         The depth to the metre, or ``"?"`` when the file has none.
     """
-    ds = normalize_identity_names(ds)
     if "instrument_depth" in ds.variables:
         return f"{float(ds['instrument_depth'].values):.0f} m"
     return "?"
@@ -795,7 +793,6 @@ def serial_text(ds: xr.Dataset) -> str:
     str
         The serial as the file records it.
     """
-    ds = normalize_identity_names(ds)
     if "instrument_serial" in ds.variables:
         return str(ds["instrument_serial"].item())
     return str(ds.attrs.get("serial", "?"))

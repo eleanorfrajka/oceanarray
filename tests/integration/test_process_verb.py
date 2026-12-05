@@ -176,14 +176,6 @@ def test_process_raises_without_a_raw_directory(tmp_path):
         oa.process(mooring_path, _paths(mooring_path), stages=1)
 
 
-def test_process_keeps_the_name_and_stage_form_for_one_release(processed, tmp_path):
-    """process(name, stage, proc_dir=…) still runs the old way and returns a bool."""
-    mooring_path, _ = processed
-    shutil.copytree(mooring_path.parent, tmp_path / _NAME)
-    with pytest.warns(DeprecationWarning, match=r"removed in 0\.7\.0.*oceanarray\.run"):
-        assert oa.process(_NAME, 2, proc_dir=tmp_path) is True
-
-
 def test_process_turns_a_stage3_failure_into_a_logged_mooring_error(
     processed, tmp_path, monkeypatch
 ):
@@ -218,15 +210,6 @@ def test_process_restores_the_reader_loggers(tmp_path):
     mooring_path = _fresh_tree(tmp_path)
     oa.process(mooring_path, _paths(mooring_path, _RAW), stages=1)
     assert (lib.level, lib.propagate, list(lib.handlers)) == before
-
-
-def test_stage3_dry_run_with_no_stage2_files_still_fails(tmp_path):
-    """The class's dry run with nothing to read reports the error and returns False, as before."""
-    from oceanarray.pipeline.stage3 import Stage3Processor
-
-    _fresh_tree(tmp_path)
-    proc = Stage3Processor(proc_dir=str(tmp_path / "proc"))
-    assert proc.process_mooring(_NAME, dry_run=True) is False
 
 
 @pytest.fixture

@@ -18,7 +18,6 @@ import yaml
 
 pytest.importorskip("seasenselib", reason="seasenselib not installed")
 import oceanarray as oa
-from oceanarray.pipeline import _process_legacy as process
 from oceanarray.reports import report
 
 OSNAP = Path(__file__).parent.parent / "fixtures" / "raw" / "osnap"
@@ -34,6 +33,13 @@ def _mooring(tmp_path, name, header, instruments):
     cfg = {"name": name, **header, "clamp": instruments}
     (proc / f"{name}.mooring.yaml").write_text(yaml.safe_dump(cfg, sort_keys=False))
     return tmp_path / "raw", tmp_path / "proc"
+
+
+def process(name, stages, *, proc_dir, raw_dir, force):
+    """Run *stages* of the mooring *name* laid out by _mooring; return the stage files."""
+    paths = oa.Paths(raw_dir=raw_dir, proc_dir=proc_dir)
+    mooring_path = proc_dir / name / f"{name}.mooring.yaml"
+    return oa.process(mooring_path, paths, stages=stages, force=force)
 
 
 def _paths(mooring_path: Path, raw_dir: Path | None = None) -> oa.Paths:

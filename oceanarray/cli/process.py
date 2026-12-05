@@ -3,7 +3,6 @@
 from __future__ import annotations
 
 import argparse
-import sys
 from pathlib import Path
 
 from oceanarray import logger, paths
@@ -11,18 +10,13 @@ from oceanarray.cli._common import (
     _MOORING_HELP,
     _add_dir_args,
     _add_only,
-    _add_stack_grid_args,
     _folder,
     _mooring_location,
-    _parse_stage_token,
     _paths_mooring_dir,
     _raw_dir,
     _require_raw_dir,
-    _usage_error,
     _verb_inputs,
 )
-from oceanarray.cli._deprecate import DeprecatedAlias
-from oceanarray.pipeline import STAGES
 
 
 def cmd_process(args: argparse.Namespace) -> int:
@@ -33,10 +27,7 @@ def cmd_process(args: argparse.Namespace) -> int:
     velocity rotation), carrying on past a failed instrument (``--strict``: stop
     at the first failure and exit 1).
 
-    ``--dry-run`` lists the file each stage would write, without writing. ``--stage
-    stack`` / ``grid`` still run through the pre-0.6 stage classes, with a note
-    (``oceanarray run`` builds the stack and grid); ``--strict`` with them is
-    refused.
+    ``--dry-run`` lists the file each stage would write, without writing.
 
     Optional side effects:
     - ``--report``: after processing, print a per-instrument record summary to
@@ -50,20 +41,14 @@ def cmd_process(args: argparse.Namespace) -> int:
     stages = args.stage if (args.stage is not None or not args.report) else []
     if stages is None:
         stages = [1, 2, 3]
-    products = [s for s in stages if s in ("stack", "grid")]
-    if args.dry_run and not products:
+    if args.dry_run:
         from ._common import _print_stage_plan
 
-        ints = sorted({int(s) for s in stages})
+        ints = sorted(set(stages))
         return 0 if _print_stage_plan(args, location, ints, "Process") else 1
     if 1 in stages:
         _require_raw_dir(args, location, "--raw-dir is required for stage 1.")
-    if products and not args.keep_going:
-        _usage_error(
-            "--strict does not apply to --stage stack/grid; use "
-            "'oceanarray run MOORING --strict' to build the stack and grid."
-        )
-    ok = _process_run(args, location, stages, products, raw_dir)
+    ok = _process_run(args, location, stages, raw_dir)
     if ok is None:
         return 1
     if args.report and not _print_summary(args, location):
@@ -77,18 +62,11 @@ def _process_run(
     args: argparse.Namespace,
     location: Path,
     stages: list,
-    products: list,
     raw_dir: Path | None,
 ) -> bool | None:
     """Run the stages asked for; whether all succeeded, or None after an error."""
     from ..exceptions import OceanarrayError
 
-    if products:
-        try:
-            return _process_with_classes(args, stages, raw_dir)
-        except OceanarrayError as e:
-            logger.status("error", str(e))
-            return None
     if stages:
         from ..pipeline import process
 
@@ -122,38 +100,6 @@ def _print_summary(args: argparse.Namespace, location: Path) -> bool:
         logger.status("error", str(e))
         return False
     return True
-
-
-def _process_with_classes(
-    args: argparse.Namespace, stages: list, raw_dir: Path | None
-) -> bool:
-    """Run the stack/grid *stages* the pre-0.6 way (by name under ``--proc-dir``)."""
-    from ..pipeline import _process_legacy
-
-    if not getattr(args, "proc_dir", None):
-        _usage_error(
-            "--stage stack/grid needs a mooring name and --proc-dir; or use "
-            "'oceanarray run PATH' for the stack and grid."
-        )
-    if any(s in ("stack", "grid") for s in stages):
-        print(
-            "oceanarray: process --stage stack/grid is removed in 0.7.0; "
-            "'oceanarray run MOORING --stage 3' rebuilds the stack and grid.",
-            file=sys.stderr,
-        )
-    return _process_legacy(
-        args.mooring,
-        stage=stages,
-        proc_dir=Path(args.proc_dir),
-        raw_dir=raw_dir,
-        force=args.force,
-        serials=args.serials,
-        dt_seconds=args.dt_seconds,
-        p_start=args.pmin,
-        p_end=args.pmax,
-        dp=args.dp,
-        dry_run=args.dry_run,
-    )
 
 
 def _save_stage2_plots(moor_dir: Path) -> None:
@@ -206,15 +152,12 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
     _add_dir_args(p_process, raw_needed=True)
     p_process.add_argument(
         "--stage",
-        type=_parse_stage_token,
+        type=int,
         nargs="+",
-        choices=[s.number if s.number is not None else s.name for s in STAGES],
+        choices=[1, 2, 3],
         default=None,
-        metavar="{1,2,3,stack,grid}",
-        help="Stage(s) to run (default: 1 2 3). 'stack' and 'grid' are deprecated and "
-        "removed in 0.7.0: 'oceanarray run' builds them.",
+        help="Stage(s) to run (default: 1 2 3); 'oceanarray run' builds the stack and grid.",
     )
-    _add_stack_grid_args(p_process, hidden=True)
     p_process.add_argument(
         "--plot",
         action="store_true",
@@ -225,14 +168,6 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
         action="store_true",
         dest="report",
         help="Print the number of records per instrument and serial number",
-    )
-    p_process.add_argument(
-        "--report",
-        nargs=0,
-        dest="report",
-        action=DeprecatedAlias,
-        new="--summary",
-        help=argparse.SUPPRESS,
     )
     _add_only(
         p_process,

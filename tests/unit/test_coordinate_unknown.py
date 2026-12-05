@@ -5,6 +5,8 @@ A Nortek header that does not declare its coordinate system must be marked
 rather than passing them through as if geographic.
 """
 
+import logging
+
 import numpy as np
 import xarray as xr
 
@@ -49,16 +51,16 @@ def _unk_velocity_ds() -> xr.Dataset:
     return ds
 
 
-def test_apply_beam_to_enu_refuses_on_unk():
+def test_apply_beam_to_enu_refuses_on_unk(caplog):
     """UNK velocities are not rotated, stay UNK, and the refusal is logged."""
     ds = _unk_velocity_ds()
     before = ds["east_velocity"].values.copy()
-    logs: list[str] = []
-    out = apply_beam_to_enu(ds, {"serial": "9920"}, 0.0, 0.0, log_fn=logs.append)
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    out = apply_beam_to_enu(ds, {"serial": "9920"}, 0.0, 0.0)
 
     # Not rotated: coordinate system stays UNK (never silently promoted to ENU).
     assert out.attrs["coordinate_system"] == "UNK"
     np.testing.assert_array_equal(out["east_velocity"].values, before)
     # The refusal is loud and recorded in provenance.
-    assert any("UNK" in m and "NOT rotated" in m for m in logs)
+    assert any("UNK" in m and "NOT rotated" in m for m in caplog.messages)
     assert "not rotated to ENU" in out.attrs["coordinate_system_source"]

@@ -785,39 +785,41 @@ button.expand-all:focus-visible { outline:2px solid var(--ocean); outline-offset
 
 
 <thead>
-  <tr><th tabindex="0">Variable</th><th tabindex="0">Type</th><th tabindex="0">Units</th><th tabindex="0">Standard / long name</th><th tabindex="0">Min / Max</th><th tabindex="0">Valid</th><th tabindex="0">Valid %</th></tr>
+  <tr><th tabindex="0">Variable</th><th tabindex="0">Type</th><th tabindex="0">Units</th><th tabindex="0">Standard / long name</th><th tabindex="0">Min / Max</th><th tabindex="0">Valid</th><th tabindex="0">Valid %</th><th data-nosort>Attributes</th></tr>
 </thead>
 <tbody>
-<tr>
-<td data-sort="InstrDepth">InstrDepth</td>
-<td><code>float32</code></td><td class="cell-bad">—</td><td class="cell-wrap">—</td><td data-sort="70.0">70 / 737</td>
-<td data-sort="22">22</td>
-<td data-sort="100.0">100.0</td></tr>
 <tr>
 <td data-sort="clock_drift_seconds">clock_drift_seconds</td>
 <td><code>float32</code></td><td>s</td><td class="cell-wrap">total linear clock drift applied</td><td data-sort="-57.0">-57 / 601</td>
 <td data-sort="19">19</td>
-<td data-sort="86.4" class="cell-bad">86.4</td></tr>
+<td data-sort="86.4" class="cell-bad">86.4</td><td data-nosort>—</td></tr>
+<tr>
+<td data-sort="instrument_depth">instrument_depth</td>
+<td><code>float32</code></td><td>m</td><td class="cell-wrap">nominal instrument depth</td><td data-sort="70.0">70 / 737</td>
+<td data-sort="22">22</td>
+<td data-sort="100.0">100.0</td><td data-nosort><details class="attr-disclosure"><summary>2 attrs</summary>
+<table data-nosort><tbody><tr><th>positive</th><td>down</td></tr><tr><th>comment</th><td>typical depth as deployed: water depth (bathymetry) less the instrument&#39;s height above the seabed, from the mooring YAML</td></tr>
+</tbody></table></details></td></tr>
+<tr>
+<td data-sort="instrument_serial">instrument_serial</td>
+<td><code>string</code></td><td>—</td><td class="cell-wrap">the instrument&#39;s serial number; shared by all bins of one ADCP</td><td data-sort="-1e308">—</td>
+<td data-sort="22">22</td>
+<td data-sort="100.0">100.0</td><td data-nosort>—</td></tr>
 <tr>
 <td data-sort="magnetic_declination">magnetic_declination</td>
 <td><code>float32</code></td><td>degrees_east</td><td class="cell-wrap">Magnetic declination (IGRF)</td><td data-sort="-13.96561336517334">-13.97 / -13.97</td>
 <td data-sort="7">7</td>
-<td data-sort="31.8" class="cell-bad">31.8</td></tr>
-<tr>
-<td data-sort="serial_number">serial_number</td>
-<td><code>string</code></td><td>—</td><td class="cell-wrap">—</td><td data-sort="-1e308">—</td>
-<td data-sort="22">22</td>
-<td data-sort="100.0">100.0</td></tr>
+<td data-sort="31.8" class="cell-bad">31.8</td><td data-nosort>—</td></tr>
 <tr>
 <td data-sort="tilt_pressure_ref_hab">tilt_pressure_ref_hab</td>
 <td><code>float32</code></td><td>m</td><td class="cell-wrap">Height above bottom of the pressure reference instrument used for tilt</td><td data-sort="25.0">25 / 675</td>
 <td data-sort="21">21</td>
-<td data-sort="95.5" class="cell-bad">95.5</td></tr>
+<td data-sort="95.5" class="cell-bad">95.5</td><td data-nosort>—</td></tr>
 <tr>
 <td data-sort="tilt_pressure_ref_serial">tilt_pressure_ref_serial</td>
 <td><code>string</code></td><td>—</td><td class="cell-wrap">Serial number of the pressure reference instrument used for tilt</td><td data-sort="-1e308">—</td>
 <td data-sort="22">22</td>
-<td data-sort="100.0">100.0</td></tr>
+<td data-sort="100.0">100.0</td><td data-nosort>—</td></tr>
 </tbody></table>
 <h3>Variables on time × N_LEVELS (328 × 22 = 7,216 samples)</h3>
 <table class="sortable var-table">

@@ -86,7 +86,7 @@ def test_stage1_call_site_agrees(tmp_path):
 
     import yaml
 
-    from oceanarray.pipeline.stage1 import MooringProcessor
+    import oceanarray as oa
 
     fixtures = Path(__file__).parent.parent / "fixtures"
     cfg = yaml.safe_load(
@@ -102,9 +102,12 @@ def test_stage1_call_site_agrees(tmp_path):
     (proc / "dune2_1_2026.mooring.yaml").write_text(yaml.safe_dump(cfg))
     with warnings.catch_warnings():
         warnings.simplefilter("ignore")
-        assert MooringProcessor(
-            raw_dir=str(tmp_path / "raw"), proc_dir=str(tmp_path / "proc")
-        ).process_mooring("dune2_1_2026", force=True)
+        oa.process(
+            proc / "dune2_1_2026.mooring.yaml",
+            oa.Paths(raw_dir=tmp_path / "raw", proc_dir=tmp_path / "proc"),
+            stages=1,
+            force=True,
+        )
     expected = stage_file(
         proc,
         mooring_name="dune2_1_2026",
@@ -242,7 +245,7 @@ def _check(record, key: str) -> None:
     """One warning, at the caller, naming 0.8.0 and the replacement."""
     assert len(record) == 1
     text = str(record[0].message)
-    assert "0.8.0" in text and _deprecated.RENAMED_NEXT[key] in text
+    assert "0.8.0" in text and _deprecated.RENAMED[key] in text
     assert record[0].filename == __file__
 
 

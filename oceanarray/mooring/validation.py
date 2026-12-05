@@ -269,15 +269,13 @@ def _validate_mooring(  # noqa: C901
             )
 
     # A raw-data root in the mooring YAML is a run-time fact, not part of the
-    # mooring; it belongs to raw_dir / --raw-dir. Deprecated: the stage-1
-    # absolute-path override is removed in 0.7.0.
+    # mooring; it belongs to raw_dir / --raw-dir.
     if "directory" in data:
         issues.append(
             ValidationIssue(
-                "WARNING",
-                "directory is ignored; pass the raw-data root as raw_dir "
-                "(--raw-dir), not the mooring YAML. Deprecated — the override is "
-                "removed in 0.7.0.",
+                "ERROR",
+                "directory is not read; remove it and pass the raw-data root as "
+                "raw_dir (--raw-dir).",
             )
         )
 

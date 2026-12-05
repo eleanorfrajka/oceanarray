@@ -7,14 +7,13 @@ cruise: AR30-03
 ship: RV Neil Armstrong
 recovery_cruise: AR46
 recovery_ship: RV Neil Armstrong
-cruise_confidence: report
+cruise_source: report
 deployment_time: '2018-06-19T00:30:00'
 recovery_time: '2018-06-29T01:00:00'  # fixture: real 2020-08-21T15:00:00, trimmed to 10 days
 latitude: 59.9
 longitude: -40.7
-sources:
-  instruments: data files
-  hardware: not yet entered
+source:
+  source_note: instruments from data files; hardware not yet entered
 stack:
   dt_seconds: 3600
 grid:

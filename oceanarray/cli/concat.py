@@ -7,7 +7,6 @@ import math
 from pathlib import Path
 
 from oceanarray.cli._common import _add_dir_args, _add_mask_flags_arg, _mask_flags
-from oceanarray.cli._deprecate import DeprecatedAlias
 from oceanarray.cli.validate import _description_path
 
 
@@ -157,14 +156,6 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
             "it, degrees clockwise from true north (default: the direction of the "
             "mean flow, when it is steady enough)"
         ),
-    )
-    p.add_argument(
-        "--slope-angle",
-        dest="rotate_to",
-        type=_finite_angle,
-        action=DeprecatedAlias,
-        new="--rotate-to",
-        help=argparse.SUPPRESS,
     )
     p.add_argument(
         "--report-dir",

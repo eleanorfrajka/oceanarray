@@ -11,7 +11,6 @@ from oceanarray.cli._common import (
     _folder,
     _mooring_location,
 )
-from oceanarray.cli._deprecate import DeprecatedAlias
 
 
 def cmd_plot(args: argparse.Namespace) -> int:
@@ -90,14 +89,6 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
         default=None,
         help="Variable for scatter colour; omit for line plot",
     )
-    for old, new in (("--var_y", "--var-y"), ("--var_color", "--var-color")):
-        p_plot.add_argument(
-            old,
-            dest=new[2:].replace("-", "_"),
-            action=DeprecatedAlias,
-            new=new,
-            help=argparse.SUPPRESS,
-        )
     p_plot.add_argument(
         "--colormap",
         default=None,
@@ -117,14 +108,6 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
         dest="downsample",
         metavar="SECONDS",
         help="Resample interval in seconds (default: 120)",
-    )
-    p_plot.add_argument(
-        "--downsample",
-        type=int,
-        dest="downsample",
-        action=DeprecatedAlias,
-        new="--downsample-seconds",
-        help=argparse.SUPPRESS,
     )
     p_plot.add_argument(
         "--output",

@@ -106,7 +106,7 @@ _CASES = [
 def _keywords(key: str) -> tuple[str, str]:
     """Return the old and the new keyword of a deprecation key."""
     old = key.partition("(")[2].rstrip("=)")
-    new = re.fullmatch(r"the (\w+)= keyword", _deprecated.RENAMED_NEXT[key]).group(1)
+    new = re.fullmatch(r"the (\w+)= keyword", _deprecated.RENAMED[key]).group(1)
     return old, new
 
 
@@ -470,7 +470,7 @@ def test_mooring_report_generate_yaml_path_warns_and_reads_the_same_file(
         new = report.generate(
             name, outdir=str(tmp_path / "new"), mooring_path=elsewhere
         )
-    assert not [m for m in caught if _deprecated.REMOVED_IN_NEXT in str(m.message)]
+    assert not [m for m in caught if _deprecated.REMOVED_IN in str(m.message)]
     assert old.name == new.name
     for page in (old, new):
         assert "other.mooring.yaml" in page.read_text(encoding="utf-8")

@@ -8,7 +8,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated, logger, mask_rules, paths, provenance
+from oceanarray import _deprecated, mask_rules, paths, provenance
 from oceanarray import mooring as _mooring
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import UnitsError
@@ -444,10 +444,9 @@ def stack(  # noqa: C901
             continue
         looking_down = str(orientation).lower() == "down"
         # A bin's depth is its own (water depth less its hab), not the head's.
-        parent = _stage.normalize_identity_names(ds_adcp)
-        if "instrument_depth" in parent.variables:
-            head_depth = float(parent["instrument_depth"].values)
-            head_source = parent["instrument_depth"].attrs.get(
+        if "instrument_depth" in ds_adcp.variables:
+            head_depth = float(ds_adcp["instrument_depth"].values)
+            head_source = ds_adcp["instrument_depth"].attrs.get(
                 "depth_source", "unknown"
             )
         else:
@@ -579,9 +578,9 @@ def stack(  # noqa: C901
                 ds = _build_adcp_head_ds(ds_parent)
             else:
                 ds = info["ds"]
-            # Canonicalise each instrument's units and identity names before
-            # stacking, so an older input (degC, S/m, InstrDepth, …) joins canonical.
-            ds = to_canonical_units(_stage.normalize_identity_names(ds), stage="stack")
+            # Canonicalise each instrument's units before stacking, so an older
+            # input (degC, S/m, …) joins canonical.
+            ds = to_canonical_units(ds, stage="stack")
             if info.get("depth") is not None:
                 ds = ds.assign(
                     instrument_depth=xr.Variable(
@@ -1318,43 +1317,6 @@ def mooring_attrs(
     }
 
 
-def _read_best_stage(
-    mooring: dict, proc_dir: Path
-) -> tuple[dict[str, xr.Dataset], list[str]]:
-    """Read each stackable instrument at stage 3, falling back to stage 2."""
-    name = mooring["name"]
-    datasets: dict[str, xr.Dataset] = {}
-    omitted: list[str] = []
-    for entry in instrument_entries(mooring):
-        if not isinstance(entry, dict):
-            continue
-        if entry.get("stack", True) is False or entry.get("hab") is None:
-            continue
-        serial = safe_serial(entry.get("serial", ""))
-        instr_type = entry.get("instrument", "unknown")
-        for stage_n in (3, 2):
-            path = paths.stage_file(
-                proc_dir,
-                mooring_name=name,
-                instrument=instr_type,
-                serial=serial,
-                stage=stage_n,
-            )
-            if not path.exists():
-                continue
-            try:
-                ds = read_mooring(
-                    mooring, stage=stage_n, serials=[serial], mooring_dir=proc_dir
-                )[serial]
-                datasets[serial] = ds.load()
-            except Exception as e:  # noqa: BLE001  — one bad file must not abort the stack
-                reason = f"could not load {path.name}: {e}"
-                log.warning(f"  omitting {instr_type} s/n {serial} — {reason}")
-                omitted.append(f"{instr_type} s/n {serial} ({reason})")
-            break
-    return datasets, omitted
-
-
 #: Settings blocks that do not change the stack: the grid's own, and which report
 #: sections are drawn. A change there leaves the stack current.
 _NOT_STACK_SETTINGS = frozenset({"grid", "report_sections"})
@@ -1787,96 +1749,3 @@ def _instr_type_of(mooring: Mapping, serial: str) -> str:
         if isinstance(entry, dict) and safe_serial(entry.get("serial", "")) == serial:
             return str(entry.get("instrument", "unknown"))
     return "unknown"
-
-
-class MooringStacker:
-    """Step 1: stack all instruments onto a common time axis → ``_stack.nc``.
-
-    .. deprecated:: 0.6.0
-        Removed in 0.7.0; see the migration page.
-    """
-
-    def __init__(
-        self,
-        *,
-        proc_dir: str,
-    ) -> None:
-        """Set the cruise-level processed directory (``/{mooring}/`` is appended).
-
-        Parameters
-        ----------
-        proc_dir : str
-            Cruise-level processed output directory.
-        """
-        from oceanarray import _deprecated
-
-        _deprecated.warn("oceanarray.pipeline.stack.MooringStacker")
-        self._proc_dir = Path(proc_dir).expanduser()
-
-    def _resolve_proc_dir(self, mooring_name: str) -> Path:
-        """Return the mooring-level proc directory."""
-        return paths.Paths(proc_dir=self._proc_dir).mooring_dir(mooring_name)
-
-    def _rel(self, path: Path) -> str:
-        """Return a short display path relative to proc_dir."""
-        if self._proc_dir:
-            try:
-                return str(path.relative_to(self._proc_dir))
-            except ValueError:
-                pass
-        return path.name
-
-    def stack(
-        self,
-        mooring_name: str,
-        dt_seconds: int | None = None,
-        force: bool = False,
-    ) -> bool:
-        """Stack *mooring_name* from its stage files and write ``{mooring}_stack.nc``.
-
-        Returns True on success; False if nothing could be stacked or any instrument was omitted.
-        """
-        proc_dir = self._resolve_proc_dir(mooring_name)
-        try:
-            proc_dir_exists = proc_dir.exists()
-        except (TimeoutError, OSError) as exc:
-            log.warning(
-                f"Cannot access data drive — is it connected?\n"
-                f"       Path: {proc_dir}\n"
-                f"       ({type(exc).__name__}: {exc})"
-            )
-            return False
-
-        if not proc_dir_exists:
-            log.warning(f"Processing directory not found: {proc_dir}")
-            return False
-
-        output_path = paths.product_file(
-            proc_dir, mooring_name=mooring_name, product="stack"
-        )
-        if output_path.exists() and not force:
-            logger.status("skip", self._rel(output_path))
-            return True
-
-        mooring_path = proc_dir / f"{mooring_name}.mooring.yaml"
-        if not mooring_path.exists():
-            log.warning(f"Config not found: {mooring_path}")
-            return False
-
-        mooring_dict = _mooring.load(mooring_path)
-        datasets, read_omitted = _read_best_stage(mooring_dict, proc_dir)
-        try:
-            ds_out = stack(
-                datasets, mooring_dict, dt_seconds=dt_seconds, omitted=read_omitted
-            )
-        except MooringError as e:
-            if "deployment_time" in str(e):
-                raise
-            log.warning(f"{e}")
-            return False
-        write(ds_out, output_path, overwrite=True)
-        logger.status("file", self._rel(output_path))
-        # Return False when anything was omitted so the CLI exits 1 ("something
-        # failed") even though the partial stack file was written; process() only
-        # skips the grid stage when no stack file exists, so the grid still runs.
-        return "instruments_omitted" not in ds_out.attrs

@@ -9,6 +9,7 @@ assertions are on values, not smoke.
 
 from __future__ import annotations
 
+import logging
 from pathlib import Path
 
 import gsw
@@ -125,42 +126,29 @@ def test_interp_for_hab_near_neighbour_applies_static_offset():
     assert "near-neighbour" in method
 
 
-def test_interp_for_hab_bracketed_weighted_blend():
+def test_interp_for_hab_bracketed_weighted_blend(caplog):
     """Outside threshold with sources above and below: linear blend by hab, no offset."""
     times = _dt([0.0, 1.0])  # >=2 points so interp_pressure does not NaN-fill
     below = _source(90.0, times, [200.0, 200.0], serial="LO")
     above = _source(110.0, times, [180.0, 180.0], serial="HI")
     # target hab 100 sits halfway → 0.5*200 + 0.5*180 = 190
-    msgs: list[str] = []
-    p, method = P.interp_pressure_for_hab(
-        100.0, [below, above], times, serial="TGT", log_fn=msgs.append
-    )
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    p, method = P.interp_pressure_for_hab(100.0, [below, above], times, serial="TGT")
     np.testing.assert_allclose(p, [190.0, 190.0])
     assert "bracketed" in method
-    assert msgs and "TGT" in msgs[0]
+    assert caplog.messages and "TGT" in caplog.messages[0]
 
 
-def test_interp_for_hab_extrapolated_out_of_range_warns_in_method():
+def test_interp_for_hab_extrapolated_out_of_range_warns_in_method(caplog):
     """Only-below source outside threshold: extrapolate with offset, flag out of range."""
     times = _dt([0.0, 1.0])
     below = _source(90.0, times, [200.0, 200.0], serial="LO")
     # target hab 100, Δ=10 > 2, no source above → offset = 90 - 100 = -10 → 190
-    msgs: list[str] = []
-    p, method = P.interp_pressure_for_hab(
-        100.0, [below], times, serial="TGT", log_fn=msgs.append
-    )
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    p, method = P.interp_pressure_for_hab(100.0, [below], times, serial="TGT")
     np.testing.assert_allclose(p, [190.0, 190.0])
     assert "out of range" in method
-    assert msgs and "WARNING" in msgs[0]
-
-
-def test_interp_for_hab_log_fn_is_called():
-    """The logging callback receives a message when provided."""
-    times = _dt([0.0, 1.0])
-    src = _source(100.0, times, [200.0, 200.0])
-    msgs: list[str] = []
-    P.interp_pressure_for_hab(100.0, [src], times, serial="TGT", log_fn=msgs.append)
-    assert msgs and "TGT" in msgs[0]
+    assert caplog.messages and "WARNING" in caplog.messages[0]
 
 
 # ---------------------------------------------------------------------------
@@ -272,12 +260,12 @@ def _adcp_ds(orientation: str | None, n_bins: int = 3) -> xr.Dataset:
     return ds
 
 
-def test_adcp_bin_pressure_skipped_without_pressure_or_range():
+def test_adcp_bin_pressure_skipped_without_pressure_or_range(caplog):
     ds = xr.Dataset(coords={"time": _dt([0.0])})
-    msgs: list[str] = []
-    out = P.compute_adcp_bin_pressure(ds, latitude=60.0, log_fn=msgs.append)
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    out = P.compute_adcp_bin_pressure(ds, latitude=60.0)
     assert "bin_pressure" not in out.data_vars
-    assert any("skipped" in m for m in msgs)
+    assert any("skipped" in m for m in caplog.messages)
 
 
 def test_adcp_bin_pressure_down_increases_with_bin():
@@ -323,7 +311,7 @@ def _nominal_bin_pressure(ds: xr.Dataset, lat: float) -> np.ndarray:
     return p[:, None] + gsw.p_from_z(-rng, lat)[None, :]
 
 
-def test_adcp_bin_pressure_guard_skips_firmware_bin_mapping():
+def test_adcp_bin_pressure_guard_skips_firmware_bin_mapping(caplog):
     """Real dsG2 (earth + firmware bin mapping): cos(tilt) must NOT be applied.
 
     The firmware recorded earth coordinates with bin mapping on, so it has already
@@ -334,15 +322,13 @@ def test_adcp_bin_pressure_guard_skips_firmware_bin_mapping():
     ds.close()
     assert ds.attrs["firmware_coordinate_system"] == "earth"
     assert ds.attrs["firmware_bin_mapping"] == "yes"
-    msgs: list[str] = []
-    out = P.compute_adcp_bin_pressure(
-        ds.drop_vars("bin_pressure"), latitude=DSG2_LAT, log_fn=msgs.append
-    )
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    out = P.compute_adcp_bin_pressure(ds.drop_vars("bin_pressure"), latitude=DSG2_LAT)
     assert out["bin_pressure"].attrs["tilt_correction"] == "none (firmware bin mapping)"
     np.testing.assert_allclose(
         out["bin_pressure"].values, _nominal_bin_pressure(ds, DSG2_LAT), atol=0.5
     )
-    assert any("bin mapping" in m for m in msgs)
+    assert any("bin mapping" in m for m in caplog.messages)
 
 
 def test_adcp_bin_pressure_apply_on_beam_matches_cos_tilt():
@@ -380,22 +366,22 @@ def test_adcp_bin_pressure_apply_on_beam_matches_cos_tilt():
     assert shallower.max() > 50.0
 
 
-def test_adcp_bin_pressure_no_pitch_roll_skips_with_warning():
+def test_adcp_bin_pressure_no_pitch_roll_skips_with_warning(caplog):
     """Known beam coords but no pitch/roll: fall back to nominal, loudly."""
     ds = _adcp_ds("down")  # pressure + range, no pitch/roll
     ds.attrs["firmware_coordinate_system"] = (
         "beam"  # known non-mapped; reaches the tilt step
     )
-    msgs: list[str] = []
-    out = P.compute_adcp_bin_pressure(ds, latitude=60.0, log_fn=msgs.append)
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    out = P.compute_adcp_bin_pressure(ds, latitude=60.0)
     assert (
         out["bin_pressure"].attrs["tilt_correction"] == "none (pitch/roll unavailable)"
     )
     assert out["bin_pressure"].attrs["tilt_source"] == "n/a"
-    assert any("pitch/roll" in m for m in msgs)
+    assert any("pitch/roll" in m for m in caplog.messages)
 
 
-def test_adcp_bin_pressure_unknown_firmware_fails_closed():
+def test_adcp_bin_pressure_unknown_firmware_fails_closed(caplog):
     """Unknown firmware config (no attrs) must NOT apply cos(tilt), even with pitch/roll.
 
     Absence of the firmware attrs (a non-RDI ADCP, or a file predating the Stage-1 surfacing)
@@ -405,8 +391,8 @@ def test_adcp_bin_pressure_unknown_firmware_fails_closed():
     ds = _adcp_ds("down")  # no firmware_* attrs
     ds["pitch"] = ("time", np.array([20.0, 20.0]))
     ds["roll"] = ("time", np.array([5.0, 5.0]))
-    msgs: list[str] = []
-    out = P.compute_adcp_bin_pressure(ds, latitude=60.0, log_fn=msgs.append)
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    out = P.compute_adcp_bin_pressure(ds, latitude=60.0)
     assert (
         out["bin_pressure"].attrs["tilt_correction"] == "none (firmware config unknown)"
     )
@@ -414,18 +400,18 @@ def test_adcp_bin_pressure_unknown_firmware_fails_closed():
     np.testing.assert_allclose(
         out["bin_pressure"].values, _nominal_bin_pressure(ds, 60.0), atol=1e-4
     )
-    assert any("unknown" in m for m in msgs)
+    assert any("unknown" in m for m in caplog.messages)
 
 
-def test_adcp_bin_pressure_nan_pitch_roll_warns_and_does_not_claim_clean():
+def test_adcp_bin_pressure_nan_pitch_roll_warns_and_does_not_claim_clean(caplog):
     """Beam input with gappy pitch/roll: NaN bins are flagged, not silently 'applied' clean."""
     ds = _adcp_ds("down")
     ds.attrs["firmware_coordinate_system"] = "beam"
     ds["pitch"] = ("time", np.array([20.0, np.nan]))  # one gap
     ds["roll"] = ("time", np.array([5.0, 5.0]))
-    msgs: list[str] = []
-    out = P.compute_adcp_bin_pressure(ds, latitude=60.0, log_fn=msgs.append)
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    out = P.compute_adcp_bin_pressure(ds, latitude=60.0)
     bp = out["bin_pressure"].values
     assert np.isfinite(bp[0]).all()  # good timestep
     assert np.isnan(bp[1]).all()  # gap timestep → NaN depth, not a wrong number
-    assert any("missing" in m and "NaN" in m for m in msgs)
+    assert any("missing" in m and "NaN" in m for m in caplog.messages)

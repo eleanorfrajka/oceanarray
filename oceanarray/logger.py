@@ -5,7 +5,6 @@ import datetime
 import functools
 import logging
 import sys
-import warnings
 from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
@@ -13,7 +12,6 @@ from typing import Any
 import pandas as pd
 
 from oceanarray import _deprecated
-from oceanarray._deprecated import REMOVED_IN
 
 #: The package logger. Modules log through ``logging.getLogger(__name__)`` (e.g.
 #: ``oceanarray.pipeline.stack``); those loggers propagate here, where the stage
@@ -25,69 +23,6 @@ log.addHandler(logging.NullHandler())
 
 #: Level of the console handler a processing stage attaches (``oceanarray -v``: DEBUG).
 CONSOLE_LEVEL = logging.INFO
-
-#: Deprecation text for the ``log_fn=`` parameter on the public transform functions.
-LOG_FN_DEPRECATED = (
-    f"log_fn= is deprecated and removed in {REMOVED_IN}; oceanarray logs through the "
-    "'oceanarray' logger hierarchy — configure logging instead of passing a callback."
-)
-
-
-class _CallbackHandler(logging.Handler):
-    """Forward each record's message to a plain callback (the deprecated ``log_fn``)."""
-
-    def __init__(self, callback: Callable[[str], None]) -> None:
-        """Store *callback* and handle every level."""
-        super().__init__(level=logging.DEBUG)
-        self._callback = callback
-        self._in_callback = False
-
-    def emit(self, record: logging.LogRecord) -> None:
-        """Hand the record's message to the callback (a reentrancy guard stops a re-logged record looping)."""
-        if self._in_callback:
-            return
-        self._in_callback = True
-        try:
-            self._callback(record.getMessage())
-        finally:
-            self._in_callback = False
-
-
-def deprecated_log_fn(
-    log_fn: Callable[[str], None] | None,
-) -> contextlib.AbstractContextManager:
-    """Warn on a legacy ``log_fn`` and forward the package's records to it in the block.
-
-    The transform functions now log through their module logger; this keeps a caller
-    that still passes ``log_fn`` working for one release. ``None`` warns nothing.
-
-    Parameters
-    ----------
-    log_fn : callable or None
-        The legacy callback, called with each log message; ``None`` is a no-op.
-
-    Returns
-    -------
-    contextlib.AbstractContextManager
-        A context manager to wrap the function body.
-    """
-    if log_fn is not None:
-        warnings.warn(LOG_FN_DEPRECATED, DeprecationWarning, stacklevel=3)
-    return _forward_to_callback(log_fn)
-
-
-@contextlib.contextmanager
-def _forward_to_callback(log_fn: Callable[[str], None] | None) -> Iterator[None]:
-    """Forward the ``oceanarray`` logger's records to *log_fn* for the length of the block."""
-    if log_fn is None:
-        yield
-        return
-    handler = _CallbackHandler(log_fn)
-    _attach(handler)
-    try:
-        yield
-    finally:
-        _detach(handler)
 
 
 @contextlib.contextmanager
@@ -127,38 +62,6 @@ def count_warnings(name: str) -> Iterator[list[logging.LogRecord]]:
         yield warned
     finally:
         target.removeFilter(collect)
-
-
-def enable_logging() -> None:
-    """Re-enable the ``oceanarray`` logger.
-
-    .. deprecated:: 0.6.1
-        Removed in 0.7.0. The logger is enabled by default; configure it (or
-        :func:`logging.disable`) directly.
-    """
-    warnings.warn(
-        "enable_logging() is deprecated and removed in 0.7.0; the 'oceanarray' "
-        "logger is enabled by default — configure it directly.",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    logging.getLogger("oceanarray").disabled = False
-
-
-def disable_logging() -> None:
-    """Silence the ``oceanarray`` logger.
-
-    .. deprecated:: 0.6.1
-        Removed in 0.7.0. Set ``logging.getLogger("oceanarray").disabled = True``
-        (or use :func:`logging.disable`) instead.
-    """
-    warnings.warn(
-        "disable_logging() is deprecated and removed in 0.7.0; set "
-        "logging.getLogger('oceanarray').disabled = True (or logging.disable).",
-        DeprecationWarning,
-        stacklevel=2,
-    )
-    logging.getLogger("oceanarray").disabled = True
 
 
 def configure_console(level: int | None = None) -> logging.Handler:

@@ -1,4 +1,4 @@
-"""Grid a mooring's stack onto regular pressure levels: the pure :func:`grid` and MooringGridder."""
+"""Grid a mooring's stack onto regular pressure levels: the pure :func:`grid`."""
 
 import logging
 import warnings
@@ -8,7 +8,7 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated, logger, mask_rules, paths, provenance
+from oceanarray import _deprecated, mask_rules, paths, provenance
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
@@ -61,7 +61,6 @@ def grid(  # noqa: C901
     pmax: float | None = None,
     dp: float | None = None,
     mask_flags: Iterable[int] | Mapping[str, Iterable[int]] | None = None,
-    slope_angle: float | None = None,
 ) -> xr.Dataset:
     """Interpolate a mooring stack, or a site stack, onto a regular pressure grid.
 
@@ -83,8 +82,6 @@ def grid(  # noqa: C901
         The pressure grid [dbar]; default ``GRID_PMIN_DBAR``, ``GRID_PMAX_DBAR``, ``GRID_DP_DBAR``.
     mask_flags : iterable of int, or Mapping of str to iterable of int, optional
         The grid's rule (``grid_mask_flags``), at least the stack's; default the stack's.
-    slope_angle : float, optional
-        Deprecated and ignored; removed in 0.7.0.
 
     Returns
     -------
@@ -110,16 +107,6 @@ def grid(  # noqa: C901
         mask_rules.from_attrs(ds_stack.attrs),
         None if mask_flags is None else mask_rules.resolve_mask_flags(mask_flags),
     )
-    if slope_angle is not None:
-        from oceanarray._deprecated import REMOVED_IN
-
-        warnings.warn(
-            f"slope_angle= is deprecated, ignored, and removed in {REMOVED_IN}; the "
-            "grid no longer records a rotation: use rotate_to= of the Grid cat "
-            "report (oceanarray concat --rotate-to).",
-            DeprecationWarning,
-            stacklevel=2,
-        )
     pmin = params.GRID_PMIN_DBAR if pmin is None else pmin
     pmax = params.GRID_PMAX_DBAR if pmax is None else pmax
     dp = params.GRID_DP_DBAR if dp is None else dp
@@ -483,7 +470,6 @@ def grid_site(
     pmax: float | None = None,
     dp: float | None = None,
     mask_flags: Iterable[int] | Mapping[str, Iterable[int]] | None = None,
-    slope_angle: float | None = None,
     force: bool = False,
     overwrite: bool | None = None,
 ) -> Path:
@@ -499,8 +485,6 @@ def grid_site(
         Grid spacing [dbar]; default ``GRID_DP_DBAR``.
     mask_flags : iterable of int, or Mapping of str to iterable of int, optional
         As for :func:`grid`.
-    slope_angle : float, optional
-        Deprecated and ignored.
     force : bool, optional
         Replace an existing site grid.
     overwrite : bool, optional
@@ -554,7 +538,6 @@ def grid_site(
             pmax=bottom,
             dp=step,
             mask_flags=flags,
-            slope_angle=slope_angle,
         )
     except MooringError:
         raise  # already names the site
@@ -565,105 +548,6 @@ def grid_site(
     write(out, out_path, overwrite=force, chunks=_chunks(out))
     log.info(f"wrote {out_path}")
     return out_path
-
-
-class MooringGridder:
-    """Step 2: vertically interpolate stacked instruments onto a pressure grid → ``_grid.nc``.
-
-    .. deprecated:: 0.6.0
-        Removed in 0.7.0; see the migration page.
-    """
-
-    def __init__(
-        self,
-        *,
-        proc_dir: str,
-    ) -> None:
-        """Set the cruise-level processed directory (``/{mooring}/`` is appended).
-
-        Parameters
-        ----------
-        proc_dir : str
-            Cruise-level processed output directory.
-        """
-        from oceanarray import _deprecated
-
-        _deprecated.warn("oceanarray.pipeline.grid.MooringGridder")
-        self._proc_dir = Path(proc_dir).expanduser()
-
-    def _resolve_proc_dir(self, mooring_name: str) -> Path:
-        """Return the mooring-level proc directory."""
-        return paths.Paths(proc_dir=self._proc_dir).mooring_dir(mooring_name)
-
-    def _rel(self, path: Path) -> str:
-        """Return a short display path relative to proc_dir."""
-        if self._proc_dir:
-            try:
-                return str(path.relative_to(self._proc_dir))
-            except ValueError:
-                pass
-        return path.name
-
-    def grid(
-        self,
-        mooring_name: str,
-        p_start: float | None = None,
-        p_end: float | None = None,
-        dp: float | None = None,
-        force: bool = False,
-    ) -> bool:
-        """Grid ``{mooring}_stack.nc`` from *p_start* to *p_end* every *dp* dbar into ``{mooring}_grid.nc``; True on success."""
-        proc_dir = self._resolve_proc_dir(mooring_name)
-        merge_path = paths.product_file(
-            proc_dir, mooring_name=mooring_name, product="stack"
-        )
-        output_path = paths.product_file(
-            proc_dir, mooring_name=mooring_name, product="grid"
-        )
-
-        try:
-            stack_found = merge_path.exists()
-            output_found = output_path.exists()
-        except (TimeoutError, OSError) as exc:
-            log.error(
-                "Cannot access data drive — is it connected? "
-                f"Path: {merge_path.parent} ({type(exc).__name__}: {exc})"
-            )
-            return False
-
-        if not stack_found:
-            log.error(
-                f"Stack file not found: {merge_path} — run "
-                "'oceanarray process MOORING --stage stack' first."
-            )
-            return False
-
-        if output_found and not force:
-            logger.status("skip", self._rel(output_path))
-            return True
-
-        try:
-            with xr.open_dataset(
-                merge_path, engine="netcdf4", decode_timedelta=False
-            ) as ds:
-                ds_stack = ds.load()
-        except (TimeoutError, OSError) as exc:
-            log.error(
-                "Cannot read stack file — is the data drive connected? "
-                f"({type(exc).__name__}: {exc})"
-            )
-            return False
-
-        try:
-            ds_out = grid(ds_stack, pmin=p_start, pmax=p_end, dp=dp)
-        except ValueError as exc:
-            log.error(str(exc))
-            return False
-        # write() replaces atomically (temp file then rename), so the previous
-        # output survives a failed write; do not unlink it first.
-        write(ds_out, output_path, overwrite=True)
-        logger.status("file", self._rel(output_path))
-        return True
 
 
 def _warn_slow_instruments(ds: xr.Dataset) -> None:

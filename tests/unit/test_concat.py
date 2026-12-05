@@ -641,6 +641,22 @@ def test_validate_wants_a_source_as_text(mooring_yaml):
     )
 
 
+def test_a_cruise_source_is_known_and_reaches_the_stage1_attributes():
+    """egM2 2018's ``cruise_source`` passes the check and is written beside the
+    cruise, with a history line, as stage 1 does for every ``<field>_source``."""
+    from oceanarray.pipeline.stage1 import _add_sources
+
+    path = _FIX / "egM2_2018" / "egM2_2018.mooring.yaml"
+    assert not [i for i in mooring.check(path) if "cruise_source" in i.message]
+    cfg = mooring.load(path)
+    assert cfg["cruise_source"] == "report"
+    ds = _add_sources(xr.Dataset(), cfg)
+    assert ds.attrs["cruise_source"] == "report"
+    assert (
+        f"cruise {cfg['cruise']} from the mooring YAML: report" in ds.attrs["history"]
+    )
+
+
 # The Stack cat page for a reader who did not run the pipeline -------------------
 
 

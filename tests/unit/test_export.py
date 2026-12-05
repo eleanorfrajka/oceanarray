@@ -134,5 +134,3 @@ def test_cli_export_dry_run_writes_nothing_and_force_replaces(
     assert "would write" in capsys.readouterr().out
     assert run() == 0
     assert run("--force") == 0
-    with pytest.warns(DeprecationWarning, match="--force"):
-        assert run("--overwrite") == 0

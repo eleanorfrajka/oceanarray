@@ -1,6 +1,6 @@
 """Stage 1: raw instrument data → CF-NetCDF, faithful to the raw values.
 
-:func:`stage1` transforms raw datasets with no file I/O; :class:`MooringProcessor`
+:func:`stage1` transforms raw datasets with no file I/O; :func:`oceanarray.process`
 reads each raw file, calls it, and writes ``<name>_<serial>_stage1.nc``.
 """
 
@@ -18,7 +18,6 @@ from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import UnitsError
 from oceanarray.exceptions import MooringError, StageError
 from oceanarray.history import append_history
-from oceanarray.logger import StageLog
 from oceanarray.mooring import catalog
 from oceanarray.mooring.instruments import (
     extract_inline_instruments,
@@ -779,111 +778,6 @@ def stage1(
     return out
 
 
-class MooringProcessor:
-    """Stage 1 for a mooring: read each raw file, apply :func:`stage1`, write.
-
-    .. deprecated:: 0.6.0
-        Removed in 0.7.0; see the migration page.
-    """
-
-    # Supported format keys, single-sourced from ``parameters.ALL_FILE_TYPES`` so the
-    # stage1 gate and the YAML validator cannot drift.
-    SUPPORTED_FILE_TYPES = params.ALL_FILE_TYPES
-
-    def __init__(self, *, raw_dir: str, proc_dir: str) -> None:
-        """Set the cruise-level raw and processed directories (``/{mooring}/`` is appended).
-
-        Parameters
-        ----------
-        raw_dir : str
-            Cruise-level raw data directory.
-        proc_dir : str
-            Cruise-level processed output directory.
-        """
-        from oceanarray import _deprecated
-
-        _deprecated.warn("oceanarray.pipeline.stage1.MooringProcessor")
-        self._raw_dir = Path(raw_dir).expanduser()
-        self._proc_dir = Path(proc_dir).expanduser()
-        self.log_file = None
-
-    def _rel(self, path: Path) -> str:
-        """Return a short display path relative to proc_dir or raw_dir."""
-        roots = [r for r in (self._proc_dir, self._raw_dir) if r]
-        for root in roots:
-            try:
-                return str(path.relative_to(root))
-            except ValueError:
-                continue
-        return path.name
-
-    def process_mooring(
-        self,
-        mooring_name: str,
-        output_path: str | None = None,
-        serials: list[str] | None = None,
-        force: bool = False,
-    ) -> bool:
-        """Process stage 1 for one mooring.
-
-        Parameters
-        ----------
-        mooring_name : str
-            The mooring to process.
-        output_path : str or None, optional
-            Custom output path.
-        serials : list of str or None, optional
-            Only these serials; None for all.
-        force : bool, optional
-            Re-process existing output.
-
-        Returns
-        -------
-        bool
-            True on success.
-        """
-        if output_path is None:
-            output_path = paths.Paths(proc_dir=self._proc_dir).mooring_dir(mooring_name)
-        else:
-            output_path = Path(output_path) / mooring_name
-        output_path.mkdir(parents=True, exist_ok=True)
-
-        with StageLog(mooring_name, "stage1", output_path) as log:
-            self.log_file = log.file
-            log(f"Processing mooring: {mooring_name}")
-
-            mooring_path = output_path / f"{mooring_name}.mooring.yaml"
-            if not mooring_path.exists():
-                log(f"ERROR: Configuration file not found: {mooring_path}")
-                return False
-            try:
-                mooring_dict = _mooring.load(mooring_path)
-            except (OSError, KeyError, ValueError) as e:
-                log(f"ERROR: Failed to load configuration: {e}")
-                return False
-
-            readers = _attach_reader_logs(log.file)
-            try:
-                run = _stage1_files(
-                    mooring_dict,
-                    output_path,
-                    self._raw_dir,
-                    folder=mooring_name,
-                    serials=serials,
-                    force=force,
-                    log=log,
-                    rel=self._rel,
-                )
-            except (MooringError, StageError) as e:
-                log(f"ERROR: {e}")
-                return False
-            finally:
-                _detach_reader_logs(readers)
-            # Partial success is still success: instruments that processed are written
-            # and the record summary reports which succeeded and which failed.
-            return run.matched > len(run.failed)
-
-
 _ReaderLogState = tuple[logging.Logger, int, bool, logging.Handler | None]
 
 
@@ -989,7 +883,7 @@ def _stage1_file(
         return "failed", f"{instrument} {serial}: {e}"
 
 
-def _stage1_files(  # noqa: C901
+def _stage1_files(
     mooring: dict[str, Any],
     mooring_dir: Path,
     raw_dir: Path | None,
@@ -1001,21 +895,12 @@ def _stage1_files(  # noqa: C901
     rel: Callable[[Path], str] = lambda p: p.name,
 ) -> _stage.StageRun:
     """Run stage 1 over one mooring's raw files, writing each instrument's file."""
-    # Raw root: {raw_dir}/{folder}/; an absolute YAML 'directory:' overrides it.
-    override = mooring.get("directory")
-    if override and Path(override).is_absolute():
-        log(
-            f"WARNING: using 'directory: {override}' from YAML "
-            f"as raw root override (ignoring --raw-dir)"
-        )
-        if not Path(override).exists():
-            raise MooringError(f"Input directory not found: {override}")
-    else:
-        if raw_dir is None:
-            raise MooringError("stage 1 needs raw_dir= to find the raw files.")
-        raw_mooring_dir = paths.Paths(raw_dir=raw_dir).raw_mooring_dir(folder)
-        if not raw_mooring_dir.exists():
-            raise MooringError(f"Raw mooring directory not found: {raw_mooring_dir}")
+    # Raw root: {raw_dir}/{folder}/.
+    if raw_dir is None:
+        raise MooringError("stage 1 needs raw_dir= to find the raw files.")
+    raw_mooring_dir = paths.Paths(raw_dir=raw_dir).raw_mooring_dir(folder)
+    if not raw_mooring_dir.exists():
+        raise MooringError(f"Raw mooring directory not found: {raw_mooring_dir}")
 
     instrument_list = instrument_entries(mooring)
     inline_instruments = extract_inline_instruments(mooring.get("inline") or [])

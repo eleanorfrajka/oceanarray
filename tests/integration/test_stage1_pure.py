@@ -149,42 +149,37 @@ def test_stage1_leaves_its_input_datasets_unchanged():
         assert _values_identical(ds, before[serial]) == [], serial
 
 
-def _class_tree(tmp_path: Path, folder: str = "dune2_1_2026") -> tuple[Path, Path]:
-    """Lay out raw/<folder>/ and proc/<folder>/<folder>.mooring.yaml for MooringProcessor."""
-    raw = tmp_path / "raw" / folder
+def _class_tree(tmp_path: Path) -> tuple[Path, Path]:
+    """Lay out raw/dune2_1_2026/ and proc/dune2_1_2026/dune2_1_2026.mooring.yaml."""
+    raw = tmp_path / "raw" / "dune2_1_2026"
     shutil.copytree(_RAW / "dune2_1_2026", raw)
-    proc = tmp_path / "proc" / folder
+    proc = tmp_path / "proc" / "dune2_1_2026"
     proc.mkdir(parents=True)
-    shutil.copy(_YAML, proc / f"{folder}.mooring.yaml")
+    shutil.copy(_YAML, proc / "dune2_1_2026.mooring.yaml")
     return raw, proc
 
 
-@pytest.mark.filterwarnings("ignore")
-def test_processor_logs_an_unreadable_raw_file_and_writes_the_rest(tmp_path):
-    """A missing Nortek header makes the Aquadopp unreadable; the MicroCAT is still written."""
-    from oceanarray.pipeline.stage1 import MooringProcessor
+def _stage1(tmp_path: Path) -> list[Path]:
+    """Run stage 1 on the tree :func:`_class_tree` laid out."""
+    import oceanarray as oa
 
+    paths = oa.Paths(raw_dir=tmp_path / "raw", proc_dir=tmp_path / "proc")
+    return oa.process(
+        tmp_path / "proc" / "dune2_1_2026" / "dune2_1_2026.mooring.yaml",
+        paths,
+        stages=1,
+        force=True,
+    )
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_stage1_logs_an_unreadable_raw_file_and_writes_the_rest(tmp_path):
+    """A missing Nortek header makes the Aquadopp unreadable; the MicroCAT is still written."""
     raw, proc = _class_tree(tmp_path)
     (raw / "aquadopp" / "9920_recovery.hdr").unlink()
-    ok = MooringProcessor(
-        raw_dir=str(tmp_path / "raw"), proc_dir=str(tmp_path / "proc")
-    ).process_mooring("dune2_1_2026", force=True)
-    assert ok is True
+    _stage1(tmp_path)
     assert (proc / "microcat" / "dune2_1_2026_2941_stage1.nc").exists()
     assert not (proc / "aquadopp" / "dune2_1_2026_9920_stage1.nc").exists()
-
-
-@pytest.mark.filterwarnings("ignore")
-def test_processor_finds_raw_files_by_folder_and_names_outputs_from_name(tmp_path):
-    """Raw files are looked up under the mooring folder; outputs are named from name:."""
-    from oceanarray.pipeline.stage1 import MooringProcessor
-
-    _, proc = _class_tree(tmp_path, folder="dune2_copy")
-    assert MooringProcessor(
-        raw_dir=str(tmp_path / "raw"), proc_dir=str(tmp_path / "proc")
-    ).process_mooring("dune2_copy", force=True)
-    assert (proc / "microcat" / "dune2_1_2026_2941_stage1.nc").exists()
-    assert (proc / "aquadopp" / "dune2_1_2026_9920_stage1.nc").exists()
 
 
 def test_raw_read_allow_missing_skips_an_absent_named_file(tmp_path, caplog):
@@ -288,34 +283,29 @@ def test_stage1_warns_once_on_an_unread_depth_key(caplog):
 
 
 @pytest.mark.filterwarnings("ignore")
-def test_processor_skips_an_instrument_with_bad_units(tmp_path, monkeypatch):
+def test_stage1_skips_an_instrument_with_bad_units(tmp_path, monkeypatch):
     """A UnitsError on one instrument is logged and skipped; the rest still write."""
     from oceanarray.pipeline import units as pu
-    from oceanarray.pipeline.stage1 import MooringProcessor
 
     _, proc = _class_tree(tmp_path)
     real = pu.to_canonical_units
 
-    def _raise_on_microcat(ds, log_fn=None, stage=None):
+    def _raise_on_microcat(ds, stage=None):
         if "conductivity" in ds.data_vars:  # the microcat, not the aquadopp
             raise pu.UnitsError("bad units")
-        return real(ds, log_fn=log_fn, stage=stage)
+        return real(ds, stage=stage)
 
     monkeypatch.setattr(
         "oceanarray.pipeline.stage1.to_canonical_units", _raise_on_microcat
     )
-    assert MooringProcessor(
-        raw_dir=str(tmp_path / "raw"), proc_dir=str(tmp_path / "proc")
-    ).process_mooring("dune2_1_2026", force=True)
+    _stage1(tmp_path)
     assert (proc / "aquadopp" / "dune2_1_2026_9920_stage1.nc").exists()
     assert not (proc / "microcat" / "dune2_1_2026_2941_stage1.nc").exists()
 
 
 @pytest.mark.filterwarnings("ignore")
-def test_processor_aborts_on_a_registry_inconsistency(tmp_path, monkeypatch):
+def test_stage1_aborts_on_a_registry_inconsistency(tmp_path, monkeypatch):
     """A RuntimeError from the units pass is a package bug: the run aborts."""
-    from oceanarray.pipeline.stage1 import MooringProcessor
-
     _class_tree(tmp_path)
 
     def _raise_runtime(_ds, **_kwargs):
@@ -323,6 +313,4 @@ def test_processor_aborts_on_a_registry_inconsistency(tmp_path, monkeypatch):
 
     monkeypatch.setattr("oceanarray.pipeline.stage1.to_canonical_units", _raise_runtime)
     with pytest.raises(RuntimeError, match="registry inconsistency"):
-        MooringProcessor(
-            raw_dir=str(tmp_path / "raw"), proc_dir=str(tmp_path / "proc")
-        ).process_mooring("dune2_1_2026", force=True)
+        _stage1(tmp_path)

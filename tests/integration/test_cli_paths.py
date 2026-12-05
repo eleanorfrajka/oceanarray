@@ -42,56 +42,47 @@ def test_process_stage3_on_a_folder_path(folder):
     assert all(p.stat().st_mtime > t for p, t in before.items())
 
 
-def test_only_and_the_old_serial_spelling(folder, capsys):
-    """--only picks the instrument; --serial still works for one release and says so."""
+def test_only_picks_the_instrument(folder):
+    """--only rewrites only the instruments named."""
     target = next(folder.rglob(f"*2941{paths.stage_suffix(3)}"))
     other = next(folder.rglob(f"*9920{paths.stage_suffix(3)}"))
-    for flag in ("--only", "--serial"):
-        t_other = other.stat().st_mtime
-        assert (
-            _cli(["process", str(folder), "--stage", "3", "--force", flag, "2941"]) == 0
-        )
-        assert other.stat().st_mtime == t_other
-        assert target.exists()
+    t_other = other.stat().st_mtime
     assert (
-        "--serial is deprecated and removed in 0.7.0; use --only"
-        in capsys.readouterr().err
+        _cli(["process", str(folder), "--stage", "3", "--force", "--only", "2941"]) == 0
     )
+    assert other.stat().st_mtime == t_other
+    assert target.exists()
 
 
-def test_process_stack_without_proc_dir_points_at_run(folder, capsys):
-    """The stack and grid through process need --proc-dir; the message names run."""
+@pytest.mark.parametrize(
+    "argv",
+    [
+        ["process", "m", "--serial", "2941"],
+        ["process", "m", "--report"],
+        ["process", "m", "--dt-seconds", "600"],
+        ["report", "m", "-i"],
+        ["report", "m", "-s"],
+        ["report", "m", "-g"],
+        ["report", "m", "-A"],
+        ["plot", "m", "--var_y", "pressure"],
+        ["plot", "m", "--var_color", "temperature"],
+        ["export", "m", "--overwrite"],
+        ["stamp", "f_stage1.nc", "--stage", "1"],
+        ["concat", "a", "b", "--name", "s", "--slope-angle", "30"],
+    ],
+)
+def test_a_removed_flag_is_a_usage_error(argv, capsys):
+    """An old spelling removed in 0.7.0 fails as any unknown argument does."""
     with pytest.raises(SystemExit) as exit_info:
-        _cli(["process", str(folder), "--stage", "stack"])
-    assert exit_info.value.code == 2  # a usage error
-    assert "oceanarray run" in capsys.readouterr().err
+        build_parser().parse_args(argv)
+    assert exit_info.value.code == 2
+    assert "unrecognized arguments" in capsys.readouterr().err
 
 
 def test_a_path_that_does_not_exist_is_refused(tmp_path):
     """A positional that is neither a path nor a name under --proc-dir stops with a message."""
     with pytest.raises(SystemExit, match="mooring.yaml or a mooring folder"):
         _cli(["report", str(tmp_path / "nowhere")])
-
-
-def test_old_plot_flag_spellings_still_parse(capsys):
-    """--var_y / --var_color parse into the same place as --var-y / --var-color."""
-    ns = build_parser().parse_args(
-        [
-            "plot",
-            "m",
-            "--proc-dir",
-            ".",
-            "--var_y",
-            "pressure",
-            "--var_color",
-            "temperature",
-        ]
-    )
-    assert (ns.var_y, ns.var_color) == ("pressure", "temperature")
-    assert (
-        "--var_y is deprecated and removed in 0.7.0; use --var-y"
-        in capsys.readouterr().err
-    )
 
 
 def test_verbose_lowers_the_stage_console_level(monkeypatch):
@@ -192,13 +183,13 @@ def test_plot_takes_the_folder_path(folder):
     assert (folder / "overview.png").exists()
 
 
-def test_process_report_on_a_broken_description_is_an_error_line(tmp_path, caplog):
-    """process --report on a mooring YAML missing waterdepth: an ERROR and exit 1."""
+def test_process_summary_on_a_broken_description_is_an_error_line(tmp_path, caplog):
+    """process --summary on a mooring YAML missing waterdepth: an ERROR and exit 1."""
     moor = tmp_path / "m"
     moor.mkdir()
     (moor / "m.mooring.yaml").write_text("name: m\nclamp: []\n")
     with caplog.at_level(logging.ERROR, logger="oceanarray"):
-        assert _cli(["process", str(moor), "--report"]) == 1
+        assert _cli(["process", str(moor), "--summary"]) == 1
     assert any(r.levelno == logging.ERROR for r in caplog.records)
 
 
@@ -225,25 +216,6 @@ def test_animate_output_dir_and_the_old_minus_o_file(
     assert "now --output" in capsys.readouterr().err
 
 
-def test_report_short_flags_are_old_spellings(folder, capsys):
-    """-i/-s/-g/-A still switch their pages on for a release, with the long name on stderr."""
-    ns = build_parser().parse_args(["report", str(folder), "-i", "-s", "-g", "-A"])
-    assert (ns.instruments, ns.stack, ns.grid, ns.all_reports) == (True,) * 4
-    err = capsys.readouterr().err
-    for new in ("--instruments", "--stack", "--grid", "--all"):
-        assert f"use {new}" in err
-
-
-def test_dt_is_the_old_spelling_of_dt_seconds(capsys):
-    """--dt still sets the stack time step, and says --dt-seconds."""
-    ns = build_parser().parse_args(["run", "m", "--proc-dir", ".", "--dt", "600"])
-    assert ns.dt_seconds == 600
-    assert (
-        "--dt is deprecated and removed in 0.7.0; use --dt-seconds"
-        in capsys.readouterr().err
-    )
-
-
 def test_process_dry_run_lists_every_stage_and_the_interpolated_pressure(
     folder, capsys
 ):
@@ -259,17 +231,3 @@ def test_process_dry_run_lists_every_stage_and_the_interpolated_pressure(
         ln for ln in out.splitlines() if "9920_stage3" in ln
     )
     assert {p: p.stat().st_mtime for p in before} == before
-
-
-def test_process_strict_with_stack_points_to_run(tmp_path, capsys):
-    """process --stage stack --strict is refused, naming oceanarray run --strict."""
-    from oceanarray.cli import build_parser
-
-    (tmp_path / "m").mkdir()
-    ns = build_parser().parse_args(
-        ["process", "m", "--proc-dir", str(tmp_path), "--stage", "stack", "--strict"]
-    )
-    with pytest.raises(SystemExit) as exit_info:
-        ns.func(ns)
-    assert exit_info.value.code == 2
-    assert "oceanarray run MOORING --strict" in capsys.readouterr().err

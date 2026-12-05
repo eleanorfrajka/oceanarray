@@ -335,8 +335,8 @@ def test_split_value_returns_float():
     assert np.isfinite(val)
 
 
-def test_clock_levels_read_files_before_0_6_1():
-    """Stage files with InstrDepth and serial_number give each level its depth and serial."""
+def test_clock_levels_read_each_depth_and_serial():
+    """Stage files give each level its instrument_depth and instrument_serial."""
     datasets, _ = offsets.load_mooring_instruments(
         "egM2_2018", None, "tests/fixtures/proc/egM2_concat/", file_suffix="_stage3"
     )

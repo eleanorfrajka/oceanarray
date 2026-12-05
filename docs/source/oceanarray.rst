@@ -106,8 +106,7 @@ Pipeline internals
 
 process
 ^^^^^^^
-The ``pipeline`` package: ``process`` and ``run``, the ``STAGES`` registry and
-``resolve_stage()`` used by the pre-0.6 call form.
+The ``pipeline`` package: ``process`` and ``run``, and the steps they share.
 
 .. automodule:: oceanarray.pipeline
    :members:
@@ -142,8 +141,6 @@ Validate mooring YAML configuration files and check instrument type names.
 .. automodule:: oceanarray.mooring.validation
    :members:
    :undoc-members:
-
-.. autofunction:: oceanarray.config.validation.validate_mooring_yaml
 
 blocks
 ^^^^^^

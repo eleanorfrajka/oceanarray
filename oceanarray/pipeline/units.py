@@ -10,12 +10,10 @@ spelling (N² excepted); display labels (``mS/cm``) come from ``unit_label`` and
 # agreeing.
 import json
 import logging
-from collections.abc import Callable
 
 import numpy as np
 import xarray as xr
 
-from oceanarray import logger
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import (
     TABLES,
@@ -68,11 +66,10 @@ def _canonical_units_for(
 UNITS_LEDGER_ATTR = "units_converted"
 
 
-def to_canonical_units(
+def to_canonical_units(  # noqa: C901
     ds: xr.Dataset,
     *,
     tables: Tables = TABLES,
-    log_fn: Callable[[str], None] | None = None,
     stage: int | str | None = None,
 ) -> xr.Dataset:
     """Rewrite each registered variable's units to its canonical spelling, in place; idempotent.
@@ -90,8 +87,6 @@ def to_canonical_units(
         Dataset to canonicalise (also returned).
     tables : Tables, optional
         Accepted spellings; default :data:`oceanarray.config.unit_tables.TABLES`.
-    log_fn : callable, optional
-        Deprecated (removed in 0.7.0): configure logging instead.
     stage : int or str, optional
         Stage or label, for messages.
 
@@ -104,17 +99,6 @@ def to_canonical_units(
     UnitsError
         A registered variable has no units or an unrecognised spelling.
     """
-    with logger.deprecated_log_fn(log_fn):
-        return _canonicalise_units(ds, tables=tables, stage=stage)
-
-
-def _canonicalise_units(  # noqa: C901
-    ds: xr.Dataset,
-    *,
-    tables: Tables = TABLES,
-    stage: int | str | None = None,
-) -> xr.Dataset:
-    """Implement :func:`to_canonical_units` (without ``log_fn``)."""
     sn_map = _canonical_by_standard_name()  # built once per call, not per variable
     changed: dict[str, dict[str, object]] = {}
     for var in list(ds.variables):

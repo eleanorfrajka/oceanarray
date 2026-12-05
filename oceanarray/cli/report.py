@@ -16,7 +16,6 @@ from oceanarray.cli._common import (
     _resolve_dirs,
     _verb_inputs,
 )
-from oceanarray.cli._deprecate import DeprecatedAlias
 from oceanarray.paths import Paths
 
 
@@ -381,20 +380,4 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
         help="Skip any page that already exists, even if its files are newer "
         "(--force always rebuilds).",
     )
-    # The short spellings went in 0.6 (family rule: only -o, -n and -v are short);
-    # accepted until 0.7.0 with a note.
-    for short, dest, new in (
-        ("-i", "instruments", "--instruments"),
-        ("-g", "grid", "--grid"),
-        ("-s", "stack", "--stack"),
-        ("-A", "all_reports", "--all"),
-    ):
-        p_report.add_argument(
-            short,
-            dest=dest,
-            nargs=0,
-            action=DeprecatedAlias,
-            new=new,
-            help=argparse.SUPPRESS,
-        )
     p_report.set_defaults(func=cmd_report)

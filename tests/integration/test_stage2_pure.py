@@ -94,47 +94,49 @@ def _proc_copy(tmp_path: Path) -> Path:
     return tmp_path
 
 
-@pytest.mark.filterwarnings("ignore")
-def test_stage2_processor_writes_the_instruments_that_succeed(tmp_path):
-    """One unreadable stage-1 file is logged; the other instrument is still written."""
-    from oceanarray.pipeline.stage2 import Stage2Processor
+def _stage2(root: Path, *, force: bool = False) -> list[Path]:
+    """Run stage 2 on the mooring under *root*."""
+    import oceanarray as oa
 
+    return oa.process(
+        root / "dune2_1_2026" / "dune2_1_2026.mooring.yaml",
+        oa.Paths(proc_dir=root),
+        stages=2,
+        force=force,
+    )
+
+
+@pytest.mark.filterwarnings("ignore")
+def test_stage2_writes_the_instruments_that_succeed(tmp_path):
+    """One unreadable stage-1 file is logged; the other instrument is still written."""
     root = _proc_copy(tmp_path)
     moor = root / "dune2_1_2026"
     (moor / "microcat" / "dune2_1_2026_2941_stage1.nc").write_bytes(b"not netcdf")
     for p in moor.glob("*/*_stage2.nc"):
         p.unlink()
 
-    assert Stage2Processor(proc_dir=str(root)).process_mooring(
-        "dune2_1_2026", force=True
-    )
+    _stage2(root, force=True)
     assert (moor / "aquadopp" / "dune2_1_2026_9920_stage2.nc").exists()
     assert not (moor / "microcat" / "dune2_1_2026_2941_stage2.nc").exists()
 
 
 @pytest.mark.filterwarnings("ignore")
-def test_stage2_processor_skips_existing_outputs_without_force(tmp_path):
+def test_stage2_skips_existing_outputs_without_force(tmp_path):
     """Existing stage-2 files are left alone (and count as success) unless force is given."""
-    from oceanarray.pipeline.stage2 import Stage2Processor
-
     root = _proc_copy(tmp_path)
     outputs = sorted((root / "dune2_1_2026").glob("*/*_stage2.nc"))
     before = [p.read_bytes() for p in outputs]
 
-    assert Stage2Processor(proc_dir=str(root)).process_mooring("dune2_1_2026")
+    _stage2(root)
     assert [p.read_bytes() for p in outputs] == before
 
 
 @pytest.mark.filterwarnings("ignore")
-def test_stage2_processor_logs_to_console_and_stage_log(tmp_path, caplog):
-    """The pure function's messages reach the logger and the stage log, as before the carve."""
-    from oceanarray.pipeline.stage2 import Stage2Processor
-
+def test_stage2_logs_to_console_and_stage_log(tmp_path, caplog):
+    """The stage's messages reach the logger and the stage log."""
     root = _proc_copy(tmp_path)
     with caplog.at_level(logging.DEBUG, logger="oceanarray"):
-        assert Stage2Processor(proc_dir=str(root)).process_mooring(
-            "dune2_1_2026", force=True
-        )
+        _stage2(root, force=True)
     assert "Final time range" in caplog.text
     logs = list((root / "dune2_1_2026").rglob("*stage2*.log"))
     assert logs, "no stage-2 log written"

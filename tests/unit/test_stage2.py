@@ -17,7 +17,6 @@ pytest.importorskip("seasenselib", reason="seasenselib not installed")
 from oceanarray.exceptions import MooringError
 from oceanarray.mooring.instruments import parse_clock_reading, resolve_clock_correction
 from oceanarray.pipeline.stage2 import (
-    Stage2Processor,
     _add_missing_metadata,
     _apply_clock_offset,
     _drop_redundant_sbe_vars,
@@ -46,19 +45,14 @@ def dune2_entry() -> dict:
     return next(e for e in cfg["clamp"] if str(e["serial"]) == "2941")
 
 
-class TestStage2Processor:
-    """Test cases for Stage2Processor class."""
+class TestStage2:
+    """Stage-2 helpers."""
 
     @pytest.fixture
     def temp_dir(self):
         """Create a temporary directory for testing."""
         with tempfile.TemporaryDirectory() as tmpdir:
             yield Path(tmpdir)
-
-    @pytest.fixture
-    def processor(self, temp_dir):
-        """Create a Stage2Processor instance for testing."""
-        return Stage2Processor(proc_dir=str(temp_dir))
 
     @pytest.fixture
     def sample_yaml_data(self):
@@ -103,12 +97,6 @@ class TestStage2Processor:
 
         return ds
 
-    def test_init(self, temp_dir):
-        """Test Stage2Processor initialization."""
-        processor = Stage2Processor(proc_dir=str(temp_dir))
-        assert processor._proc_dir == temp_dir
-        assert processor.log_file is None
-
     def test_read_yaml_time_valid(self):
         """Test reading valid time from YAML."""
         data = {"deployment_time": "2018-08-12T09:00:00"}
@@ -130,7 +118,6 @@ class TestStage2Processor:
 
     def test_read_yaml_time_invalid_raises(self):
         """A present-but-unparseable time is a log-sheet typo, not a missing field."""
-        from oceanarray.exceptions import MooringError
 
         data = {"deployment_time": "not-a-date"}
         with pytest.raises(MooringError, match="deployment_time"):
@@ -270,15 +257,6 @@ class TestStage2Processor:
         assert result["instrument_depth"].values == 320
         assert result["instrument"].values == "microcat"
 
-    def test_add_missing_metadata_renames_old_names(self, dune2_stage1, dune2_entry):
-        """A stage-1 file before 0.6.1 (InstrDepth, integer serial_number) gets the new names."""
-        old = dune2_stage1.drop_vars(["instrument_depth", "instrument_serial"])
-        old = old.assign(InstrDepth=320, serial_number=2941)
-        result = _add_missing_metadata(old, dune2_entry)
-
-        assert "InstrDepth" not in result and "serial_number" not in result
-        assert result["instrument_serial"].values == "2941"
-
     def test_add_missing_metadata_without_a_depth(self, dune2_stage1, dune2_entry):
         """An entry with neither nominal_depth nor hab writes no instrument_depth."""
         ds = dune2_stage1.drop_vars(["instrument_depth"])
@@ -323,29 +301,6 @@ class TestDetectDeploymentWindow:
         assert sug_end == ds["time"].values[249], (
             f"expected end at index 249 ({ds['time'].values[249]}), got {sug_end}"
         )
-
-
-class TestErrorHandling:
-    """Test error handling scenarios - Version 2.0."""
-
-    def test_invalid_yaml_file(self, tmp_path):
-        """Test handling of invalid YAML file."""
-        processor = Stage2Processor(proc_dir=str(tmp_path))
-
-        mooring_dir = tmp_path / "test_mooring"
-        mooring_dir.mkdir(parents=True)
-
-        invalid_yaml = mooring_dir / "test_mooring.mooring.yaml"
-        invalid_yaml.write_text("invalid: yaml: content: [")
-
-        result = processor.process_mooring("test_mooring")
-        assert result is False
-
-    def test_processing_directory_not_found(self, tmp_path):
-        """A missing processing directory raises, naming the path."""
-        processor = Stage2Processor(proc_dir=str(tmp_path))
-        with pytest.raises(MooringError, match="processing directory not found"):
-            processor.process_mooring("nonexistent_mooring")
 
 
 class TestParseClockReading:

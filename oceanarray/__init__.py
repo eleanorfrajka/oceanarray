@@ -95,23 +95,15 @@ _EXPORTS: dict[str, tuple[str, str | None]] = {
     "write_mooring": ("oceanarray.pipeline.write_mooring", "write_mooring"),
 }
 
-#: Old top-level names kept for one release: name -> the module now holding it.
-_DEPRECATED: dict[str, str] = {"parameters": "oceanarray.config.parameters"}
-
 
 def __getattr__(name: str) -> object:
-    """Resolve a public name, a deprecated alias or a subpackage on first access."""
+    """Resolve a public name or a subpackage on first access."""
     if name in _EXPORTS:
         module, attr = _EXPORTS[name]
         mod = importlib.import_module(module)
         obj = mod if attr is None else getattr(mod, attr)
         globals()[name] = obj  # later accesses are a plain attribute hit
         return obj
-    if name in _DEPRECATED:
-        from oceanarray import _deprecated
-
-        _deprecated.warn(f"{__name__}.{name}")
-        return importlib.import_module(_DEPRECATED[name])
     if not name.startswith("_"):
         try:
             return importlib.import_module(f"{__name__}.{name}")

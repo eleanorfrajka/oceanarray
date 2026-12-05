@@ -245,9 +245,7 @@ def resolve_raw_file(  # noqa: C901
 
     ``<raw_dir>/<name>/<instrument>/<filename>``, with a missing ``filename`` guessed by convention.
 
-    An Aquadopp file not in ``aquadopp/`` is looked for in the legacy ``nortek/`` folder; an
-    absolute ``directory:`` (deprecated) replaces the raw root, as
-    ``<directory>/<instrument>/<name>/<filename>``.
+    An Aquadopp file not in ``aquadopp/`` is looked for in the legacy ``nortek/`` folder.
 
     Parameters
     ----------
@@ -256,7 +254,7 @@ def resolve_raw_file(  # noqa: C901
     mooring_dict : dict
         The loaded mooring YAML.
     raw_dir : str or pathlib.Path or None
-        The cruise-level raw-data root; None only with an absolute ``directory:``.
+        The cruise-level raw-data root.
     folder : str or None, optional
         The mooring's folder under *raw_dir*; default the YAML's ``name``.
     mooring : dict, optional
@@ -279,21 +277,15 @@ def resolve_raw_file(  # noqa: C901
         required="mooring_dict",
     )
     name = folder or mooring_dict["name"]
-    override = mooring_dict.get("directory")
-    if override and Path(override).is_absolute():
-        input_dir: Path | None = Path(override)
-        raw_mooring_dir: Path | None = None
-    else:
-        if raw_dir is None:
-            raise TypeError("resolve_raw_file() missing required argument: 'raw_dir'")
-        input_dir = None
-        raw_mooring_dir = paths.Paths(raw_dir=raw_dir).raw_mooring_dir(name)
+    if raw_dir is None:
+        raise TypeError("resolve_raw_file() missing required argument: 'raw_dir'")
+    raw_mooring_dir = paths.Paths(raw_dir=raw_dir).raw_mooring_dir(name)
 
     entry = dict(entry)
     instrument = entry.get("instrument", "unknown")
     serial = entry.get("serial", "unknown")
     if not entry.get("filename"):
-        guess = guess_instrument_filename(entry, name, raw_mooring_dir, input_dir)
+        guess = guess_instrument_filename(entry, name, raw_mooring_dir, None)
         if guess is None:
             raise MooringError(
                 f"{name}: {instrument} s/n {serial} has no 'filename' and no file "
@@ -321,32 +313,26 @@ def resolve_raw_file(  # noqa: C901
         )
         instrument_dir = "aquadopp"
 
-    if raw_mooring_dir is not None:
-        path = raw_mooring_dir / instrument_dir / filename
-        if not path.exists() and instrument_dir == "aquadopp":
-            legacy = raw_mooring_dir / "nortek" / filename
-            if legacy.exists():
-                log.debug(
-                    "%s found in legacy 'nortek/' subdir "
-                    "(serial %s); consider renaming to 'aquadopp/'.",
-                    filename,
-                    serial,
-                )
-                path = legacy
-    else:
-        path = input_dir / instrument_dir / name / filename
+    path = raw_mooring_dir / instrument_dir / filename
+    if not path.exists() and instrument_dir == "aquadopp":
+        legacy = raw_mooring_dir / "nortek" / filename
+        if legacy.exists():
+            log.debug(
+                "%s found in legacy 'nortek/' subdir "
+                "(serial %s); consider renaming to 'aquadopp/'.",
+                filename,
+                serial,
+            )
+            path = legacy
 
     header = None
     header_key = entry.get("header_file") or entry.get("header")
     if file_type in _NORTEK_TYPES and header_key:
-        if raw_mooring_dir is not None:
-            header = raw_mooring_dir / instrument_dir / header_key
-            if not header.exists():
-                legacy_header = raw_mooring_dir / "nortek" / header_key
-                if legacy_header.exists():
-                    header = legacy_header
-        else:
-            header = input_dir / instrument_dir / name / header_key
+        header = raw_mooring_dir / instrument_dir / header_key
+        if not header.exists():
+            legacy_header = raw_mooring_dir / "nortek" / header_key
+            if legacy_header.exists():
+                header = legacy_header
 
     tag = find_file_tag(filename) if file_type == "adcp-matlab" else ""
     matches: tuple[Path, ...] = (path,)

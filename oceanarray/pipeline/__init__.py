@@ -1,297 +1,27 @@
 """The pipeline: the verbs' bodies (stages, stack, grid, process, run) and what they compose.
 
-:func:`process` runs stages 1–3 for one mooring from its mooring YAML; :data:`STAGES`
-dispatches the deprecated ``process(name, stage, proc_dir=…)`` form (removed in 0.7.0).
+:func:`process` runs stages 1–3 for one mooring from its mooring YAML.
 """
 
 from __future__ import annotations
 
 import logging
-import warnings
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any, Literal
+from typing import Any
 
 from oceanarray import _deprecated
-from oceanarray.exceptions import MooringError, OceanarrayError, ValidationIssue
+from oceanarray.exceptions import MooringError, OceanarrayError
 from oceanarray.paths import PathLike, Paths
 
 __all__ = [
-    "Stage",
-    "STAGES",
-    "resolve_stage",
     "resolve_mooring",
     "process",
     "run",
 ]
 
-Scope = Literal["instrument", "mooring"]
-
 _log = logging.getLogger("oceanarray")
-
-
-@dataclass(frozen=True)
-class Stage:
-    """One pipeline stage.
-
-    Parameters
-    ----------
-    name : str
-        Canonical name, on the CLI and in logs (numbered stages: the file suffix).
-    number : int or None
-        Position of a numbered stage; ``None`` for ``stack`` and ``grid``.
-    scope : Scope
-        Per ``"instrument"`` or per ``"mooring"``, which sets the staleness sources.
-    run : Callable
-        ``run(mooring, proc_dir, *, force, **kw) -> bool``.
-    """
-
-    name: str
-    number: int | None
-    scope: Scope
-    run: Callable[..., bool]
-
-
-# ---------------------------------------------------------------------------
-# Normalised wrappers — thin shims over the existing class-based API so that
-# STAGES can store a uniform (mooring, proc_dir, *, force, **kw) -> bool signature.
-# ---------------------------------------------------------------------------
-
-
-def _run_stage1(
-    mooring: str,
-    proc_dir: Path,
-    *,
-    raw_dir: Path | None = None,
-    force: bool = False,
-    serials: list[str] | None = None,
-    **_kw: Any,
-) -> bool:
-    """Run stage 1 (raw → CF-NetCDF) for *mooring*."""
-    if raw_dir is None:
-        raise ValueError("stage1 requires raw_dir")
-    from oceanarray.pipeline.stage1 import MooringProcessor
-
-    proc = MooringProcessor(raw_dir=str(raw_dir), proc_dir=str(proc_dir))
-    return bool(proc.process_mooring(mooring, serials=serials, force=force))
-
-
-def _run_stage2(
-    mooring: str,
-    proc_dir: Path,
-    *,
-    force: bool = False,
-    serials: list[str] | None = None,
-    **_kw: Any,
-) -> bool:
-    """Run stage 2 (deployment trim + clock-drift correction) for *mooring*."""
-    from oceanarray.pipeline.stage2 import Stage2Processor
-
-    return bool(
-        Stage2Processor(proc_dir=str(proc_dir)).process_mooring(
-            mooring, serials=serials, force=force
-        )
-    )
-
-
-def _run_stage3(
-    mooring: str,
-    proc_dir: Path,
-    *,
-    force: bool = False,
-    serials: list[str] | None = None,
-    dry_run: bool = False,
-    **_kw: Any,
-) -> bool:
-    """Run stage 3 (QC, coordinate rotation, derived vars) for *mooring*."""
-    from oceanarray.pipeline.stage3 import Stage3Processor
-
-    return bool(
-        Stage3Processor(proc_dir=str(proc_dir)).process_mooring(
-            mooring, serials=serials, force=force, dry_run=dry_run
-        )
-    )
-
-
-def _run_stack(
-    mooring: str,
-    proc_dir: Path,
-    *,
-    force: bool = False,
-    dt_seconds: int | None = None,
-    **_kw: Any,
-) -> bool:
-    """Run the stack stage (multi-instrument → common time grid) for *mooring*."""
-    from oceanarray.pipeline.stack import MooringStacker
-
-    return bool(
-        MooringStacker(proc_dir=str(proc_dir)).stack(
-            mooring, dt_seconds=dt_seconds, force=force
-        )
-    )
-
-
-def _run_grid(
-    mooring: str,
-    proc_dir: Path,
-    *,
-    force: bool = False,
-    p_start: float | None = None,
-    p_end: float | None = None,
-    dp: float | None = None,
-    **_kw: Any,
-) -> bool:
-    """Run the grid stage (pressure-level interpolation) for *mooring*."""
-    # p_start (shallowest), p_end (deepest) and dp are in dbar.
-    from oceanarray.pipeline.grid import MooringGridder
-
-    return bool(
-        MooringGridder(proc_dir=str(proc_dir)).grid(
-            mooring, p_start=p_start, p_end=p_end, dp=dp, force=force
-        )
-    )
-
-
-#: Pipeline stages in execution order.  Single source of truth for
-#: the deprecated ``process(name, stage, proc_dir=…)`` form and the CLI.
-STAGES: tuple[Stage, ...] = (
-    Stage("stage1", 1, "instrument", _run_stage1),
-    Stage("stage2", 2, "instrument", _run_stage2),
-    Stage("stage3", 3, "instrument", _run_stage3),
-    Stage("stack", None, "mooring", _run_stack),
-    Stage("grid", None, "mooring", _run_grid),
-)
-
-
-def resolve_stage(stage: int | str) -> Stage:
-    """Return the :class:`Stage` named or numbered by *stage*.
-
-    Parameters
-    ----------
-    stage : int or str
-        ``1``–``3``, or ``"stage1"``–``"stage3"``, ``"stack"``, ``"grid"`` (any case); ``4`` is an error.
-
-    Returns
-    -------
-    Stage
-        The matching entry from :data:`STAGES`.
-
-    Raises
-    ------
-    ValueError
-        *stage* matches nothing; the message lists every valid value.
-    """
-    for s in STAGES:
-        # Guard bool before int: True == 1 and False == 0 in Python, so without
-        # the isinstance check, resolve_stage(True) would silently return stage1.
-        # Guard None before comparing to s.number: stack/grid have number=None,
-        # so None == None would silently return the first un-numbered stage.
-        if isinstance(stage, bool) or stage is None:
-            break
-        if stage == s.number or (isinstance(stage, str) and stage.lower() == s.name):
-            return s
-    valid_ints = ", ".join(str(s.number) for s in STAGES if s.number is not None)
-    valid_names = ", ".join(repr(s.name) for s in STAGES)
-    msg = f"unknown stage {stage!r}; expected one of: {valid_ints}, {valid_names}"
-    raise ValueError(msg)
-
-
-def _process_legacy(
-    mooring: str,
-    stage: int | str | list[int | str] | None = None,
-    *,
-    proc_dir: PathLike,
-    raw_dir: PathLike | None = None,
-    force: bool = False,
-    **kw: Any,
-) -> bool:
-    """Run stages by name under *proc_dir*, as :func:`process` did before 0.6.0."""
-    proc_dir = Path(proc_dir)
-    raw_dir_path = Path(raw_dir) if raw_dir is not None else None
-
-    # Data-integrity guard: refuse a mooring whose serials would make two
-    # instruments' stage/report files silently overwrite each other.  Runs before
-    # any stage writes, and `force` does not bypass it (force re-runs stale outputs,
-    # it does not license data loss).
-    from oceanarray.mooring import serial_collision_errors
-
-    _collisions = serial_collision_errors(
-        proc_dir / mooring / f"{mooring}.mooring.yaml"
-    )
-    if _collisions:
-        raise MooringError(
-            f"{mooring}: serial collisions would silently overwrite output files; "
-            f"fix the serials in the mooring YAML: {'; '.join(_collisions)}",
-            issues=[ValidationIssue("ERROR", c) for c in _collisions],
-        )
-
-    if stage is None:
-        stages_to_run: tuple[Stage, ...] = STAGES
-    elif isinstance(stage, (list, tuple)):
-        # A subset always runs in STAGES order, whatever the order of the list.
-        _requested = {resolve_stage(s) for s in stage}
-        stages_to_run = tuple(s for s in STAGES if s in _requested)
-    else:
-        stages_to_run = (resolve_stage(stage),)
-
-    from oceanarray import _deprecated, paths
-
-    stack_file = paths.product_file(
-        Paths(proc_dir=proc_dir).mooring_dir(mooring),
-        mooring_name=mooring,
-        product="stack",
-    )
-
-    overall = True
-    skip_grid = False
-    for s in stages_to_run:
-        if s.name == "grid" and skip_grid:
-            overall = False
-            continue
-        # Note the stack file's mtime before running the stack stage so a failure can
-        # be told from a stale file left by a previous run.
-        stack_mtime_before = (
-            stack_file.stat().st_mtime
-            if s.name == "stack" and stack_file.exists()
-            else None
-        )
-        # The legacy form already warned once; its stage classes stay quiet.
-        with _deprecated.internal():
-            ok = s.run(
-                mooring,
-                proc_dir,
-                raw_dir=raw_dir_path,
-                force=force,
-                **kw,
-            )
-        if not ok:
-            overall = False
-            # A stack returns False either because it wrote nothing (true failure →
-            # skip grid) or because it wrote a *partial* stack with some instruments
-            # omitted (file exists → grid still runs and inherits `instruments_omitted`).
-            # Gate on whether THIS run wrote the stack — a stale stack from a previous
-            # run (mtime unchanged) must not be gridded.
-            if s.name == "stack":
-                wrote_this_run = stack_file.exists() and (
-                    stack_mtime_before is None
-                    or stack_file.stat().st_mtime > stack_mtime_before
-                )
-                if not wrote_this_run:
-                    skip_grid = True
-    return overall
-
-
-_UNSET: Any = object()
-
-
-def _is_legacy_stage(value: Any) -> bool:
-    """Return whether *value* is what the pre-0.6.0 form took second: a stage number or name, or a list of them."""
-    names = {s.name for s in STAGES}
-    items = value if isinstance(value, (list, tuple)) else [value]
-    return bool(items) and all(
-        isinstance(v, int) or (isinstance(v, str) and v.lower() in names) for v in items
-    )
 
 
 def process(
@@ -302,14 +32,11 @@ def process(
     serials: Iterable[str] | None = None,
     force: bool = False,
     keep_going: bool | None = None,
-    stage: Any = _UNSET,
     mooring: PathLike | Mapping[str, Any] | None = None,
     mooring_dir: PathLike | None = None,
     raw_dir: PathLike | None = None,
     caldip_dir: PathLike | None = None,
-    proc_dir: PathLike | None = None,
-    **legacy_kw: Any,
-) -> Any:
+) -> list[Path]:
     """Run stages 1–3 for one mooring and write each stage's files (stack and grid: :func:`oceanarray.run`).
 
     Parameters
@@ -334,8 +61,6 @@ def process(
         Deprecated name of *mooring_path*; removed in 0.8.0.
     mooring_dir, raw_dir, caldip_dir : os.PathLike, optional
         Deprecated folders, used without *paths*; removed in 0.8.0.
-    stage, proc_dir, **legacy_kw
-        The pre-0.6.0 form, removed in 0.7.0; use :func:`oceanarray.run`.
 
     Returns
     -------
@@ -349,7 +74,7 @@ def process(
     ValueError
         *stages* names anything but 1, 2 and 3.
     TypeError
-        *paths* is not a Paths, or comes with the pre-0.6.0 keywords.
+        *paths* is not a Paths, or comes with the deprecated folder keywords.
 
     Examples
     --------
@@ -357,47 +82,6 @@ def process(
     >>> paths = oa.Paths.standard("/data/OSNAP")  # doctest: +SKIP
     >>> oa.process(paths.mooring_path("M2_2016"), paths)  # doctest: +SKIP
     """
-    if paths is not None and not isinstance(paths, Paths):
-        if not _is_legacy_stage(paths):
-            raise TypeError(
-                "process() paths must be an oceanarray.Paths, "
-                f"got {type(paths).__name__}"
-            )
-        # The pre-0.6.0 form gave the stage second.
-        stage, paths = paths, None
-    legacy = ["stage="] if stage is not _UNSET else []
-    legacy += ["proc_dir="] if proc_dir is not None else []
-    legacy += [k + "=" for k in legacy_kw]
-    if paths is not None and legacy:
-        raise TypeError(
-            f"process() got paths and {', '.join(legacy)}, which it does not take"
-        )
-    if stage is not _UNSET or proc_dir is not None or legacy_kw:
-        if keep_going is not None:
-            raise TypeError(
-                "keep_going= needs the new form: process(mooring_path, ...)"
-            )
-        warnings.warn(
-            "process(name, stage, proc_dir=...) is deprecated and will be removed in "
-            "0.7.0. Pass the mooring's *.mooring.yaml instead: "
-            "oceanarray.process(mooring_path, paths) runs stages 1-3, and "
-            "oceanarray.run(mooring_path, paths) runs stages 1-3, stack and grid.",
-            DeprecationWarning,
-            stacklevel=2,
-        )
-        if serials is not None:
-            legacy_kw["serials"] = serials
-        if caldip_dir is not None:
-            legacy_kw["caldip_dir"] = caldip_dir
-        return _process_legacy(
-            mooring_path if mooring is None else mooring,
-            None if stage is _UNSET else stage,
-            proc_dir=proc_dir,
-            raw_dir=raw_dir,
-            force=force,
-            **legacy_kw,
-        )
-
     wanted = _canonical_stages(stages)
     renamed = "oceanarray.process(mooring=)"
     mooring_path = _deprecated.resolve_keyword(
@@ -616,17 +300,14 @@ def _process_stages(  # noqa: C901
         with StageLog(name, f"stage{n}", moor_dir) as log:
             log(f"Stage {n} for mooring: {name}")
             if n == 1:
-                # An absolute directory: in the mooring YAML stands in for raw_dir.
-                override = mooring_dict.get("directory")
-                absolute = override is not None and Path(override).is_absolute()
-                raw = None if absolute else paths.raw_mooring_dir(name)
+                raw = paths.raw_mooring_dir(name)
                 readers = _attach_reader_logs(log.file)
                 try:
                     run = _stage1_files(
                         mooring_dict,
                         moor_dir,
-                        None if raw is None else raw.parent,
-                        folder=moor_dir.name if raw is None else raw.name,
+                        raw.parent,
+                        folder=raw.name,
                         serials=serial_list,
                         force=force,
                         log=log,

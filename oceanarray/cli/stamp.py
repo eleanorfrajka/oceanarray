@@ -6,8 +6,6 @@ import argparse
 import sys
 from pathlib import Path
 
-from oceanarray.cli._deprecate import DeprecatedAlias
-
 
 def cmd_stamp(args: argparse.Namespace) -> int:
     """Write the processing_stage marker into stage files written before it existed."""
@@ -37,8 +35,8 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
         help="Mark stage files written before the processing_stage marker existed.",
         description=(
             "Write processing_stage = N into each stage file, declaring the stage its\n"
-            "filename (<name>_<serial>_stageN.nc) already states, so later reads do not\n"
-            "warn. Refuses a file whose name or existing marker says another stage.\n"
+            "filename (<name>_<serial>_stageN.nc) already states, so later reads accept\n"
+            "it. Refuses a file whose name or existing marker says another stage.\n"
             "Exits 0 if every file is marked, 1 if any was refused."
         ),
         epilog=(
@@ -57,14 +55,5 @@ def build_parser(sub: argparse._SubParsersAction) -> None:  # type: ignore[type-
         default=None,
         metavar="N",
         help="The stage the files hold (1, 2 or 3); must match their filenames. Required.",
-    )
-    p_stamp.add_argument(
-        "--stage",
-        type=int,
-        choices=[1, 2, 3],
-        dest="stage",
-        action=DeprecatedAlias,
-        new="--declare",
-        help=argparse.SUPPRESS,
     )
     p_stamp.set_defaults(func=cmd_stamp)

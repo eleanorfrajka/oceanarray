@@ -7,7 +7,6 @@ On the committed dune2 stage-3 fixtures (MicroCAT 2941 at 60 s, Aquadopp 9920 at
 import copy
 import logging
 import shutil
-import warnings
 from pathlib import Path
 
 import numpy as np
@@ -170,10 +169,9 @@ def test_a_bad_time_step_is_refused(stage3, cfg, bad):
         st.stack(stage3, cfg, dt_seconds=bad)
 
 
-def test_run_stacker_and_process_obey_the_yaml(tmp_path):
-    """run, MooringStacker and process --stage stack all read stack: dt_seconds."""
+def test_run_and_its_cli_obey_the_yaml(tmp_path):
+    """run reads stack: dt_seconds; the CLI's --dt-seconds overrides it."""
     from oceanarray.cli import build_parser
-    from oceanarray.pipeline.stack import MooringStacker
 
     mooring_path = _tree(tmp_path, "stack:\n  dt_seconds: 1800\n")
     stack_nc = paths.product_file(
@@ -187,26 +185,9 @@ def test_run_stacker_and_process_obey_the_yaml(tmp_path):
         assert ds.attrs["dt_seconds"] == 1800
     stack_nc.unlink()
 
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        MooringStacker(proc_dir=str(tmp_path)).stack(_NAME, force=True)
-    with xr.open_dataset(stack_nc) as ds:
-        assert ds.attrs["dt_seconds"] == 1800
-    stack_nc.unlink()
-
-    args = ["process", _NAME, "--stage", "stack", "--proc-dir", str(tmp_path)]
+    args = ["run", str(mooring_path), "--stage", "3", "--dt-seconds", "3600"]
     ns = build_parser().parse_args(args)
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        ns.func(ns)
-    with xr.open_dataset(stack_nc) as ds:
-        assert ds.attrs["dt_seconds"] == 1800
-
-    stack_nc.unlink()
-    ns = build_parser().parse_args([*args, "--dt-seconds", "3600"])
-    with warnings.catch_warnings():
-        warnings.simplefilter("ignore", DeprecationWarning)
-        ns.func(ns)
+    assert ns.func(ns) == 0
     with xr.open_dataset(stack_nc) as ds:
         assert ds.attrs["dt_seconds"] == 3600
 

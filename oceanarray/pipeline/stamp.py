@@ -1,6 +1,6 @@
 """Mark stage files written before the ``processing_stage`` marker existed.
 
-Such a file is read with a WARNING; ``stamp`` writes the stage its name states (only
+Such a file is refused when read; ``stamp`` writes the stage its name states (only
 ``processing_stage`` and ``history``), and never relabels a file.
 """
 

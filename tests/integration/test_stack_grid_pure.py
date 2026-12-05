@@ -118,27 +118,6 @@ def test_grid_refuses_a_stack_without_pressure(ds_stack):
         grid(ds_stack.drop_vars("pressure"))
 
 
-def test_stacker_records_an_unreadable_file_as_omitted(tmp_path):
-    """A stage file that cannot be read is named in instruments_omitted and the run reports failure."""
-    import shutil
-
-    from oceanarray.pipeline.stack import MooringStacker
-
-    moor = tmp_path / "dune2_1_2026"
-    shutil.copytree(
-        _FIX, moor, ignore=shutil.ignore_patterns("*_stack.nc", "*_grid.nc")
-    )
-    (moor / "microcat" / "dune2_1_2026_2941_stage3.nc").write_bytes(b"truncated")
-
-    ok = MooringStacker(proc_dir=str(tmp_path)).stack(
-        "dune2_1_2026", dt_seconds=_DT, force=True
-    )
-    assert ok is False
-    with xr.open_dataset(moor / "dune2_1_2026_stack.nc") as ds:
-        assert "2941" in ds.attrs["instruments_omitted"]
-        assert ds["serial"].values.tolist() == ["9920"]
-
-
 def test_stack_output_metadata(ds_stack):
     """Serials stay text, depths carry units, positions are numbers, times ISO 8601."""
     serial = ds_stack["instrument_serial"]
@@ -152,20 +131,6 @@ def test_stack_output_metadata(ds_stack):
     assert ds_stack.attrs["deployment_time"] == "2026-07-11T20:30:00Z"
     assert ds_stack["sigma0"].attrs["standard_name"] == "sea_water_sigma_theta"
     assert ds_stack["current_direction"].attrs["units"] == "degree"
-
-
-def test_stack_accepts_stage_files_before_0_6_1(stage3, cfg):
-    """A stage file with InstrDepth and an integer serial_number stacks under the new names."""
-    old = {}
-    for s, ds in stage3.items():
-        renamed = ds.rename(instrument_depth="InstrDepth")
-        old[s] = renamed.drop_vars("instrument_serial").assign(
-            serial_number=int(s.rstrip("*"))
-        )
-    out = stack(old, cfg, dt_seconds=_DT)
-    assert "InstrDepth" not in out and "serial_number" not in out
-    assert out["instrument_serial"].values.tolist() == ["9920", "2941"]
-    assert out["instrument_depth"].attrs["long_name"] == "nominal instrument depth"
 
 
 @pytest.mark.parametrize(

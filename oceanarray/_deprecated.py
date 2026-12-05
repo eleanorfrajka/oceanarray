@@ -14,44 +14,12 @@ from collections.abc import Callable, Iterator
 from types import ModuleType
 from typing import Any, TypeVar
 
-#: The release that removes every name in :data:`RENAMED`.
-REMOVED_IN = "0.7.0"
-
-#: The release that removes every name in :data:`RENAMED_NEXT`, and every module
+#: The release that removes every name in :data:`RENAMED`, and every module
 #: moved during 0.7.
-REMOVED_IN_NEXT = "0.8.0"
+REMOVED_IN = "0.8.0"
 
-#: Old dotted name -> what to use instead.
-RENAMED: dict[str, str] = {
-    "oceanarray.plotters.timeseries.draw_grid": (
-        "xarray's DataArray.plot.pcolormesh (or .plot.contourf) on the grid variable"
-    ),
-    "oceanarray.parameters": "oceanarray.config.parameters",
-    "oceanarray.config.validation.validate_mooring_yaml": "oceanarray.mooring.check",
-    "oceanarray.pipeline.stage1.MooringProcessor": (
-        "oceanarray.process(mooring_path, stages=1), or oceanarray.stage1 on datasets"
-    ),
-    "oceanarray.pipeline.stage2.Stage2Processor": (
-        "oceanarray.process(mooring_path, stages=2), or oceanarray.stage2 on datasets"
-    ),
-    "oceanarray.pipeline.stage3.Stage3Processor": (
-        "oceanarray.process(mooring_path, stages=3), or oceanarray.stage3 on datasets"
-    ),
-    "oceanarray.pipeline.stack.MooringStacker": (
-        "oceanarray.run(mooring_path, stages=3), or oceanarray.stack on datasets"
-    ),
-    "oceanarray.pipeline.grid.MooringGridder": (
-        "oceanarray.run(mooring_path, stages=3), or oceanarray.grid on a stack"
-    ),
-    "oceanarray.inspect.vars": "oceanarray.inspect.variables",
-    "oceanarray.inspect.attrs": "oceanarray.inspect.attributes",
-    "oceanarray.legacy.process_rodb.normalize_by_middle_percent": (
-        "oceanarray.legacy.process_rodb.to_zscore"
-    ),
-    "oceanarray.legacy.process_rodb.normalize_dataset_by_middle_percent": (
-        "oceanarray.legacy.process_rodb.to_zscore_dataset"
-    ),
-}
+#: The release that removes every name in :data:`RENAMED_NEXT`.
+REMOVED_IN_NEXT = "0.9.0"
 
 #: The deprecation key for a mooring folder given where a verb takes its mooring_path.
 FOLDER_GIVEN = "a mooring folder in place of a verb's mooring_path"
@@ -62,10 +30,9 @@ NO_PATHS = "a verb called without paths"
 #: The deprecation key for a loaded mooring YAML given where its path is taken.
 DICT_GIVEN = "a mooring dict in place of a mooring_path"
 
-#: Old dotted name -> what to use instead, for names deprecated during 0.7. A
-#: renamed keyword is written ``<function>(<old keyword>=)``; a file location or
-#: a call form is described in words.
-RENAMED_NEXT: dict[str, str] = {
+#: Old dotted name -> what to use instead. A renamed keyword is written
+#: ``<function>(<old keyword>=)``; a file location or a call form is described in words.
+RENAMED: dict[str, str] = {
     "oceanarray.logger.with_stage_handlers": "oceanarray.logger.StageLog",
     "oceanarray.cli.cmd_animate": "the oceanarray animate command",
     "oceanarray.cli.cmd_concat": "the oceanarray concat command",
@@ -352,6 +319,9 @@ RENAMED_NEXT: dict[str, str] = {
     ),
 }
 
+#: Old dotted name -> what to use instead, for names deprecated during 0.8.
+RENAMED_NEXT: dict[str, str] = {}
+
 _F = TypeVar("_F", bound=Callable[..., Any])
 _T = TypeVar("_T")
 
@@ -363,12 +333,15 @@ _internal: contextvars.ContextVar[bool] = contextvars.ContextVar(
 
 def message(old: str) -> str:
     """Return the warning text for the deprecated name *old*."""
-    if old in RENAMED_NEXT:
-        return (
-            f"{old} is deprecated and is removed in {REMOVED_IN_NEXT}; "
-            f"use {RENAMED_NEXT[old]}."
-        )
-    return f"{old} is deprecated and is removed in {REMOVED_IN}; use {RENAMED[old]}."
+    removed_in = REMOVED_IN_NEXT if old in RENAMED_NEXT else REMOVED_IN
+    return (
+        f"{old} is deprecated and is removed in {removed_in}; use {replacement(old)}."
+    )
+
+
+def replacement(old: str) -> str:
+    """Return what to use instead of the deprecated name *old*."""
+    return RENAMED_NEXT[old] if old in RENAMED_NEXT else RENAMED[old]
 
 
 def warn(old: str, *, stacklevel: int = 3) -> None:
@@ -428,7 +401,7 @@ def resolve_keyword(
     Parameters
     ----------
     old : str
-        A key of :data:`RENAMED_NEXT`, ``<function>(<old keyword>=)``.
+        A key of :data:`RENAMED` or :data:`RENAMED_NEXT`, ``<function>(<old keyword>=)``.
     value : object or None
         The argument given under the new name (positionally or by keyword).
     old_value : object or None
@@ -455,7 +428,7 @@ def resolve_keyword(
             raise TypeError(f"{function}() missing required argument: {required!r}")
         return value
     if value is not None:
-        raise TypeError(f"{function}() got both {keyword}= and {RENAMED_NEXT[old]}")
+        raise TypeError(f"{function}() got both {keyword}= and {replacement(old)}")
     if not quiet:
         # Points at the caller of the function whose keyword was renamed.
         warn(old, stacklevel=4)
@@ -468,7 +441,7 @@ def keyword_only(
     """Return a decorator that reads old calls of a function whose arguments after the first became keyword-only.
 
     Old positional arguments are read in their old *order*, and an old keyword as its new
-    one, with one warning keyed in :data:`RENAMED_NEXT`.
+    one, with one warning keyed in :data:`RENAMED` or :data:`RENAMED_NEXT`.
 
     Parameters
     ----------
@@ -540,7 +513,7 @@ def moved_names(
             raise AttributeError(f"module {module!r} has no attribute {name!r}")
         if not quiet:
             warnings.warn(
-                f"{module}.{name} is deprecated and is removed in {REMOVED_IN_NEXT}; "
+                f"{module}.{name} is deprecated and is removed in {REMOVED_IN}; "
                 f"use {new.__name__}.{name}.",
                 DeprecationWarning,
                 stacklevel=2,

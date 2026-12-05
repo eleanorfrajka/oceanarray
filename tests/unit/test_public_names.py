@@ -23,7 +23,7 @@ DUNE2 = FIXTURES / "proc" / "dune2_1_2026"
 #: Released names now private: old dotted name -> the private name it gives.
 _PRIVATE = sorted(
     k
-    for k, v in _deprecated.RENAMED_NEXT.items()
+    for k, v in _deprecated.RENAMED.items()
     if v == "nothing public: an internal helper of oceanarray"
 )
 

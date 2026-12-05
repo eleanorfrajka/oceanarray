@@ -94,13 +94,13 @@ def test_conductivity_S_per_m_converts_x10():
 # ---------------------------------------------------------------------------
 
 
-def test_already_canonical_is_noop_without_log():
+def test_already_canonical_is_noop_without_log(caplog):
     ds = _ds(conductivity=([40.0], "mS cm-1"))
-    msgs: list[str] = []
-    out = pu.to_canonical_units(ds, log_fn=msgs.append)
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    out = pu.to_canonical_units(ds)
     assert out["conductivity"].values[0] == 40.0
     assert "units_converted_from" not in out["conductivity"].attrs
-    assert msgs == []  # no change -> no log
+    assert caplog.messages == []  # no change -> no log
 
 
 def test_second_pass_is_idempotent():
@@ -111,12 +111,12 @@ def test_second_pass_is_idempotent():
     assert twice["conductivity"].attrs["units"] == "mS cm-1"
 
 
-def test_later_stage_change_is_annotated():
+def test_later_stage_change_is_annotated(caplog):
     ds = _ds(temperature=([1.0], "degC"))
-    msgs: list[str] = []
-    pu.to_canonical_units(ds, log_fn=msgs.append, stage=3)
-    assert len(msgs) == 1
-    assert "pre-0.5.0 stage 1" in msgs[0]
+    caplog.set_level(logging.DEBUG, logger="oceanarray")
+    pu.to_canonical_units(ds, stage=3)
+    assert len(caplog.messages) == 1
+    assert "pre-0.5.0 stage 1" in caplog.messages[0]
 
 
 # ---------------------------------------------------------------------------

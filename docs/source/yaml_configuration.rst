@@ -78,6 +78,11 @@ mooring as a whole.
      - The OceanSITES platform (the station, e.g. ``DUNE2``), without ``_``.
        Required by ``oceanarray export``; see :doc:`methods/oceansites_export`.
        Quote it if it could be read as a number.
+   * - ``institution``
+     - string
+     - Optional
+     - The institution that ran the mooring; written as the ``institution``
+       global attribute by ``oceanarray export``.
    * - ``deployment_code``
      - string
      - Optional
@@ -91,8 +96,8 @@ mooring as a whole.
    * - ``<field>_source``
      - string
      - Optional
-     - Where ``waterdepth``, ``deployment_time``, ``recovery_time``, ``latitude``
-       or ``longitude`` came from, or why it was corrected (e.g.
+     - Where ``waterdepth``, ``deployment_time``, ``recovery_time``, ``latitude``,
+       ``longitude`` or ``cruise`` came from, or why it was corrected (e.g.
        ``waterdepth_source: corrected from the originator's 3047 m ...``).
        Written beside the field in every file, with a stage-1 history line; the
        value used is the field's, as without it.
@@ -197,11 +202,10 @@ mooring as a whole.
      - Generic fallback position if none of the above are set.
    * - ``directory``
      - string
-     - Deprecated
-     - **Deprecated — do not use.**  The raw-data root is a run-time location,
-       not part of the mooring YAML; pass it as ``raw_dir`` / ``--raw-dir``.
-       ``validate`` warns on this key, and the stage-1 absolute-path override is
-       removed in 0.7.0.
+     - Not read
+     - **Do not use.**  The raw-data root is a run-time location, not part of the
+       mooring YAML; pass it as ``raw_dir`` / ``--raw-dir``. ``validate`` reports
+       this key as an ERROR (removed in 0.7.0).
    * - ``qc_ranges``
      - mapping
      - Optional

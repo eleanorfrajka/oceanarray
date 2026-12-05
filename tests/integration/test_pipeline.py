@@ -25,31 +25,25 @@ pytest.importorskip(
     "seasenselib", reason="stage2/grid import seasenselib.writers at module load"
 )
 
-from oceanarray.pipeline.grid import MooringGridder
-from oceanarray.pipeline.stack import MooringStacker
-from oceanarray.pipeline.stage2 import Stage2Processor
-from oceanarray.pipeline.stage3 import Stage3Processor
+import oceanarray as oa
 
 FIXTURE_PROC = Path(__file__).parent.parent / "fixtures" / "proc" / "dune2_1_2026"
 MOORING = "dune2_1_2026"
 
 
 @pytest.fixture
-def proc_root_stage2_fresh(proc_root_stage1):
-    """Run stage2 on committed stage1 fixtures; return the proc root."""
-    proc = Stage2Processor(proc_dir=str(proc_root_stage1))
-    ok = proc.process_mooring(MOORING, force=True)
-    assert ok, "Stage2Processor.process_mooring returned False"
+def proc_root_stage3_fresh(proc_root_stage1):
+    """Run stages 2 and 3, the stack and a 100-600 dbar grid on the committed stage-1 files."""
+    oa.run(
+        proc_root_stage1 / MOORING / f"{MOORING}.mooring.yaml",
+        oa.Paths(proc_dir=proc_root_stage1),
+        from_stage=2,
+        force=True,
+        pmin=100.0,
+        pmax=600.0,
+        dp=50.0,
+    )
     return proc_root_stage1
-
-
-@pytest.fixture
-def proc_root_stage3_fresh(proc_root_stage2_fresh):
-    """Run stage3 on the freshly-generated stage2 output; return the proc root."""
-    proc = Stage3Processor(proc_dir=str(proc_root_stage2_fresh))
-    ok = proc.process_mooring(MOORING, force=True)
-    assert ok, "Stage3Processor.process_mooring returned False"
-    return proc_root_stage2_fresh
 
 
 class TestStage3Microcat:
@@ -135,9 +129,6 @@ class TestStackStructural:
 
     @pytest.fixture(autouse=True)
     def ds(self, proc_root_stage3_fresh):
-        stacker = MooringStacker(proc_dir=str(proc_root_stage3_fresh))
-        ok = stacker.stack(MOORING, force=True)
-        assert ok, "MooringStacker.stack returned False"
         out_nc = proc_root_stage3_fresh / MOORING / f"{MOORING}_stack.nc"
         self._ds = xr.open_dataset(out_nc)
         self._proc_root = proc_root_stage3_fresh
@@ -166,11 +157,6 @@ class TestGridStructural:
 
     @pytest.fixture(autouse=True)
     def ds(self, proc_root_stage3_fresh):
-        stacker = MooringStacker(proc_dir=str(proc_root_stage3_fresh))
-        stacker.stack(MOORING, force=True)
-        gridder = MooringGridder(proc_dir=str(proc_root_stage3_fresh))
-        ok = gridder.grid(MOORING, p_start=100.0, p_end=600.0, dp=50.0, force=True)
-        assert ok, "MooringGridder.grid returned False"
         out_nc = proc_root_stage3_fresh / MOORING / f"{MOORING}_grid.nc"
         self._ds = xr.open_dataset(out_nc)
         self._proc_root = proc_root_stage3_fresh

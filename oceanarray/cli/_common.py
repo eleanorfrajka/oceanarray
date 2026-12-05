@@ -11,11 +11,9 @@ from pathlib import Path
 from typing import NoReturn
 
 from oceanarray import paths
-from oceanarray.cli._deprecate import DeprecatedAlias
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import OceanarrayError
 from oceanarray.paths import PathLike, Paths
-from oceanarray.pipeline import resolve_stage
 
 log = logging.getLogger(__name__)
 
@@ -236,16 +234,6 @@ def _folder(location: Path) -> Path:
     return location if location.is_dir() else location.parent
 
 
-def _parse_stage_token(value: str) -> int | str:
-    """Convert a ``--stage`` CLI token to ``int`` or canonical ``str``."""
-    coerced: int | str = int(value) if value.isdigit() else value
-    try:
-        resolve_stage(coerced)
-    except ValueError as exc:
-        raise argparse.ArgumentTypeError(str(exc)) from exc
-    return coerced
-
-
 def _add_dir_args(p: argparse.ArgumentParser, raw_needed: bool = True) -> None:
     """Add ``--raw-dir``, ``--proc-dir`` and the hidden ``--basedir`` to *p*."""
     # --basedir is removed: it is accepted (undiscoverable in --help) only so we
@@ -286,24 +274,10 @@ def _add_only(p: argparse.ArgumentParser, text: str) -> None:
     p.add_argument(
         "--only", nargs="+", metavar="SERIAL", dest="serials", default=None, help=text
     )
-    p.add_argument(
-        "--serial",
-        nargs="+",
-        dest="serials",
-        action=DeprecatedAlias,
-        new="--only",
-        help=argparse.SUPPRESS,
-    )
 
 
-def _add_stack_grid_args(
-    p: argparse.ArgumentParser, *, from_description: bool = False, hidden: bool = False
-) -> None:
-    """Add the shared stack/grid tuning flags (--dt-seconds, --dp, --pmin, --pmax).
-
-    *hidden* keeps them working but out of ``--help`` (``process``, where they only
-    serve the deprecated ``--stage stack|grid``).
-    """
+def _add_stack_grid_args(p: argparse.ArgumentParser) -> None:
+    """Add the stack/grid tuning flags (--dt-seconds, --dp, --pmin, --pmax)."""
     # The flags spell the Python keywords; the time step carries its unit.
     flags = (
         (
@@ -333,30 +307,16 @@ def _add_stack_grid_args(
         ),
     )
     for flag, key, kind, metavar, text, default in flags:
-        where = (
-            f"the mooring YAML's {'stack' if key == 'dt_seconds' else 'grid'}: "
-            f"block, else {default:g}"
-            if from_description or key == "dt_seconds"
-            else f"{default:g}"
-        )
+        block = "stack" if key == "dt_seconds" else "grid"
         p.add_argument(
             flag,
             type=kind,
             dest=key,
-            # None lets the mooring YAML's stack:/grid: blocks apply (run, and the
-            # time step everywhere); process keeps the fixed grid defaults.
-            default=None if from_description or key == "dt_seconds" else kind(default),
+            # None lets the mooring YAML's stack:/grid: blocks apply.
+            default=None,
             metavar=metavar,
-            help=argparse.SUPPRESS if hidden else f"{text} (default: {where})",
+            help=f"{text} (default: the mooring YAML's {block}: block, else {default:g})",
         )
-    p.add_argument(
-        "--dt",
-        type=int,
-        dest="dt_seconds",
-        action=DeprecatedAlias,
-        new="--dt-seconds",
-        help=argparse.SUPPRESS,
-    )
 
 
 def _add_mask_flags_arg(p: argparse.ArgumentParser, *, from_description: bool) -> None:

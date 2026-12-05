@@ -82,16 +82,6 @@ def test_validate_invalid_yaml(tmp_path):
     assert any(i.level == "ERROR" and "YAML parse error" in i.message for i in issues)
 
 
-def test_validate_mooring_yaml_is_deprecated_wrapper(tmp_path):
-    """The old path entry warns and returns exactly what mooring.check returns."""
-    from oceanarray.config.validation import validate_mooring_yaml
-
-    path = _write_yaml(tmp_path, _VALID_MINIMAL)
-    with pytest.warns(DeprecationWarning, match="mooring.check"):
-        issues = validate_mooring_yaml(path)
-    assert issues == mooring.check(path)
-
-
 # ---------------------------------------------------------------------------
 # Required-key checks
 # ---------------------------------------------------------------------------
@@ -130,12 +120,14 @@ def test_validate_missing_multiple_required_keys(tmp_path):
     assert any("recovery_time" in w.message for w in _warnings(issues))
 
 
-def test_directory_key_is_deprecated_warning(tmp_path):
-    """The deprecated 'directory' key produces an 'is ignored' WARNING, not an ERROR."""
+def test_directory_key_is_an_error(tmp_path):
+    """The 'directory' key is not read: an ERROR naming raw_dir."""
     data = dict(_VALID_MINIMAL, directory="raw/")
     issues = mooring.check(_write_yaml(tmp_path, data))
-    assert any("directory is ignored" in w.message for w in _warnings(issues))
-    assert _errors(issues) == []
+    assert [e.message for e in _errors(issues)] == [
+        "directory is not read; remove it and pass the raw-data root as raw_dir "
+        "(--raw-dir)."
+    ]
 
 
 def test_survey_confirmed_keys_are_known(tmp_path):
@@ -442,7 +434,7 @@ def test_serial_collision_errors_reads_yaml(tmp_path):
 def test_process_refuses_colliding_serials_before_writing(tmp_path):
     import pytest
 
-    from oceanarray.pipeline import _process_legacy as process
+    import oceanarray as oa
 
     mooring = "dsTest_1_2026"
     mdir = tmp_path / mooring
@@ -452,10 +444,14 @@ def test_process_refuses_colliding_serials_before_writing(tmp_path):
     data["instruments"] = [_mk("1234"), _mk("1234")]
     (mdir / f"{mooring}.mooring.yaml").write_text(yaml.dump(data))
 
-    with pytest.raises(MooringError, match="silently overwrite") as info:
-        process(mooring, stage=2, proc_dir=tmp_path, force=True)
-    assert "\n" not in str(info.value)
-    assert [i.level for i in info.value.issues] == ["ERROR"]
+    with pytest.raises(MooringError, match="1234") as info:
+        oa.process(
+            mdir / f"{mooring}.mooring.yaml",
+            oa.Paths(proc_dir=tmp_path),
+            stages=2,
+            force=True,
+        )
+    assert "ERROR" in [i.level for i in info.value.issues]
     # Guard fires before any stage output directory is created.
     assert list(mdir.glob("**/*.nc")) == []
 

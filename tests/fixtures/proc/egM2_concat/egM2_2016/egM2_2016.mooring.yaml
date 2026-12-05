@@ -7,14 +7,13 @@ cruise: DY054
 ship: RRS Discovery
 recovery_cruise: MSM74
 recovery_ship: RV Maria S. Merian
-cruise_confidence: report
+cruise_source: report
 deployment_time: '2018-06-06T09:00:00'  # fixture: real 2016-08-01T00:00:00, trimmed to 10 days
 recovery_time: '2018-06-16T09:30:00'
 latitude: 59.85916666666667
 longitude: -40.688833333333335
-sources:
-  instruments: data files
-  hardware: not yet entered
+source:
+  source_note: instruments from data files; hardware not yet entered
 stack:
   dt_seconds: 3600
 grid:

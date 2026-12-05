@@ -4,6 +4,46 @@
 Upgrading from 0.6.1 to 0.7.0
 =============================
 
+Removed in 0.7.0
+----------------
+
+What 0.6.0 and 0.6.1 deprecated is gone; each now fails as any unknown name,
+keyword or flag does.
+
+- The old names of :doc:`migrating_0_6_0`: ``oceanarray.parameters`` (use
+  ``oceanarray.config.parameters``), ``oceanarray.config.validation.validate_mooring_yaml``
+  (``oceanarray.mooring.check``), ``oceanarray.inspect.vars`` / ``attrs``
+  (``variables`` / ``attributes``), ``oceanarray.plotters.timeseries.draw_grid``
+  (xarray's ``plot.pcolormesh``), and ``oceanarray.legacy.process_rodb.normalize_by_middle_percent``
+  / ``normalize_dataset_by_middle_percent`` (``to_zscore`` / ``to_zscore_dataset``).
+- The stage classes ``MooringProcessor``, ``Stage2Processor``, ``Stage3Processor``,
+  ``MooringStacker`` and ``MooringGridder``: use ``oceanarray.process`` (stages 1–3)
+  and ``oceanarray.run`` (the stack and grid), or the functions ``stage1``,
+  ``stage2``, ``stage3``, ``stack`` and ``grid`` on datasets.
+- ``process(name, stage, proc_dir=…)``, with ``oceanarray.pipeline.Stage``,
+  ``STAGES`` and ``resolve_stage``: use ``process(mooring_path, paths)``.
+- ``oceanarray process --stage stack|grid`` and the stack/grid flags of ``process``
+  (``--dt-seconds``, ``--dp``, ``--pmin``, ``--pmax``): use ``oceanarray run``.
+- The old flag spellings: ``--serial`` (``--only``), ``--dt`` (``--dt-seconds``),
+  ``report -i/-s/-g/-A`` (``--instruments``, ``--stack``, ``--grid``, ``--all``),
+  ``process --report`` (``--summary``), ``stamp --stage`` (``--declare``), ``export
+  --overwrite`` (``--force``), ``plot --downsample`` (``--downsample-seconds``),
+  ``plot --var_y`` / ``--var_color`` (``--var-y`` / ``--var-color``), ``concat
+  --slope-angle`` (``--rotate-to``). argparse still takes an unambiguous prefix of
+  a long flag, so ``--dt`` and ``--downsample`` now reach the new flags quietly.
+- ``log_fn=`` on the transforms, and ``oceanarray.logger.enable_logging`` /
+  ``disable_logging``: configure the ``oceanarray`` logger.
+- ``grid(slope_angle=)`` and ``grid_site(slope_angle=)``: the Grid cat page takes
+  ``rotate_to=``.
+- A mooring YAML's ``directory:`` key: ``validate`` reports it as an ERROR; pass
+  the raw-data root as ``raw_dir`` (``--raw-dir``).
+- Stage files without a ``processing_stage`` marker are refused (``StageError``);
+  mark them once with ``oceanarray stamp FILE... --declare N``.
+- Files written before 0.6.1 hold the identity scalars as ``InstrDepth`` and
+  ``serial_number``; they are no longer read as ``instrument_depth`` and
+  ``instrument_serial``. Reprocess them (``oceanarray run --force``), or rename the
+  two variables.
+
 Stage files carry ``clock_offset`` only when applied
 ----------------------------------------------------
 
@@ -453,11 +493,10 @@ logger, so they also reach the stage log files. Code that caught them with
 A missing folder or mooring YAML raises
 ---------------------------------------
 
-``MooringReport.generate`` and ``generate_recovery_table`` returned ``None``, and
-``Stage2Processor`` / ``Stage3Processor.process_mooring`` returned ``False``, when the
+``MooringReport.generate`` and ``generate_recovery_table`` returned ``None`` when the
 processing folder or the mooring YAML was missing, printing the reason. They now raise
-``MooringError`` with the path in the message. Replace a check for ``None`` or
-``False`` with ``except MooringError``. The ``oceanarray`` commands already stopped
+``MooringError`` with the path in the message. Replace a check for ``None`` with
+``except MooringError``. The ``oceanarray`` commands already stopped
 with an error; only the message changes.
 
 No pitch or roll flags

@@ -203,7 +203,6 @@ convention = "numpy"   # handles D203 / D213 itself — do not hand-ignore those
 "tests/legacy/**" = ["ANN", "D", "ARG001", "E741", "F841"]  # legacy tests: unused fixture args, short var names, unused locals
 "oceanarray/analysis/clock/*" = ["ANN", "D"]  # unfinished modules (clock analysis, deployment detection); interface will change (backlog)
 "oceanarray/plotters/_cli_legacy.py" = ["ANN", "D"]  # legacy CLI plots; deleted when the plot redesign lands
-"oceanarray/plotters/__init__.py" = ["ANN", "D", "F401"]  # backward-compat shim re-exports
 "oceanarray/pipeline/gridders/rapid_interp.py" = ["ANN", "D", "F841", "BLE001"]  # legacy physics code; rewrite deferred (backlog)
 # Report generators wrap rendering in try/except → None on bad data (partial reports).
 "oceanarray/reports/_plots.py" = ["BLE001"]
