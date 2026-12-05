@@ -16,9 +16,9 @@ from numpy.lib.stride_tricks import sliding_window_view
 from oceanarray.plotters.colorbars import (
     clear_bad_cmap,
     colorbar_norm,
-    nice_colorbar_ticks,
     unit_colorbar,
 )
+from oceanarray.plotters.ticks import nice_ticks
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
 if TYPE_CHECKING:
@@ -80,7 +80,7 @@ def _finish(
     if ylabel is not None:
         ax.set_ylabel(ylabel)
     if cax is not None and mappable is not None:
-        ticks = nice_colorbar_ticks(mappable.norm.vmin, mappable.norm.vmax)
+        ticks = nice_ticks(mappable.norm.vmin, mappable.norm.vmax)
         unit_colorbar(cax, mappable, unit=cbar_label or "", ticks=ticks)
 
 

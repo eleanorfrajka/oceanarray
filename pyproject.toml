@@ -301,12 +301,18 @@ allow_indirect_imports = true
 ignore_imports = ["oceanarray.plotters.** -> oceanarray.reports._vendored.**"]
 
 [[tool.importlinter.contracts]]
-name = "T-S panels and colorbars import only numpy, matplotlib, each other and the shared report layer"
+name = "T-S panels, colorbars and ticks import only numpy, matplotlib, each other and the shared report layer"
 type = "forbidden"
-source_modules = ["oceanarray.plotters.ts_panels", "oceanarray.plotters.colorbars"]
+source_modules = [
+  "oceanarray.plotters.ts_panels",
+  "oceanarray.plotters.colorbars",
+  "oceanarray.plotters.ticks",
+]
 # "oceanarray" itself would not do: it holds the sources, so the check would be skipped.
 forbidden_modules = ["oceanarray.*", "oceanarray.plotters.*"]
 ignore_imports = [
   "oceanarray.plotters.ts_panels -> oceanarray.plotters.colorbars",
+  "oceanarray.plotters.ts_panels -> oceanarray.plotters.ticks",
+  "oceanarray.plotters.colorbars -> oceanarray.plotters.ticks",
   "oceanarray.plotters.** -> oceanarray.reports._vendored.**",
 ]

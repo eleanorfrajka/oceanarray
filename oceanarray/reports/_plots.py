@@ -56,6 +56,7 @@ from ..plotters.spectrum import (
     draw_spectrum,
     draw_wavelet,
 )
+from ..plotters.ticks import direction_ticks
 from ..plotters.timeseries import (
     draw_analog_timeseries,
     draw_grid_hydro,
@@ -260,6 +261,7 @@ def _draw_instrument_panels(  # noqa: C901
                 ax.set_ylim(vmax + pad, vmin - pad)
             elif vname == "heading":
                 ax.set_ylim(0.0, 360.0)
+                ax.set_yticks(direction_ticks())
             elif "velocity" in vname:
                 _half = max(
                     abs(float(np.nanmax(data))), abs(float(np.nanmin(data))), 1e-6

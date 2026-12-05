@@ -11,6 +11,7 @@ import matplotlib.contour as mcontour
 import matplotlib.ticker as mticker
 import numpy as np
 
+from oceanarray.plotters.ticks import NICE_STEPS
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
 #: Percentiles of the data giving a colorbar's limits when none are given.
@@ -131,7 +132,7 @@ def nice_colorbar_bounds(vmin: float, vmax: float, n: int = 20) -> np.ndarray:
     >>> nice_colorbar_bounds(0.87, 7.23)[[0, 1, -1]]
     array([0.75, 1.  , 7.25])
     """
-    # Snap the step to the 1/2/2.5/5 family (as MaxNLocator does) and align bounds to
+    # Snap the step to NICE_STEPS (as the tick locator does) and align bounds to
     # integer multiples of it spanning [vmin, vmax], so round tick labels (0.2, 100)
     # land on color-step boundaries rather than between them (as a 0.03 or 30 step
     # would). E.g. T 0.87-7.23 -> step 0.25, bounds 0.75-7.25; S 34.782-35.139 ->
@@ -142,32 +143,12 @@ def nice_colorbar_bounds(vmin: float, vmax: float, n: int = 20) -> np.ndarray:
     raw_step = span / n
     mag = 10.0 ** math.floor(math.log10(raw_step))
     frac = raw_step / mag  # in [1, 10)
-    nice_frac = min((1.0, 2.0, 2.5, 5.0, 10.0), key=lambda c: abs(c - frac))
+    nice_frac = min(NICE_STEPS, key=lambda c: abs(c - frac))
     nice_step = nice_frac * mag
     lo = math.floor(vmin / nice_step) * nice_step
     hi = math.ceil(vmax / nice_step) * nice_step
     n_steps = int(round((hi - lo) / nice_step))
     return lo + nice_step * np.arange(n_steps + 1)
-
-
-def nice_colorbar_ticks(vmin: float, vmax: float, *, max_ticks: int = 6) -> np.ndarray:
-    """Return at most *max_ticks* round tick positions in ``[vmin, vmax]``, apart from the color levels.
-
-    Parameters
-    ----------
-    vmin, vmax : float
-        Colorbar range.
-    max_ticks : int, optional
-        Most ticks.
-
-    Returns
-    -------
-    numpy.ndarray
-    """
-    ticks = mticker.MaxNLocator(nbins=max_ticks, steps=[1, 2, 2.5, 5, 10]).tick_values(
-        vmin, vmax
-    )
-    return ticks[(ticks >= vmin) & (ticks <= vmax)]
 
 
 def colorbar_norm(
@@ -222,3 +203,28 @@ def colorbar_norm(
     bounds = nice_colorbar_bounds(float(vmin), float(vmax), n=n)
     norm = mcolors.BoundaryNorm(bounds, ncolors=256)
     return bounds, norm
+
+
+def cut_norm(bounds: np.ndarray, values: Any) -> tuple[mcolors.BoundaryNorm, str]:
+    """Return ``(norm, extend)`` for *bounds*, the norm carrying the ends *values* pass.
+
+    The one place that pairs a :class:`~matplotlib.colors.BoundaryNorm` with the
+    :func:`colorbar_extend` of its mapped values, so a mesh clips exactly where its
+    colorbar shows an arrow.
+
+    Parameters
+    ----------
+    bounds : numpy.ndarray
+        Discrete colour boundaries (from :func:`nice_colorbar_bounds`).
+    values : array_like
+        The mapped values; set which ends get an arrow.
+
+    Returns
+    -------
+    norm : matplotlib.colors.BoundaryNorm
+        With ``extend`` baked in.
+    extend : str
+        ``"neither"``, ``"min"``, ``"max"`` or ``"both"``.
+    """
+    extend = colorbar_extend(values, float(bounds[0]), float(bounds[-1]))
+    return mcolors.BoundaryNorm(bounds, ncolors=256, extend=extend), extend

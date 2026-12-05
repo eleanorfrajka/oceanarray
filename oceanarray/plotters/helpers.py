@@ -15,11 +15,14 @@ from typing import TYPE_CHECKING, Any
 import numpy as np
 
 from oceanarray import _deprecated, mask_rules
+from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import unit_label
 from oceanarray.paths import PathLike
 from oceanarray.pipeline import _stage, masking
 from oceanarray.pipeline._stage import normalize_identity_names
 from oceanarray.plotters.colorbars import colorbar_norm
+from oceanarray.plotters.ticks import nice_locator
+from oceanarray.reports._vendored import design_tokens as report_tokens
 
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
@@ -302,8 +305,6 @@ def level_line_styles(
     -------
     tuple of dict
     """
-    from ..config import parameters as params
-
     cmap_name = (
         params.LINE_CMAPS_BY_VARIABLE.get(varname)
         or params.CMAPS_BY_VARIABLE.get(varname)
@@ -496,6 +497,34 @@ def tukey_smooth(arr: np.ndarray, window_n: int) -> np.ndarray:
         return np.where(wsum > 0.1, smoothed / wsum, np.nan)
 
 
+#: The colormap of velocity sections: diverging, white at zero.
+VELOCITY_CMAP: str = report_tokens.CMAPS["velocity"]
+
+
+def symmetric_limit(*fields: np.ndarray) -> float:
+    """Return the shared ± limit of diverging fields.
+
+    The larger magnitude of the :data:`~oceanarray.config.parameters.VELOCITY_PERCENTILES`
+    of all finite values.
+
+    Parameters
+    ----------
+    *fields : numpy.ndarray
+        The fields drawn on one scale.
+
+    Returns
+    -------
+    float
+        The limit; 1.0 without finite values.
+    """
+    values = np.concatenate([np.ravel(f) for f in fields]) if fields else np.array([])
+    values = values[np.isfinite(values)]
+    if not values.size:
+        return 1.0
+    lo, hi = np.percentile(values, params.VELOCITY_PERCENTILES)
+    return max(abs(float(lo)), abs(float(hi)), 1e-6)
+
+
 def _velocity_panel_style(
     var: str,
     finite_vals: np.ndarray,
@@ -504,15 +533,16 @@ def _velocity_panel_style(
     """Return (bounds, norm, cmap, cb_label) for one velocity pcolormesh panel."""
     # Single home for velocity colormap choices so the ADCP and grid/stack reports
     # draw identical panels: every velocity pcolormesh calls this, never inline.
-    # div_abs_max is the caller's 2nd/98th-percentile magnitude across all ENU
-    # components; finite_vals sets the seq bounds only (pass [] for div/cyc).
+    # div_abs_max is the caller's symmetric_limit of all the velocity components;
+    # finite_vals sets the seq bounds only (pass [] for div/cyc).
     import matplotlib.colors as mcolors
 
     if var in ("east_velocity", "north_velocity", "up_velocity", "error_velocity"):
         bounds, norm = colorbar_norm(vmin=-div_abs_max, vmax=div_abs_max)
-        return bounds, norm, "Spectral_r", unit_label("m s-1")
+        return bounds, norm, VELOCITY_CMAP, unit_label("m s-1")
     if var == "current_speed":
-        spd_max = float(np.percentile(finite_vals, 98)) if len(finite_vals) else 1.0
+        hi = params.VELOCITY_PERCENTILES[1]
+        spd_max = float(np.percentile(finite_vals, hi)) if len(finite_vals) else 1.0
         bounds, norm = colorbar_norm(vmin=0.0, vmax=max(spd_max, 1e-4))
         return bounds, norm, "plasma", unit_label("m s-1")
     if var == "current_direction":
@@ -528,13 +558,14 @@ def _velocity_panel_style(
         norm = mcolors.BoundaryNorm(bounds, cmap.N)
         return bounds, norm, cmap, unit_label("degrees")
     if var == "bin_pressure":
-        p_lo = float(np.percentile(finite_vals, 2)) if len(finite_vals) else 0.0
-        p_hi = float(np.percentile(finite_vals, 98)) if len(finite_vals) else 1000.0
+        lo, hi = params.VELOCITY_PERCENTILES
+        p_lo = float(np.percentile(finite_vals, lo)) if len(finite_vals) else 0.0
+        p_hi = float(np.percentile(finite_vals, hi)) if len(finite_vals) else 1000.0
         bounds, norm = colorbar_norm(vmin=p_lo, vmax=p_hi)
         return bounds, norm, "PuRd", unit_label("dbar")
     # Unknown variable — fall back to diverging
     bounds, norm = colorbar_norm(vmin=-div_abs_max, vmax=div_abs_max)
-    return bounds, norm, "Spectral_r", unit_label("m s-1")
+    return bounds, norm, VELOCITY_CMAP, unit_label("m s-1")
 
 
 def _rose_ax(
@@ -665,8 +696,6 @@ def current_rose(
     bool
         False (and the axes hidden) when fewer than two values are present.
     """
-    from matplotlib.ticker import MaxNLocator
-
     from oceanarray.physics import speed_direction
 
     speed, direction = speed_direction(
@@ -703,11 +732,7 @@ def current_rose(
     ax.set_xticklabels(["N", "E", "S", "W"])
     ax.tick_params(axis="x", pad=1.75)
     top = float(bottom.max()) if r_max is None else float(r_max)
-    rings = [
-        r
-        for r in MaxNLocator(nbins=3, steps=[1, 2, 2.5, 5, 10]).tick_values(0, top)
-        if 0 < r <= top * 1.02
-    ]
+    rings = [r for r in nice_locator(3).tick_values(0, top) if 0 < r <= top * 1.02]
     ax.set_ylim(0, max(top, rings[-1] if rings else top) * 1.05)
     ax.set_rticks(rings)
     ax.set_yticklabels([f"{r:g} %" for r in rings], fontsize=7, color="0.35")
@@ -788,8 +813,6 @@ def tilt_limits(ds: xr.Dataset) -> tuple[float, float]:
     -------
     tuple of float
     """
-    from oceanarray.config import parameters as params
-
     return (
         float(
             ds.attrs.get("tilt_suspect_threshold", params.QC_TILT["suspect_threshold"])

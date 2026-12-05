@@ -31,6 +31,7 @@ from oceanarray.reports._vendored import design_tokens as report_tokens
 from ..config import labels
 from . import colorbars
 from .helpers import grid_despine
+from .ticks import nice_locator, nice_ticks
 
 
 def plot_title(ax: Any, text: str, *, loc: str = "left", **kwargs: Any) -> Any:
@@ -154,7 +155,7 @@ def pcolormesh_panel(
             cmap=cmap,
             norm=norm,
         )
-    ticks = colorbars.nice_colorbar_ticks(float(bounds[0]), float(bounds[-1]))
+    ticks = nice_ticks(float(bounds[0]), float(bounds[-1]))
     if cax is not None:
         cb = fig.colorbar(pc, cax=cax, ticks=ticks, extend=extend)
     else:
@@ -735,10 +736,8 @@ def section_scale(
     if extent is None:
         return None
     span = max(extent[1] - extent[0], 1.0)
-    ticks = mticker.MaxNLocator(nbins=5, steps=[1, 2, 2.5, 5, 10]).tick_values(
-        extent[0], extent[1]
-    )
-    step = float(ticks[1] - ticks[0]) if len(ticks) > 1 else span
+    values = nice_locator(5).tick_values(extent[0], extent[1])
+    step = float(values[1] - values[0]) if len(values) > 1 else span
     return _SectionScale(dbar_per_in=span / axes_in, tick_step=step)
 
 
@@ -862,19 +861,15 @@ def instrument_marks(ax: Any, pressures: Sequence[float], color: str = "0.15") -
     )
 
 
-#: Released names now private or moved to :mod:`.colorbars`: each still imports, warning, until 0.8.0.
+#: Released names now private or moved to :mod:`.colorbars` and :mod:`.ticks`: each still imports, warning, until 0.8.0.
 __getattr__ = _deprecated.moved_names(
     __name__,
     {
         "SectionScale": lambda: _SectionScale,
+        "nice_colorbar_ticks": lambda: nice_ticks,
     },
     moved=dict.fromkeys(
-        (
-            "colorbar_norm",
-            "nice_colorbar_bounds",
-            "nice_colorbar_ticks",
-            "unit_colorbar",
-        ),
+        ("colorbar_norm", "nice_colorbar_bounds", "unit_colorbar"),
         colorbars,
     ),
 )

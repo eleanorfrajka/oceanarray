@@ -594,6 +594,14 @@ Discrete colorbar bounds and ticks, and a colorbar with its unit above.
    :members:
    :undoc-members:
 
+ticks
+^^^^^
+Tick choices the default locators do not make, such as compass directions.
+
+.. automodule:: oceanarray.plotters.ticks
+   :members:
+   :undoc-members:
+
 helpers
 ^^^^^^^
 Shared colormap, normalisation, and style helpers used across Tier-2 modules.

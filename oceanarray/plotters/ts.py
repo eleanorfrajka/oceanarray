@@ -19,12 +19,12 @@ from . import ts_panels
 from .colorbars import (
     clear_bad_cmap,
     colorbar_norm,
-    nice_colorbar_ticks,
     unit_colorbar,
 )
 from .helpers import FLAG_SOURCES, as_dataset
 from .helpers import QC_MARKER as _QC_MARKER
 from .primitives import plot_title, square_axes_grid
+from .ticks import nice_ticks
 from .ts_panels import (
     draw_ts_contours,
     draw_ts_flags,
@@ -490,7 +490,7 @@ def fig_ts_heatmap(
                 caxes[1],
                 pc,
                 unit="%",
-                ticks=nice_colorbar_ticks(float(edges[0]), float(edges[-1])),
+                ticks=nice_ticks(float(edges[0]), float(edges[-1])),
             )
             with_sigma = axes
         axes[1].set_xlabel(labels.label_text(ds, "salinity"))

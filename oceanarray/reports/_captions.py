@@ -827,7 +827,7 @@ def grid_captions(c: Any) -> dict[str, str]:  # noqa: C901
             f"direction toward which the current flows{toward}, {interpolated} "
             f"{between}; no values above the shallowest or "
             "below the deepest. One colour scale for the three components, "
-            "symmetric about zero, to the larger magnitude of the 1st and 99th "
+            "symmetric about zero, to the larger magnitude of the 2nd and 98th "
             "percentiles; speed (to its 98th percentile) and direction (a cyclic "
             "scale, 0–360°, clockwise from north) have their own. "
             + flag_sentence(attrs, ["east_velocity", "north_velocity", "up_velocity"])

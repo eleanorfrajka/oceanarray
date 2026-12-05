@@ -484,8 +484,10 @@ def test_the_rotated_velocity_is_named_by_its_direction(flmb_site, tmp_path):
     html = generate_gridcat_page(gridded, tmp_path / "report").read_text("utf-8")
     import html as html_lib
 
-    # Not the NetCDF tables, which quote the file.
-    text = html_lib.unescape(re.sub(r"<td[^>]*>.*?</td>", "", html, flags=re.S))
+    # The page text only: not the NetCDF tables (which quote the file), nor the
+    # base64 image data (whose bytes can spell anything).
+    no_images = re.sub(r"<img[^>]*>", "", html, flags=re.S)
+    text = html_lib.unescape(re.sub(r"<td[^>]*>.*?</td>", "", no_images, flags=re.S))
     assert "Mean direction (" in text or "mean-direction (toward" in text
     assert "slope" not in text.lower() and "steadiness" not in text.lower()
     assert "Each deployment's own record is collapsed below" in text

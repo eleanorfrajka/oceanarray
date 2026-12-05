@@ -35,6 +35,7 @@ from .primitives import (
     square_axes_grid,
     ytick_reserve_in,
 )
+from .ticks import direction_ticks
 
 if TYPE_CHECKING:
     from datetime import datetime
@@ -1212,6 +1213,7 @@ def draw_data_histogram(  # noqa: C901
 
             if vname == "heading":
                 ax.set_xlim(0.0, 360.0)
+                ax.set_xticks(direction_ticks())
             elif vname == "percent_good":
                 ax.set_xlim(0.0, 100.0)
             elif "velocity" in vname:

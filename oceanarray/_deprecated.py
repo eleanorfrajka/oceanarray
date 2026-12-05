@@ -339,7 +339,7 @@ RENAMED_NEXT: dict[str, str] = {
         "oceanarray.plotters.colorbars.nice_colorbar_bounds"
     ),
     "oceanarray.plotters.primitives.nice_colorbar_ticks": (
-        "oceanarray.plotters.colorbars.nice_colorbar_ticks"
+        "oceanarray.plotters.ticks.nice_ticks"
     ),
     "oceanarray.plotters.primitives.unit_colorbar": (
         "oceanarray.plotters.colorbars.unit_colorbar"

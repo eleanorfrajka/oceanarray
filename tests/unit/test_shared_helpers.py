@@ -25,7 +25,8 @@ from oceanarray.pipeline.gridders.rapid_interp import (
     get_dims,
     get_time_key,
 )
-from oceanarray.plotters.colorbars import nice_colorbar_bounds, nice_colorbar_ticks
+from oceanarray.plotters.colorbars import nice_colorbar_bounds
+from oceanarray.plotters.ticks import nice_ticks
 from oceanarray.writers.dtypes import find_best_dtype
 
 
@@ -331,7 +332,7 @@ def test_nice_colorbar_bounds_standard():
     assert 10 <= len(bounds) <= 40  # count is adaptive, no longer fixed at n+1
 
 
-def test_nice_colorbar_ticks_align_to_bounds():
+def test_nice_ticks_align_to_colorbar_bounds():
     """Labelled ticks must land on discrete colour-step boundaries.
 
     Regression guard: the boundary step used to be rounded to any 1-sig-fig value
@@ -340,7 +341,7 @@ def test_nice_colorbar_ticks_align_to_bounds():
     """
     for vmin, vmax in [(27.5, 27.95), (82.0, 808.0), (0.5, 7.5)]:
         bounds = nice_colorbar_bounds(vmin, vmax)
-        ticks = nice_colorbar_ticks(float(bounds[0]), float(bounds[-1]))
+        ticks = nice_ticks(float(bounds[0]), float(bounds[-1]))
         for t in ticks:
             assert np.any(np.isclose(t, bounds)), (
                 f"tick {t} off the boundary grid for ({vmin}, {vmax})"

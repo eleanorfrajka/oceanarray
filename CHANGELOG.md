@@ -9,7 +9,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Added
 
-- Public `oceanarray.paths.PathLike` type alias (`str | os.PathLike[str]`) for a path argument (#NNN).
+- Public `oceanarray.paths.PathLike` type alias (`str | os.PathLike[str]`) for a path argument (#192).
 - `plotters.colorbars` holds the colorbar helpers (`colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks`, `unit_colorbar`); `colorbar_norm(percentiles=)` sets the data percentiles (#187).
 - Developer guide: `fig_`, `plot_` and `draw_` names for figures, panels and elements, and the argument names of panel functions (#187).
 - The API page lists `oa.concat` and the public modules several subpackages import (`pipeline.concat`, `mask_rules`, `pipeline.sensors`, `provenance`, …) (#180).
@@ -26,6 +26,8 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Changed
 
+- Velocity sections (ADCP, grid, site) use `RdBu_r`, one ± limit at the 2nd/98th percentile; every site-section colorbar (velocity, temperature, salinity, anomaly) shows end arrows only where its data pass its limits (#193).
+- Direction scales (current direction colorbars, heading axes) tick on a compass step of 10, 30, 45, 90 or 180° (`plotters.ticks.direction_ticks`); round ticks come from `plotters.ticks.nice_ticks`, which replaces `nice_colorbar_ticks` (#193).
 - One T-S figure, `plotters.ts.fig_ts_diagram`, for the instrument and stack pages; flagged values stay marked (suspect ones now on the O₂ panel) and a no-pressure file is drawn in one color (#191).
 - The three by-deployment T-S figures are one `fig_ts_by_deployment`; `show=` picks outlines, points or medians, with 1st–99th-percentile limits like the stack (#191).
 - Colorbars drawn by `plotters.colorbars.unit_colorbar` get end triangles only where the plotted values pass the color limits (`colorbar_extend`) (#189).
@@ -66,6 +68,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 - The T-S figure functions are renamed `draw_ts_*` to `fig_ts_*` (and `plotters.site.draw_site_ts` to `plotters.ts.fig_ts_profiles`); the old names warn until 0.8.0 (#191).
 - `plotters.ts.sigma0_contours`, `draw_sigma0_contours`, `sigma_contour_levels` and `SIGMA_LABEL_*` (now in `ts_panels`) and `config.parameters.COLORBAR_PLOW`/`PHIGH` warn until 0.8.0 (#187).
 - `colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks` and `unit_colorbar` warn when imported from `plotters.primitives`; import them from `plotters.colorbars` (#187).
+- `plotters.site.symmetric_limit` moved to `plotters.helpers`; the old path warns until 0.8.0 (#193).
 - `config.parameters.vlabel`, `vunit` and `config.unit_tables.var_unit_label` warn until 0.8.0; use `config.labels.label_text`, `variable_unit_text`, `registry_label` or `registry_unit` (#185).
 - `logger.with_stage_handlers` warns until 0.8.0; use `StageLog` as a `with` block (#181).
 - Internal names that only oceanarray uses start with `_` (old names warn until 0.8.0): `pipeline.attribution`, `cli.cmd_*` and 25 helpers and classes (#180).

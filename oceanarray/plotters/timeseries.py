@@ -14,7 +14,6 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import TYPE_CHECKING
 
-import matplotlib.colors as mcolors
 import numpy as np
 import pandas as pd
 
@@ -38,7 +37,10 @@ from oceanarray.reports._vendored import design_tokens as report_tokens
 from ..config import labels
 from ..config import parameters as params
 from ..config.unit_tables import unit_label
-from .colorbars import colorbar_norm, nice_colorbar_ticks
+from .colorbars import (
+    colorbar_norm,
+    cut_norm,
+)
 from .helpers import (
     DEPLOYMENT_BOUNDARY,
     OKABE_ITO,
@@ -62,6 +64,7 @@ from .primitives import (
     section_layout,
     section_scale,
 )
+from .ticks import direction_ticks, nice_ticks
 
 log = logging.getLogger(__name__)
 
@@ -341,10 +344,10 @@ def draw_grid_velocity_stacked(  # noqa: C901
     velocity and drawn at the page's vertical scale (*scale*: the hydrography
     panels' dbar per inch, so a dbar spans the same height in both figures), with
     the same pressure tick step.  The three components share one colour scale,
-    symmetric about zero, to the larger of the magnitudes of the 1st and 99th
-    percentiles of all their values (values beyond take the end colours), and one
-    colorbar spanning their panels.  Speed (0 to its 98th percentile) and
-    direction (a cyclic map, 0–360°) have their own colorbars.
+    symmetric about zero (:func:`~oceanarray.plotters.helpers.symmetric_limit` of
+    all their values), and one colorbar spanning their panels.  Speed (0 to its
+    98th percentile) and direction (a cyclic map, 0–360°) have their own
+    colorbars.  Arrows mark the colorbar ends the values pass.
 
     Parameters
     ----------
@@ -368,7 +371,7 @@ def draw_grid_velocity_stacked(  # noqa: C901
     """
     from oceanarray.physics import speed_direction
 
-    from .helpers import _velocity_panel_style
+    from .helpers import _velocity_panel_style, symmetric_limit
 
     components = [
         v
@@ -394,10 +397,10 @@ def draw_grid_velocity_stacked(  # noqa: C901
         fields["current_speed"], fields["current_direction"] = spd, dirn
     if scale is None:
         scale = hydro_scale(ds) or section_scale(pressure, list(fields.values()))
-    lo, hi = _percentile_limits(np.concatenate([fields[v].ravel() for v in components]))
-    vmax = max(abs(lo or 0.0), abs(hi or 0.0), 1e-4)
-    bounds, _, cmap, _ = _velocity_panel_style("east_velocity", np.array([]), vmax)
-    norm = mcolors.BoundaryNorm(bounds, ncolors=256, extend="both")
+    pooled = np.concatenate([fields[v].ravel() for v in components])
+    vmax = symmetric_limit(pooled)
+    bounds, norm, cmap, _ = _velocity_panel_style("east_velocity", np.array([]), vmax)
+    norm, extend = cut_norm(bounds, pooled)
 
     panels = list(fields)
     h = scale.height_in(extent)
@@ -420,18 +423,18 @@ def draw_grid_velocity_stacked(  # noqa: C901
         else:
             finite = data[np.isfinite(data)]
             b_own, n_own, c_own, label = _velocity_panel_style(var, finite, vmax)
-            extend = "max" if var == "current_speed" else "neither"
-            if extend == "max":
-                n_own = mcolors.BoundaryNorm(b_own, ncolors=256, extend="max")
+            own_extend = "neither"
+            if var == "current_speed":
+                n_own, own_extend = cut_norm(b_own, finite)
             own = ax.pcolormesh(
                 time, pressure, data, shading="nearest", cmap=c_own, norm=n_own
             )
             ticks = (
-                [0, 90, 180, 270, 360]
+                direction_ticks()
                 if var == "current_direction"
-                else nice_colorbar_ticks(float(b_own[0]), float(b_own[-1]))
+                else nice_ticks(float(b_own[0]), float(b_own[-1]))
             )
-            cb = fig.colorbar(own, cax=caxes[i], extend=extend, ticks=ticks)
+            cb = fig.colorbar(own, cax=caxes[i], extend=own_extend, ticks=ticks)
             cb.ax.set_title(label, fontsize=report_tokens.ANNOT_FS)
         pressure_axis(ax)
         ax.grid(False, axis="y")
@@ -441,8 +444,8 @@ def draw_grid_velocity_stacked(  # noqa: C901
     cb = fig.colorbar(
         pc,
         cax=shared,
-        extend="both",
-        ticks=nice_colorbar_ticks(float(bounds[0]), float(bounds[-1])),
+        extend=extend,
+        ticks=nice_ticks(float(bounds[0]), float(bounds[-1])),
     )
     cb.ax.set_title(
         labels.variable_unit_text(ds, "east_velocity"), fontsize=report_tokens.ANNOT_FS
@@ -670,7 +673,7 @@ def draw_grid_n2(
         pc,
         ax=ax,
         pad=0.02,
-        ticks=nice_colorbar_ticks(float(bounds[0]), float(bounds[-1])),
+        ticks=nice_ticks(float(bounds[0]), float(bounds[-1])),
     )
     cb.ax.set_title(f"log({unit_label('s-2')})", fontsize=report_tokens.ANNOT_FS)
     pressure_axis(ax)

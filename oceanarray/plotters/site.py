@@ -17,8 +17,8 @@ from oceanarray.reports._vendored import design_tokens as report_tokens
 
 from ..config import labels
 from ..config import parameters as params
-from . import ts
-from .helpers import _velocity_panel_style, deployment_line, legend_below
+from . import colorbars, helpers, ts
+from .helpers import VELOCITY_CMAP, deployment_line, legend_below
 from .primitives import date_axis, pcolormesh_panel
 from .timeseries import _label_line_ends, _mark_deployments
 
@@ -36,12 +36,12 @@ _VELOCITY = ("east_velocity", "north_velocity")
 def section_cmap(var: str, *, anomaly: bool = False) -> Any:
     """Return the colormap of a pressure × time section of *var* (or of its anomaly).
 
-    Velocity takes the mooring grid page's velocity map; temperature, salinity
-    and their anomalies take :data:`parameters.SECTION_CMAPS`; any other
-    variable its registry map.
+    Velocity takes :data:`~oceanarray.plotters.helpers.VELOCITY_CMAP`;
+    temperature, salinity and their anomalies take
+    :data:`parameters.SECTION_CMAPS`; any other variable its registry map.
     """
     if var in _VELOCITY:
-        return _velocity_panel_style("east_velocity", np.array([]), 1.0)[2]
+        return VELOCITY_CMAP
     key = f"{var}_anomaly" if anomaly else var
     return params.SECTION_CMAPS.get(
         key,
@@ -49,16 +49,6 @@ def section_cmap(var: str, *, anomaly: bool = False) -> Any:
         if anomaly
         else params.CMAPS_BY_VARIABLE.get(var, params.DEFAULT_COLORMAP),
     )
-
-
-def symmetric_limit(*fields: np.ndarray) -> float:
-    """Return the shared ± limit of diverging fields: the larger of |2nd| and |98th| percentile."""
-    values = np.concatenate([np.ravel(f) for f in fields]) if fields else np.array([])
-    values = values[np.isfinite(values)]
-    if not values.size:
-        return 1.0
-    lo, hi = np.percentile(values, [2, 98])
-    return max(abs(float(lo)), abs(float(hi)), 1e-6)
 
 
 #: The lines marking each instrument's pressure on a section: gray, a little
@@ -156,6 +146,19 @@ def _pressure_crop(
     return cropped, (cropped[1] - cropped[0]) / float(p_edges[-1] - p_edges[0])
 
 
+def _panel_scale(panel: dict, data: np.ndarray) -> tuple:
+    """Return ``(vmin, vmax, extend)`` of a section panel: its ±limit and the ends its data pass.
+
+    Every panel shows arrows where its data pass its limits: a ``limit`` panel at
+    ±limit, any other at the colorbar's default percentiles.
+    """
+    limit = panel.get("limit")
+    vmin, vmax = (-limit, limit) if limit is not None else (None, None)
+    bounds, _ = colorbars.colorbar_norm(data, vmin=vmin, vmax=vmax)
+    _, extend = colorbars.cut_norm(bounds, data)
+    return vmin, vmax, extend
+
+
 def draw_site_sections(
     panels: Sequence[dict],
     time: np.ndarray,
@@ -186,7 +189,8 @@ def draw_site_sections(
         ``cmap``, and optionally ``limit`` (draw symmetric about zero, ±limit),
         ``instruments`` (the pressures of the instruments measuring the
         variable, on ``(time, n)``) and ``isopycnals`` (bool: overlay
-        *isopycnals*).
+        *isopycnals*). Every panel's colorbar shows arrows at the ends its data
+        pass its limits.
     time, pressure : numpy.ndarray
         The sections' axes (the bins' centers).
     time_edges : numpy.ndarray
@@ -237,23 +241,25 @@ def draw_site_sections(
     axes = list(axes[:, 0])
     edges = (time_edges, p_edges)
     for i, (ax, panel) in enumerate(zip(axes, panels, strict=True)):
-        limit = panel.get("limit")
+        data = np.asarray(panel["data"]).T
+        vmin, vmax, extend = _panel_scale(panel, data)
         # The deployment names sit above the top panel: lift its title over them.
         lift = {"axes.titlepad": 16} if i == 0 and deployments else {}
         with plt.rc_context(lift):
             pcolormesh_panel(
                 fig,
                 ax,
-                np.asarray(panel["data"]).T,
+                data,
                 time,
                 pressure,
                 title=panel["title"],
                 units=panel.get("units", ""),
                 cmap=panel["cmap"],
-                vmin=-limit if limit is not None else None,
-                vmax=limit if limit is not None else None,
+                vmin=vmin,
+                vmax=vmax,
                 date_fmt=False,
                 edges=edges,
+                extend=extend,
             )
         if panel.get("isopycnals") and isopycnals:
             ends: dict[str, float] = {}
@@ -368,7 +374,10 @@ def draw_site_profiles(
     return fig
 
 
-#: Released names now in :mod:`.ts`: each still imports, warning, until 0.8.0.
+#: Released names that moved, each still importing with a warning until 0.8.0:
+#: ``draw_site_ts`` to :mod:`.ts`, ``symmetric_limit`` to :mod:`.helpers`.
 __getattr__ = _deprecated.moved_names(
-    __name__, {"draw_site_ts": lambda: ts.fig_ts_profiles}
+    __name__,
+    {"draw_site_ts": lambda: ts.fig_ts_profiles},
+    moved={"symmetric_limit": helpers},
 )

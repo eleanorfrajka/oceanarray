@@ -166,7 +166,7 @@ These names still work, with a ``DeprecationWarning``, until 0.8.0.
    * - ``oceanarray.plotters.primitives.nice_colorbar_bounds``
      - ``oceanarray.plotters.colorbars.nice_colorbar_bounds``
    * - ``oceanarray.plotters.primitives.nice_colorbar_ticks``
-     - ``oceanarray.plotters.colorbars.nice_colorbar_ticks``
+     - ``oceanarray.plotters.ticks.nice_ticks``
    * - ``oceanarray.plotters.primitives.unit_colorbar``
      - ``oceanarray.plotters.colorbars.unit_colorbar``
    * - ``oceanarray.config.parameters.COLORBAR_PLOW``
@@ -210,6 +210,13 @@ values. ``fig_ts_heatmap`` returns the figure alone and puts the bounds that
      - ``oceanarray.plotters.fig_ts_diagram``
    * - ``oceanarray.plotters.draw_grid_ts_diagram``
      - ``oceanarray.plotters.fig_ts_heatmap``
+
+``symmetric_limit`` moved to ``plotters.helpers``
+-------------------------------------------------
+
+``oceanarray.plotters.site.symmetric_limit`` (the shared ± colour limit of the
+velocity sections) is now ``oceanarray.plotters.helpers.symmetric_limit``. The old
+path still imports, with a ``DeprecationWarning``, until 0.8.0.
 
 Keywords that say what they carry
 ---------------------------------
