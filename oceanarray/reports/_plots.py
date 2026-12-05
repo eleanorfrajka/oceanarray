@@ -125,7 +125,7 @@ def _add_tilt(ds: xr.Dataset) -> xr.Dataset:
 
 def _draw_instrument_panels(  # noqa: C901
     ds: xr.Dataset,
-    instr_type: str,
+    instrument_type: str,
     show_qc: bool = True,
     title_suffix: str = "",
     panels: list | None = None,
@@ -140,7 +140,7 @@ def _draw_instrument_panels(  # noqa: C901
     ----------
     ds : xarray.Dataset
         The instrument's stage file, loaded.
-    instr_type : str
+    instrument_type : str
         The instrument type (for the default title).
     show_qc : bool, optional
         Mark flagged values: dots suspect, crosses bad, blue points interpolated.
@@ -304,7 +304,7 @@ def _draw_instrument_panels(  # noqa: C901
         if title is None:
             serial = ds.attrs.get("serial", "?")
             depth = nominal_depth_text(ds)
-            title = f"{instr_type.title()} {serial} · {depth}"
+            title = f"{instrument_type.title()} {serial} · {depth}"
         if title_suffix:
             title += f"  [{title_suffix}]"
         axs[0].set_title(title)
@@ -317,7 +317,7 @@ def _draw_instrument_panels(  # noqa: C901
 
 def _make_instrument_b64s(
     nc_path: Path | xr.Dataset,
-    instr_type: str,
+    instrument_type: str,
     show_qc: bool = True,
     *,
     title: str | None = None,
@@ -329,7 +329,7 @@ def _make_instrument_b64s(
     ----------
     nc_path : pathlib.Path or xarray.Dataset
         The instrument's stage file.
-    instr_type : str
+    instrument_type : str
         The instrument type.
     show_qc : bool, optional
         Mark flagged values.
@@ -357,7 +357,7 @@ def _make_instrument_b64s(
             b64 = render_b64(
                 lambda c=chunk: _draw_instrument_panels(
                     ds,
-                    instr_type,
+                    instrument_type,
                     show_qc=show_qc,
                     panels=c,
                     title=title,
@@ -375,7 +375,7 @@ def _make_instrument_b64s(
 
 def _make_windows_b64s(
     nc_path: Path | xr.Dataset,
-    instr_type: str,
+    instrument_type: str,
     hours: int = 6,
     show_qc: bool = True,
     vlines: list | None = None,
@@ -399,7 +399,7 @@ def _make_windows_b64s(
         b64 = render_b64(
             draw_windows,
             nc_path,
-            instr_type,
+            instrument_type,
             hours,
             show_qc,
             vlines,

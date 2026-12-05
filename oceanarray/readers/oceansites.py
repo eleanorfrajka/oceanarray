@@ -14,6 +14,7 @@ from oceanarray.config.parameters import ADCP_BIN_DIM
 from oceanarray.exceptions import ReaderError
 from oceanarray.history import append_history
 from oceanarray.originator_flags import vocabulary
+from oceanarray.paths import PathLike
 from oceanarray.physics import depth_from_pressure, pressure_from_depth
 from oceanarray.readers.adcp_geometry import (
     ORIGINATOR_BIN_PRESSURE_ATTRS,
@@ -279,7 +280,7 @@ def _add_bin_geometry(  # noqa: C901
     return out.isel({ADCP_BIN_DIM: np.flatnonzero(np.isfinite(rng))}).sortby("range")
 
 
-def read_oceansites(path: str | Path) -> xr.Dataset:  # noqa: C901
+def read_oceansites(path: PathLike) -> xr.Dataset:  # noqa: C901
     """Read a single-instrument OceanSITES netCDF time series onto a ``time`` dimension.
 
     ``<CODE>_QC`` (else a ``<CODE>_flag`` variable) becomes ``<name>_qc_originator``;

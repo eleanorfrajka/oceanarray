@@ -4,11 +4,11 @@ from __future__ import annotations
 
 import datetime
 from collections.abc import Mapping
-from os import PathLike
 from pathlib import Path
 from typing import Any
 
 from oceanarray import paths
+from oceanarray.paths import PathLike
 from oceanarray.plotters.helpers import nominal_depth_text
 
 #: Variables whose presence the summary lists, in this order.
@@ -24,7 +24,7 @@ _SUMMARY_VARS = (
 
 
 def summary(
-    mooring: str | PathLike | Mapping[str, Any],
+    mooring: PathLike | Mapping[str, Any],
     *,
     mooring_dir: PathLike | None = None,
 ) -> str:
@@ -100,7 +100,7 @@ def _format_instrument_line(
     stage_n: int,
     moor_dir: Path,
     name: str,
-    instr_type: str,
+    instrument_type: str,
     serial: str,
 ) -> str:
     """Return the summary line for one instrument's best stage file."""
@@ -120,7 +120,7 @@ def _format_instrument_line(
         else:
             interval = "? s"
     stage1 = paths.stage_file(
-        moor_dir, mooring_name=name, instrument=instr_type, serial=serial, stage=1
+        moor_dir, mooring_name=name, instrument=instrument_type, serial=serial, stage=1
     )
     try:
         if stage1.exists():

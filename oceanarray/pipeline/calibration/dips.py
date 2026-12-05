@@ -7,7 +7,6 @@ may come from different cruises; one dip is ordinary. caldip never pairs dips; t
 from __future__ import annotations
 
 from collections.abc import Mapping
-from os import PathLike
 from pathlib import Path
 from typing import Any
 
@@ -15,7 +14,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
-from oceanarray.paths import is_path_component
+from oceanarray.paths import PathLike, is_path_component
 from oceanarray.pipeline.calibration.caldip import CALDIP_SUFFIX, CaldipError
 
 #: The two ends of a deployment, as the YAML names them, and the role each dip plays.
@@ -25,8 +24,8 @@ DIP_ENDS: dict[str, str] = {"deployment": "pre", "recovery": "post"}
 def caldip_root(
     block: Mapping[str, Any],
     *,
-    caldip_dir: str | PathLike | None = None,
-    yaml_dir: str | PathLike | None = None,
+    caldip_dir: PathLike | None = None,
+    yaml_dir: PathLike | None = None,
 ) -> Path | None:
     """Return the caldip output root: *caldip_dir* if given, else the block's ``root`` (relative to *yaml_dir*).
 
@@ -55,7 +54,7 @@ def caldip_root(
     return root
 
 
-def caldip_file(root: str | PathLike, cruise: str, cast: str) -> Path | None:
+def caldip_file(root: PathLike, cruise: str, cast: str) -> Path | None:
     """Return the ``{cast}_caldip.nc`` for one dip beneath a caldip root, or ``None``.
 
     Looked for at ``<root>/<cruise>/`` first, then anywhere beneath with ``cruise`` in the path.
@@ -99,8 +98,8 @@ def caldip_file(root: str | PathLike, cruise: str, cast: str) -> Path | None:
 def caldip_ends(
     block: Mapping[str, Any],
     *,
-    caldip_dir: str | PathLike | None = None,
-    yaml_dir: str | PathLike | None = None,
+    caldip_dir: PathLike | None = None,
+    yaml_dir: PathLike | None = None,
 ) -> dict[str, Path | None]:
     """Return ``{end: path or None}`` for each end the ``caldip:`` block names.
 

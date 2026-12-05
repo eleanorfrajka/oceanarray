@@ -14,6 +14,8 @@ from pathlib import Path
 
 from packaging.version import InvalidVersion, Version
 
+from oceanarray.paths import PathLike
+
 VERSION_ATTR = "oceanarray_version"
 
 #: The separate commit attribute development builds wrote before 0.6.1; the writer drops it, since
@@ -125,7 +127,7 @@ def requires_version(
     return version.is_devrelease or version >= Version(minimum)
 
 
-def sha256(path: str | Path) -> str:
+def sha256(path: PathLike) -> str:
     """Return the SHA-256 of a file, as hex.
 
     Parameters

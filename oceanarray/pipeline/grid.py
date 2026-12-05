@@ -13,6 +13,7 @@ from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
 from oceanarray.originator_flags import MAPPED_SUFFIX
+from oceanarray.paths import PathLike
 from oceanarray.physics import speed_direction
 from oceanarray.pipeline import _attribution as attribution
 from oceanarray.pipeline import masking
@@ -476,7 +477,7 @@ def _warn_other_settings(ds: xr.Dataset, used: Mapping[str, object]) -> None:
 
 
 def grid_site(
-    stackcat: str | Path,
+    stackcat: PathLike,
     *,
     pmin: float | None = None,
     pmax: float | None = None,

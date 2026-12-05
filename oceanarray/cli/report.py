@@ -73,7 +73,7 @@ def _report_array(
     args: argparse.Namespace,
     proc_root: Path | None,
     report_dir: str | None,
-    outdir: str | None,
+    out_dir: str | None,
 ) -> int:
     """Build the array index of ``--array``; 1 after an error."""
     from ..exceptions import OceanarrayError
@@ -85,7 +85,7 @@ def _report_array(
             "--pdf is not supported in --array mode; the array index is "
             "HTML-only. Run 'report MOORING --pdf' per mooring instead.",
         )
-    if outdir:
+    if out_dir:
         logger.status(
             "error",
             "-o/--output-dir is ignored in --array mode; the array index "
@@ -112,7 +112,7 @@ def _report_pages(
     moor_dir: Path,
     raw_dir: Path | None,
     report_dir: str | None,
-    outdir: str | None,
+    out_dir: str | None,
     pages: tuple[bool, bool, bool],
 ) -> Path | None:
     """Build the mooring's pages; the summary page, or None after an error."""
@@ -128,7 +128,7 @@ def _report_pages(
             "report",
             raw_dir=raw_dir,
             report_dir=report_dir,
-            mooring_report_dir=outdir or (None if report_dir else folder / "report"),
+            mooring_report_dir=out_dir or (None if report_dir else folder / "report"),
         )
         page = report(
             mooring_path,
@@ -148,7 +148,7 @@ def _report_pages(
                 moor_dir,
                 "report",
                 report_dir=report_dir,
-                mooring_report_dir=outdir or (None if report_dir else folder),
+                mooring_report_dir=out_dir or (None if report_dir else folder),
             )
             recovery_table(mooring_path, table_paths, force=args.force)
     except OceanarrayError as e:
@@ -179,7 +179,7 @@ def _report_pdf(args: argparse.Namespace, moor_dir: Path, page: Path) -> int:
 def _report_dry_run(
     args: argparse.Namespace,
     moor_dir: Path,
-    outdir: str | None,
+    out_dir: str | None,
     report_dir: str | None,
     do_instruments: bool,
     do_stack: bool,
@@ -197,14 +197,14 @@ def _report_dry_run(
     cli_paths = getattr(args, "cli_paths", None)
     try:
         name, _ = _resolve_name_and_dir(moor_dir, None)
-        if outdir is None and cli_paths is not None:
-            outdir = cli_paths.report_mooring_dir(name)
+        if out_dir is None and cli_paths is not None:
+            out_dir = cli_paths.report_mooring_dir(name)
     except OceanarrayError as e:
         logger.status("error", str(e))
         return 1
     where = report_paths(
         moor_dir,
-        out_dir=outdir,
+        out_dir=out_dir,
         report_dir=report_dir,
         pdf_dir=getattr(args, "pdf_dir", None),
     )
@@ -216,7 +216,7 @@ def _report_dry_run(
     if do_instruments:
         _print_instrument_pages(args, moor_dir, name, where["instrument_dir"])
     if getattr(args, "cruise_table", False):
-        table = _recovery_path(name, _folder(moor_dir), outdir, report_dir)
+        table = _recovery_path(name, _folder(moor_dir), out_dir, report_dir)
         print(f"Recovery: {table}  ({_state(table)})")
     if want_pdf:
         print(f"PDF:      {where['pdf']}  (combined from the HTML pages above)")

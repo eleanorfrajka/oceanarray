@@ -14,7 +14,7 @@ from oceanarray import paths
 from oceanarray.cli._deprecate import DeprecatedAlias
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import OceanarrayError
-from oceanarray.paths import Paths
+from oceanarray.paths import PathLike, Paths
 from oceanarray.pipeline import resolve_stage
 
 log = logging.getLogger(__name__)
@@ -188,7 +188,7 @@ def _mooring_location(args: argparse.Namespace) -> Path:
 
 
 def _mooring_path_and_paths(
-    location: Path, command: str, **dirs: Path | str | None
+    location: Path, command: str, **dirs: PathLike | None
 ) -> tuple[Path, Paths]:
     """Return the mooring YAML at *location* and the Paths of the command's folder flags."""
     from oceanarray import mooring as _mooring
@@ -205,7 +205,7 @@ def _mooring_path_and_paths(
 
 
 def _verb_inputs(
-    args: argparse.Namespace, location: Path, command: str, **dirs: Path | str | None
+    args: argparse.Namespace, location: Path, command: str, **dirs: PathLike | None
 ) -> tuple[Path, Paths]:
     """Return the mooring YAML and the Paths a verb runs with."""
     cli_paths = getattr(args, "cli_paths", None)

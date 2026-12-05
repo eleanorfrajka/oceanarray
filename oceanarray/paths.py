@@ -5,6 +5,7 @@ Folder resolution (:class:`Paths`, from ``paths.yaml``), stage filenames and fil
 
 import dataclasses
 import logging
+import os
 import re
 from collections.abc import Mapping
 from pathlib import Path
@@ -18,7 +19,9 @@ from oceanarray.exceptions import MooringError, OceanarrayError
 
 log = logging.getLogger(__name__)
 
-_PathLike = str | Path
+#: A path given to a function: a ``str`` or an :class:`os.PathLike` such as
+#: :class:`pathlib.Path`. A path a function returns is a :class:`pathlib.Path`.
+PathLike = str | os.PathLike[str]
 
 #: Base URL of the hosted documentation, used in user-facing upgrade messages.
 DOCS_URL = "https://ocean-uhh.github.io/oceanarray/"
@@ -45,7 +48,7 @@ _MOORING_YAML_SUFFIX = ".mooring.yaml"
 _YAML_IN_PROC_DIR = "a mooring YAML inside proc_dir/<mooring_name>/"
 
 
-def _as_path(value: _PathLike | None) -> Path | None:
+def _as_path(value: PathLike | None) -> Path | None:
     """Return *value* as a Path with ``~`` expanded, or None."""
     return None if value is None else Path(value).expanduser()
 
@@ -134,7 +137,7 @@ class Paths:
         object.__setattr__(self, "sources", MappingProxyType(sources))
 
     @classmethod
-    def standard(cls, root: _PathLike) -> "Paths":
+    def standard(cls, root: PathLike) -> "Paths":
         """Return *root*'s ``yamls``, ``raw``, ``proc``, ``reports``, ``exports``; no caldip_dir.
 
         Parameters
@@ -153,7 +156,7 @@ class Paths:
         return cls(**dirs, sources=dict.fromkeys(dirs, "standard"))
 
     @classmethod
-    def from_file(cls, path: _PathLike) -> "Paths":  # noqa: C901
+    def from_file(cls, path: PathLike) -> "Paths":  # noqa: C901
         """Read a paths file (``paths.yaml``).
 
         Keys are :data:`PATHS_FIELDS`, each a folder, plus an optional ``moorings:`` section of
@@ -233,13 +236,13 @@ class Paths:
     def from_mooring_dir(
         cls,
         mooring_name: str,
-        mooring_dir: _PathLike,
+        mooring_dir: PathLike,
         *,
-        raw_dir: _PathLike | None = None,
-        caldip_dir: _PathLike | None = None,
-        report_dir: _PathLike | None = None,
-        export_dir: _PathLike | None = None,
-        mooring_report_dir: _PathLike | None = None,
+        raw_dir: PathLike | None = None,
+        caldip_dir: PathLike | None = None,
+        report_dir: PathLike | None = None,
+        export_dir: PathLike | None = None,
+        mooring_report_dir: PathLike | None = None,
     ) -> "Paths":
         """Return the Paths the verbs' old folder keywords meant, for one mooring's folder.
 
@@ -255,7 +258,7 @@ class Paths:
         mooring_report_dir : str or Path, optional
             The mooring's exact report folder.
         """
-        exact: dict[str, _PathLike] = {"proc_dir": mooring_dir}
+        exact: dict[str, PathLike] = {"proc_dir": mooring_dir}
         if raw_dir is not None:
             folder = Path(mooring_dir)
             # A folder given as "." or ".." is named by the folder it stands for.
@@ -272,7 +275,7 @@ class Paths:
             export_dir=export_dir,
         ).with_mooring(mooring_name, **exact)
 
-    def with_mooring(self, mooring_name: str, **fields: _PathLike) -> "Paths":
+    def with_mooring(self, mooring_name: str, **fields: PathLike) -> "Paths":
         """Return a copy with exact folders for one mooring, added to any it has.
 
         Parameters
@@ -416,7 +419,7 @@ class Paths:
         return self._folder("report_dir", mooring_name)
 
 
-def mooring_proc_dir(proc_root: _PathLike, mooring: str) -> Path:
+def mooring_proc_dir(proc_root: PathLike, mooring: str) -> Path:
     """Deprecated alias of :meth:`Paths.mooring_dir`; removed in 0.8.0.
 
     Parameters
@@ -430,11 +433,11 @@ def mooring_proc_dir(proc_root: _PathLike, mooring: str) -> Path:
 
 def resolve_report_dir(
     mooring: str,
-    outdir: _PathLike | None,
-    report_dir: _PathLike | None,
-    proc_root: _PathLike | None = None,
+    outdir: PathLike | None,
+    report_dir: PathLike | None,
+    proc_root: PathLike | None = None,
     *,
-    mooring_dir: _PathLike | None = None,
+    mooring_dir: PathLike | None = None,
 ) -> Path:
     """Deprecated; use :meth:`Paths.report_mooring_dir`; removed in 0.8.0.
 
@@ -457,8 +460,8 @@ def resolve_report_dir(
 
 def resolve_pdf_path(
     mooring: str,
-    pdf_dir: _PathLike | None,
-    report_html_dir: _PathLike,
+    pdf_dir: PathLike | None,
+    report_html_dir: PathLike,
 ) -> Path:
     """Deprecated; the PDF is ``<mooring>_report.pdf`` in :meth:`Paths.report_mooring_dir`; removed in 0.8.0.
 
@@ -471,7 +474,7 @@ def resolve_pdf_path(
     return Path(pdf_dir or report_html_dir) / f"{mooring}_report.pdf"
 
 
-def raw_mooring_dir(raw_root: _PathLike, mooring: str) -> Path:
+def raw_mooring_dir(raw_root: PathLike, mooring: str) -> Path:
     """Deprecated alias of :meth:`Paths.raw_mooring_dir`; removed in 0.8.0.
 
     Parameters
@@ -557,7 +560,7 @@ PRODUCTS: frozenset[str] = frozenset({"stack", "grid", "stackcat", "gridcat"})
     name="mooring_name",
 )
 def stage_file(
-    mooring_dir: _PathLike,
+    mooring_dir: PathLike,
     *,
     mooring_name: str,
     instrument: str,
@@ -590,7 +593,7 @@ def stage_file(
     return Path(mooring_dir) / instrument / file_name
 
 
-def stale_file(path: _PathLike) -> Path:
+def stale_file(path: PathLike) -> Path:
     """Return where a product that no longer matches its stage files is kept.
 
     ``<name>_stack.nc`` becomes ``<name>_stack.stale.nc``; the stack and grid
@@ -613,7 +616,7 @@ def stale_file(path: _PathLike) -> Path:
 @_deprecated.keyword_only(
     "oceanarray.paths.product_file", ("mooring_name", "product"), name="mooring_name"
 )
-def product_file(mooring_dir: _PathLike, *, mooring_name: str, product: str) -> Path:
+def product_file(mooring_dir: PathLike, *, mooring_name: str, product: str) -> Path:
     """Return a mooring product's path, ``<mooring_dir>/<mooring_name>_<product>.nc``.
 
     Parameters
@@ -642,10 +645,10 @@ def product_file(mooring_dir: _PathLike, *, mooring_name: str, product: str) -> 
 
 
 def require_current_layout(
-    proc_dir: _PathLike | None = None,
+    proc_dir: PathLike | None = None,
     mooring_name: str | None = None,
     *,
-    proc_root: _PathLike | None = None,
+    proc_root: PathLike | None = None,
     mooring: str | None = None,
 ) -> None:
     """Raise when only the removed ``basedir`` layout holds the mooring, naming the folder to use.

@@ -16,6 +16,7 @@ from typing import Any
 import numpy as np
 
 from oceanarray import paths
+from oceanarray.paths import PathLike
 
 from ._vendored.page_model import Panel
 
@@ -261,17 +262,17 @@ def _resolve_clock(entry: dict[str, Any]) -> dict[str, Any]:
     }
 
 
-def _check_readable(file_path: Path, file_type: str) -> tuple[bool, str]:  # noqa: C901
+def _check_readable(path: Path, file_type: str) -> tuple[bool, str]:  # noqa: C901
     """Quick format sanity check — reads a few bytes/lines, not the full file."""
-    if not file_path.exists():
+    if not path.exists():
         return False, "file missing"
     try:
-        size = file_path.stat().st_size
+        size = path.stat().st_size
         if size == 0:
             return False, "empty file"
 
         if file_type in ("sbe-cnv", "sbe-ascii"):
-            with file_path.open(errors="ignore") as f:
+            with path.open(errors="ignore") as f:
                 head = f.read(800)
             if any(
                 line.lstrip().startswith(("*", "#")) for line in head.splitlines()[:5]
@@ -280,22 +281,22 @@ def _check_readable(file_path: Path, file_type: str) -> tuple[bool, str]:  # noq
             return False, "no SeaBird header markers"
 
         if file_type in ("nortek-ascii", "nortek-raw"):
-            hdr = file_path.with_suffix(".hdr")
+            hdr = path.with_suffix(".hdr")
             if not hdr.exists():
-                candidates = list(file_path.parent.glob(file_path.stem + "*.hdr"))
+                candidates = list(path.parent.glob(path.stem + "*.hdr"))
                 if not candidates:
                     return True, "ok (no .hdr found; may fail)"
             return True, "ok"
 
         if file_type == "nortek-csv-oa":
-            with file_path.open(errors="ignore") as f:
+            with path.open(errors="ignore") as f:
                 first = f.readline()
             if ";" in first:
                 return True, "ok"
             return False, "expected semicolon delimiter"
 
         if file_type in ("rbr-rsk", "rbr-dat"):
-            with file_path.open("rb") as f:
+            with path.open("rb") as f:
                 magic = f.read(16)
             if magic[:6] == b"SQLite":
                 return True, "ok"
@@ -334,8 +335,8 @@ def _resolve_diagram_pdf(proc_dir: Path, mooring_name: str) -> Path | None:
 
 def _pages_dir(
     mooring_name: str,
-    out_dir: str | Path | None,
-    report_dir: str | Path | None,
+    out_dir: PathLike | None,
+    report_dir: PathLike | None,
     mooring_dir: Path,
 ) -> Path:
     """Return a mooring's report folder: *out_dir*, else ``report_dir/<mooring_name>``, else ``<mooring_dir>/report``."""
@@ -403,13 +404,13 @@ def _build_history_tables(
 
 # Fixed 5 primary variables always shown in the instrument summary table
 def _stage_files(
-    proc_dir: Path, instr_type: str, mooring: str, serial: str
+    proc_dir: Path, instrument_type: str, mooring: str, serial: str
 ) -> dict[str, bool]:
     return {
         f"stage{n}": paths.stage_file(
             proc_dir,
             mooring_name=mooring,
-            instrument=instr_type,
+            instrument=instrument_type,
             serial=serial,
             stage=n,
         ).exists()
@@ -451,10 +452,10 @@ _STAGE_WORDS: dict[str, str] = {
 
 
 def _stage_file_details(
-    proc_dir: Path, instr_type: str, mooring: str, serial: str
+    proc_dir: Path, instrument_type: str, mooring: str, serial: str
 ) -> list:
     """Return per-stage file info dicts for template rendering."""
-    base = proc_dir / instr_type / f"{mooring}_{serial}"
+    base = proc_dir / instrument_type / f"{mooring}_{serial}"
     rows = []
     for stage in ("stage1", "stage2", "stage3"):
         p = Path(str(base) + f"_{stage}.nc")

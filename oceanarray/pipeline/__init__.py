@@ -10,13 +10,12 @@ import logging
 import warnings
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import dataclass, field
-from os import PathLike
 from pathlib import Path
 from typing import Any, Literal
 
 from oceanarray import _deprecated
 from oceanarray.exceptions import MooringError, OceanarrayError, ValidationIssue
-from oceanarray.paths import Paths
+from oceanarray.paths import PathLike, Paths
 
 __all__ = [
     "Stage",
@@ -296,7 +295,7 @@ def _is_legacy_stage(value: Any) -> bool:
 
 
 def process(
-    mooring_path: str | PathLike | None = None,
+    mooring_path: PathLike | None = None,
     paths: Paths | None = None,
     *,
     stages: int | str | Iterable[int] = (1, 2, 3),
@@ -304,7 +303,7 @@ def process(
     force: bool = False,
     keep_going: bool | None = None,
     stage: Any = _UNSET,
-    mooring: str | PathLike | Mapping[str, Any] | None = None,
+    mooring: PathLike | Mapping[str, Any] | None = None,
     mooring_dir: PathLike | None = None,
     raw_dir: PathLike | None = None,
     caldip_dir: PathLike | None = None,
@@ -436,7 +435,7 @@ class _Outcome:
 
 
 def resolve_mooring(
-    mooring: str | PathLike | Mapping[str, Any],
+    mooring: PathLike | Mapping[str, Any],
     mooring_dir: PathLike | None,
     caller: str = "resolve_mooring",
 ) -> tuple[dict, Path]:
@@ -495,7 +494,7 @@ def resolve_mooring(
 
 def resolve_verb_call(  # noqa: C901
     verb: str,
-    mooring_path: str | PathLike | Mapping[str, Any],
+    mooring_path: PathLike | Mapping[str, Any],
     paths: Paths | None,
     old: Mapping[str, PathLike | None],
     to_paths: Callable[[str, Path], Paths] | None = None,

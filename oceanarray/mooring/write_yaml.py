@@ -2,11 +2,11 @@
 
 import logging
 from collections.abc import Iterable, Mapping
-from os import PathLike
 from pathlib import Path
 
 from oceanarray import _deprecated
 from oceanarray.mooring.check_yaml import _check_data
+from oceanarray.paths import PathLike
 
 logger = logging.getLogger(__name__)
 
@@ -175,7 +175,7 @@ def _format_optional_blocks() -> str:
 
 def save(
     mooring_dict: Mapping | None = None,
-    path: str | PathLike | None = None,
+    path: PathLike | None = None,
     *,
     mooring: Mapping | None = None,
     overwrite: bool = False,

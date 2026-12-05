@@ -4,9 +4,9 @@ Also the lenient reader used where a file must be read without being checked.
 """
 
 import math
+import os
 import re
 from collections.abc import Mapping
-from os import PathLike
 from pathlib import Path
 
 import pandas as pd
@@ -25,7 +25,7 @@ from oceanarray.mooring.yaml_keys import (
     KNOWN_KEYS,
     SOURCE_FIELDS,
 )
-from oceanarray.paths import is_path_component
+from oceanarray.paths import PathLike, is_path_component
 
 #: The keys each optional settings block may hold, and whether the value must be
 #: an integer (True), any non-negative number (False), one of a few words (a
@@ -41,7 +41,7 @@ _SETTINGS_KEYS: dict[str, dict[str, bool | tuple[str, ...] | None]] = {
 }
 
 
-def _parse(source: str | PathLike | Mapping) -> dict | None:
+def _parse(source: PathLike | Mapping) -> dict | None:
     """Parse a config leniently to a mapping, or None if it cannot be read as one."""
     if isinstance(source, Mapping):
         return dict(source)
@@ -65,10 +65,10 @@ def _resolve_relative_paths(data: object, path: Path) -> None:
 
 
 def check(
-    mooring_path: str | PathLike | Mapping | None = None,
+    mooring_path: PathLike | Mapping | None = None,
     *,
     dir_name: str | None = None,
-    mooring: str | PathLike | Mapping | None = None,
+    mooring: PathLike | Mapping | None = None,
 ) -> list[ValidationIssue]:
     """Validate a mooring YAML without raising.
 
@@ -525,7 +525,7 @@ def _check_catalog(data: Mapping) -> list[ValidationIssue]:
     path = data.get(catalog.KEY)
     if path is None:
         return []
-    if not isinstance(path, (str, PathLike)):
+    if not isinstance(path, (str, os.PathLike)):
         return [ValidationIssue("ERROR", f"sensor_catalog: {path!r} is not a path")]
     if not Path(path).is_absolute():
         # A mooring YAML given as a dict: the path is relative to the mooring
@@ -716,9 +716,9 @@ def _check_spectrum_markers(data: Mapping) -> list[ValidationIssue]:
 
 
 def serial_collision_errors(
-    mooring: str | PathLike | Mapping | None = None,
+    mooring: PathLike | Mapping | None = None,
     *,
-    mooring_config: str | PathLike | Mapping | None = None,
+    mooring_config: PathLike | Mapping | None = None,
 ) -> list[str]:
     """Return the serial-collision ERROR messages for a mooring YAML, or ``[]``.
 

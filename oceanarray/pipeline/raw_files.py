@@ -14,7 +14,7 @@ import xarray as xr
 
 from oceanarray import _deprecated, paths, readers
 from oceanarray.exceptions import MooringError
-from oceanarray.paths import safe_serial
+from oceanarray.paths import PathLike, safe_serial
 from oceanarray.readers import sbe
 from oceanarray.readers.nortek import (
     _parse_nortek_pressure_cal,
@@ -236,7 +236,7 @@ def guess_instrument_filename(  # noqa: C901
 def resolve_raw_file(  # noqa: C901
     entry: dict[str, Any],
     mooring_dict: dict[str, Any] | None = None,
-    raw_dir: str | Path | None = None,
+    raw_dir: PathLike | None = None,
     *,
     mooring: dict[str, Any] | None = None,
     folder: str | None = None,
@@ -440,7 +440,7 @@ def _format_date_iso(raw: str, formats: tuple[str, ...]) -> str:
 
 
 def _add_sensor_var(
-    dataset: xr.Dataset,
+    ds: xr.Dataset,
     sensor: str,
     instr_serial: str,
     sensor_serial: str,
@@ -451,7 +451,7 @@ def _add_sensor_var(
     import numpy as np
 
     suffix, sensor_type, model = _SBE_SENSORS[sensor]
-    dataset[f"SENSOR_{suffix}_{instr_serial}"] = xr.Variable(
+    ds[f"SENSOR_{suffix}_{instr_serial}"] = xr.Variable(
         (),
         np.array(b"", dtype="|S1"),
         attrs={
@@ -468,15 +468,15 @@ def _add_sensor_var(
 
 
 def _add_sbe_ascii_sensor_vars(  # noqa: C901
-    dataset: xr.Dataset, file_path: Path, instrument_config: dict[str, Any]
+    ds: xr.Dataset, path: Path, instrument_config: dict[str, Any]
 ) -> xr.Dataset:
     """Parse calibration coefficients from an SBE ASCII header and add SENSOR_* vars."""
     # seasenselib's sbe-ascii reader discards the "* TA0 = ..." header lines, so
     # re-read the raw file to populate the report calibration table.
     try:
-        text = file_path.read_text(errors="ignore")
+        text = path.read_text(errors="ignore")
     except OSError:
-        return dataset
+        return ds
 
     instr_serial = safe_serial(instrument_config.get("serial", ""))
     # The start of a new calibration section or an end-of-header marker.
@@ -520,36 +520,36 @@ def _add_sbe_ascii_sensor_vars(  # noqa: C901
         coefficients = _block(start_pat)
         if coefficients:
             _add_sensor_var(
-                dataset,
+                ds,
                 sensor,
                 instr_serial,
                 sensor_serial,
                 _date(date_pat),
                 coefficients,
             )
-    return dataset
+    return ds
 
 
 def _add_sbe_hex_sensor_vars(
-    dataset: xr.Dataset, file_path: Path, instrument_config: dict[str, Any]
+    ds: xr.Dataset, path: Path, instrument_config: dict[str, Any]
 ) -> xr.Dataset:
     """Parse calibration coefficients from an SBE hex header and add SENSOR_* vars."""
     try:
         from seasenselib.readers.sbe_hex_reader import parse_hex_header_sensors
 
-        sensor_info = parse_hex_header_sensors(file_path)
+        sensor_info = parse_hex_header_sensors(path)
     except (ImportError, OSError, KeyError, ValueError) as e:
         # Stage 1 goes on without the SENSOR_* records.
         log.warning(
             "%s: calibration coefficients not read from the hex header (%s)",
-            file_path.name,
+            path.name,
             e,
         )
-        return dataset
+        return ds
 
     cal_coeffs = sensor_info.get("calibration_coefficients", {})
     if not cal_coeffs:
-        return dataset
+        return ds
 
     instr_serial = safe_serial(instrument_config.get("serial", ""))
     for sensor in _SBE_SENSORS:
@@ -557,7 +557,7 @@ def _add_sbe_hex_sensor_vars(
             continue
         coeffs = cal_coeffs[sensor]["coefficients"]
         _add_sensor_var(
-            dataset,
+            ds,
             sensor,
             instr_serial,
             coeffs.get("serialnum", instr_serial),
@@ -568,4 +568,4 @@ def _add_sbe_hex_sensor_vars(
                 if k not in ("serialnum", "caldate")
             ),
         )
-    return dataset
+    return ds

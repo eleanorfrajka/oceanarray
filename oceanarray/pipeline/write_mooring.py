@@ -11,13 +11,14 @@ import xarray as xr
 
 from oceanarray import paths
 from oceanarray.exceptions import MooringError
+from oceanarray.paths import PathLike
 from oceanarray.pipeline._stage import STAGE_ATTR
 from oceanarray.writers import write
 
 
 def write_mooring(
     datasets: Mapping[str, xr.Dataset],
-    mooring_dir: Path | str,
+    mooring_dir: PathLike,
     *,
     overwrite: bool = False,
 ) -> list[Path]:

@@ -123,41 +123,39 @@ def detect_deployment_window(
 
 
 def _nonnull_time_bounds(  # noqa: C901
-    dataset: xr.Dataset,
+    ds: xr.Dataset,
 ) -> tuple[np.datetime64, np.datetime64]:
     """Return the first and last non-null times of the highest-priority variable."""
     # Times are in whatever clock the dataset carries: for stage-1 input, the raw
     # (uncorrected) instrument clock.
-    time = dataset["time"].values
+    time = ds["time"].values
     n = len(time)
 
     # Choose the representative variable using the priority hierarchy
     var: str | None = None
-    if "pressure" in dataset.data_vars and dataset["pressure"].dims == ("time",):
+    if "pressure" in ds.data_vars and ds["pressure"].dims == ("time",):
         var = "pressure"
-    elif "temperature" in dataset.data_vars and dataset["temperature"].dims == (
-        "time",
-    ):
+    elif "temperature" in ds.data_vars and ds["temperature"].dims == ("time",):
         var = "temperature"
 
     if var is None:
-        for v in dataset.data_vars:
-            if dataset[v].dims == ("time",) and any(
+        for v in ds.data_vars:
+            if ds[v].dims == ("time",) and any(
                 k in v for k in ("velocity", "turbidity")
             ):
                 var = v
                 break
 
     if var is None:
-        for v in dataset.data_vars:
-            if dataset[v].dims == ("time",):
+        for v in ds.data_vars:
+            if ds[v].dims == ("time",):
                 var = v
                 break
 
     if var is None:
         return time[0], time[-1]
 
-    vals = np.asarray(dataset[var].values, dtype=float)
+    vals = np.asarray(ds[var].values, dtype=float)
     finite_mask = np.isfinite(vals)
     if not finite_mask.any():
         return time[0], time[-1]
@@ -178,24 +176,24 @@ def _parse_yaml_time(data: dict[str, Any], key: str) -> np.datetime64:
         raise MooringError(f"{key}={val!r} is not a valid timestamp: {e}") from e
 
 
-def _preserve_time_orig(dataset: xr.Dataset) -> xr.Dataset:
+def _preserve_time_orig(ds: xr.Dataset) -> xr.Dataset:
     """Save original (uncorrected) time as time_orig before any clock corrections."""
-    if "time_orig" not in dataset.coords:
-        dataset = dataset.assign_coords(time_orig=dataset["time"])
-        dataset["time_orig"].attrs = {
+    if "time_orig" not in ds.coords:
+        ds = ds.assign_coords(time_orig=ds["time"])
+        ds["time_orig"].attrs = {
             "long_name": "original instrument time before clock correction",
             "standard_name": "time",
         }
-    return dataset
+    return ds
 
 
-def _apply_clock_offset(dataset: xr.Dataset, clock_offset: float) -> xr.Dataset:
+def _apply_clock_offset(ds: xr.Dataset, clock_offset: float) -> xr.Dataset:
     """Apply a constant clock offset (seconds added to instrument time)."""
     if clock_offset == 0:
-        return dataset
+        return ds
 
     log.debug("Applying clock offset: %+.1f s", clock_offset)
-    result = dataset.copy()
+    result = ds.copy()
     result["clock_offset"] = clock_offset
     result["clock_offset"].attrs = {
         "units": "s",
@@ -212,7 +210,7 @@ def _apply_clock_offset(dataset: xr.Dataset, clock_offset: float) -> xr.Dataset:
 
 
 def _apply_clock_drift(
-    dataset: xr.Dataset,
+    ds: xr.Dataset,
     clock_drift_seconds: float,
     deploy_time: np.datetime64,
     recover_time: np.datetime64,
@@ -220,16 +218,16 @@ def _apply_clock_drift(
 ) -> xr.Dataset:
     """Apply a linear clock-drift ramp (0 at deployment → *clock_drift_seconds* at recovery)."""
     if clock_drift_seconds == 0:
-        return dataset
+        return ds
 
     log.debug("Applying clock drift: %+.1f s over deployment", clock_drift_seconds)
 
     total_duration_s = (recover_time - deploy_time) / np.timedelta64(1, "s")
     if total_duration_s <= 0:
         log.warning("deploy_time >= recover_time; skipping clock drift ramp")
-        return dataset
+        return ds
     time_since_deploy_s = np.clip(
-        (dataset["time"].values - deploy_time) / np.timedelta64(1, "s"),
+        (ds["time"].values - deploy_time) / np.timedelta64(1, "s"),
         0.0,
         total_duration_s,
     )
@@ -237,13 +235,13 @@ def _apply_clock_drift(
         clock_drift_seconds * time_since_deploy_s / total_duration_s * 1e9
     ).astype("int64")
 
-    result = dataset.copy()
+    result = ds.copy()
     result["clock_drift_seconds"] = clock_drift_seconds
     result["clock_drift_seconds"].attrs = {
         "units": "s",
         "long_name": "total linear clock drift applied",
     }
-    corrected_times = dataset["time"].values + correction_ns.astype("timedelta64[ns]")
+    corrected_times = ds["time"].values + correction_ns.astype("timedelta64[ns]")
     result = result.assign_coords(time=corrected_times)
     append_history(
         result, history_note or f"clock_drift={clock_drift_seconds:+.1f}s applied"
@@ -311,17 +309,17 @@ def _warn_missing_deployment_window(
 
 
 def _trim_to_deployment_window(
-    dataset: xr.Dataset,
+    ds: xr.Dataset,
     deploy_time: np.datetime64,
     recover_time: np.datetime64,
 ) -> xr.Dataset:
     """Trim to the deployment window, pre-filtering stray (clock-wrap) records first."""
-    original_size = len(dataset.time)
+    original_size = len(ds.time)
 
     # The pre-filter is a boolean mask, safe on a non-monotonic index; the slices
     # below need a monotonic time index.
     _one_month = np.timedelta64(31, "D")
-    t_vals = dataset.time.values
+    t_vals = ds.time.values
     mask = np.ones(len(t_vals), dtype=bool)
     if np.isfinite(deploy_time):
         early_cutoff = deploy_time - _one_month
@@ -348,21 +346,21 @@ def _trim_to_deployment_window(
             )
             mask &= t_vals <= late_cutoff
     if not mask.all():
-        dataset = dataset.isel(time=np.where(mask)[0])
+        ds = ds.isel(time=np.where(mask)[0])
 
     if np.isfinite(deploy_time):
         log.debug("Trimming start to deployment time: %s", format_time(deploy_time))
-        dataset = dataset.sel(time=slice(deploy_time, None))
+        ds = ds.sel(time=slice(deploy_time, None))
 
     if np.isfinite(recover_time):
         log.debug("Trimming end to recovery time: %s", format_time(recover_time))
-        dataset = dataset.sel(time=slice(None, recover_time))
+        ds = ds.sel(time=slice(None, recover_time))
 
-    final_size = len(dataset.time)
+    final_size = len(ds.time)
     log.debug("Trimmed from %d to %d records", original_size, final_size)
     if final_size == 0:
         log.warning("No data remains after trimming!")
-    return dataset
+    return ds
 
 
 def _gap_text(seconds: float) -> str:
@@ -412,48 +410,44 @@ def _warn_short_record(
 
 
 def _add_missing_metadata(
-    dataset: xr.Dataset, instrument_config: dict[str, Any]
+    ds: xr.Dataset, instrument_config: dict[str, Any]
 ) -> xr.Dataset:
     """Add the identity scalars and ``instrument`` a stage-1 file lacks, from the YAML entry."""
     # read_mooring stamps the identity attributes; the report and stack also expect
     # these scalar variables.
-    identity = _stage.identity_variables(
-        instrument_config, dataset.attrs.get("waterdepth")
-    )
+    identity = _stage.identity_variables(instrument_config, ds.attrs.get("waterdepth"))
     # Stage-1 files before 0.6.1 hold these as InstrDepth and serial_number.
-    dataset = dataset.drop_vars(list(_stage.OLD_IDENTITY_NAMES), errors="ignore")
-    dataset = dataset.assign(
-        {k: v for k, v in identity.items() if k not in dataset.variables}
-    )
+    ds = ds.drop_vars(list(_stage.OLD_IDENTITY_NAMES), errors="ignore")
+    ds = ds.assign({k: v for k, v in identity.items() if k not in ds.variables})
     instrument = instrument_config.get("instrument")
-    if "instrument" not in dataset.variables and instrument is not None:
-        dataset["instrument"] = instrument
-    return dataset
+    if "instrument" not in ds.variables and instrument is not None:
+        ds["instrument"] = instrument
+    return ds
 
 
-def _drop_redundant_sbe_vars(dataset: xr.Dataset) -> xr.Dataset:
+def _drop_redundant_sbe_vars(ds: xr.Dataset) -> xr.Dataset:
     """Drop redundant SeaBird CNV columns (timeS/timeQ; flag when all-zero)."""
     for var in ("timeS", "timeQ"):
-        if var in dataset.variables:
+        if var in ds.variables:
             log.debug("Removing redundant SeaBird time variable: %s", var)
-            dataset = dataset.drop_vars(var)
+            ds = ds.drop_vars(var)
 
-    if "flag" in dataset.variables:
-        flag_vals = np.asarray(dataset["flag"].values, dtype="float64")
+    if "flag" in ds.variables:
+        flag_vals = np.asarray(ds["flag"].values, dtype="float64")
         if np.all((flag_vals == 0) | np.isnan(flag_vals)):
             log.debug(
                 "Removing 'flag': all values are zero (no SeaBird scan flags set)"
             )
-            dataset = dataset.drop_vars("flag")
+            ds = ds.drop_vars("flag")
             append_history(
-                dataset, "dropped SeaBird 'flag' column: all values were 0 (good data)"
+                ds, "dropped SeaBird 'flag' column: all values were 0 (good data)"
             )
         else:
             n_flagged = int(np.sum(np.isfinite(flag_vals) & (flag_vals != 0)))
             log.debug(
                 "Keeping 'flag': %d non-zero scan flag(s) from SeaBird CNV", n_flagged
             )
-    return dataset
+    return ds
 
 
 def _refuse_missing_time(ds: xr.Dataset, entry: dict[str, Any]) -> None:

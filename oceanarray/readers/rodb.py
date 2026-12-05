@@ -14,6 +14,7 @@ import xarray as xr
 from oceanarray import provenance
 from oceanarray.config.parameters import ADCP_BIN_DIM, RDI_BAD_VALUE_CM_S
 from oceanarray.exceptions import ReaderError
+from oceanarray.paths import PathLike
 from oceanarray.physics import pressure_from_depth
 from oceanarray.readers.adcp_geometry import (
     ORIGINATOR_BIN_PRESSURE_ATTRS,
@@ -62,7 +63,7 @@ def _rodb_position(text: str) -> float:
     return -value if hemi.upper() in ("S", "W") else value
 
 
-def read_rodb(path: str | Path) -> xr.Dataset:  # noqa: C901
+def read_rodb(path: PathLike) -> xr.Dataset:  # noqa: C901
     """Read a RODB text file (``.microcat``, ``.edt``, ``.lowedt``).
 
     The header becomes ``originator_*`` attributes; ``YY MM DD HH`` builds ``time`` (to the
@@ -163,7 +164,7 @@ def read_rodb(path: str | Path) -> xr.Dataset:  # noqa: C901
     return out
 
 
-def read_rodb_bins(paths: list[str | Path]) -> xr.Dataset:  # noqa: C901
+def read_rodb_bins(paths: list[PathLike]) -> xr.Dataset:  # noqa: C901
     """Read one ADCP's RODB ``.edt`` files, one per bin, as one dataset on ``(time, N_BINS)``.
 
     Bins are numbered from ``_bin<NN>`` in each name (a gap is warned about); ``Z`` gives

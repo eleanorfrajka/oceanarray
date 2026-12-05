@@ -16,13 +16,12 @@ import numpy as np
 
 from oceanarray import _deprecated, mask_rules
 from oceanarray.config.unit_tables import unit_label
+from oceanarray.paths import PathLike
 from oceanarray.pipeline import _stage, masking
 from oceanarray.pipeline._stage import normalize_identity_names
 from oceanarray.plotters.colorbars import colorbar_norm
 
 if TYPE_CHECKING:
-    from pathlib import Path
-
     import matplotlib.pyplot as plt
     import xarray as xr
 
@@ -411,7 +410,7 @@ QC_MARKER: dict[int, dict] = {
 FLAG_SOURCES: tuple[str, ...] = ("_qc", "_qc_originator_mapped")
 
 
-def as_dataset(src: Path | str | xr.Dataset) -> xr.Dataset:
+def as_dataset(src: PathLike | xr.Dataset) -> xr.Dataset:
     """Return a stage file's data in memory: read from *src*, or *src* itself.
 
     A page that has the file open already passes it, so each figure does not read

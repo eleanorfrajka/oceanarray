@@ -18,6 +18,7 @@ import yaml
 
 from oceanarray import _deprecated, originator_flags
 from oceanarray.exceptions import MooringError
+from oceanarray.paths import PathLike
 
 #: The maker's label prefix of each instrument type, as the catalog keys it.
 PREFIX: dict[str, str] = {"microcat": "37-"}
@@ -98,7 +99,7 @@ def _load(path: str, mtime: float) -> dict[str, Any]:  # noqa: ARG001 — mtime 
     return data
 
 
-def load(path: str | Path) -> dict[str, Any]:
+def load(path: PathLike) -> dict[str, Any]:
     """Return a checked catalog: ``{"models": {...}, "instruments": {...}}``.
 
     Parameters

@@ -13,6 +13,7 @@ import xarray as xr
 
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError, ReaderError
+from oceanarray.paths import PathLike
 from oceanarray.readers import nortek
 from oceanarray.readers.netcdf import read_netcdf
 from oceanarray.readers.nortek import load_nortek_csv
@@ -38,42 +39,40 @@ _OCEANSITES_CODES = frozenset({"TEMP", "PSAL", "CNDC", "PRES", "UCUR", "VCUR", "
 N_RECORDS_WITHOUT_TIME_ATTR = "n_records_without_time"
 
 
-def _drop_missing_time(dataset: xr.Dataset, source: str) -> xr.Dataset:
+def _drop_missing_time(ds: xr.Dataset, source: str) -> xr.Dataset:
     """Drop records whose ``time`` is ``NaT``, warning with the count; ReaderError if none is left."""
     # Originators pad short records with missing times; left in, they break stage 2's
     # deployment-window sel(time=slice(...)). The count goes in N_RECORDS_WITHOUT_TIME_ATTR.
-    if "time" not in dataset.coords:
-        return dataset
-    time = dataset["time"].values
+    if "time" not in ds.coords:
+        return ds
+    time = ds["time"].values
     if not np.issubdtype(time.dtype, np.datetime64):
         # A non-standard calendar decodes to cftime objects (object dtype), which
         # np.isnat cannot take and which cannot hold NaT; nothing to drop.
-        return dataset
+        return ds
     if not time.size:
         raise ReaderError(f"{source}: no record has a timestamp (file has no records).")
     missing = np.isnat(time)
     n = int(missing.sum())
     if not n:
-        return dataset
+        return ds
     if n == missing.size:
         raise ReaderError(f"{source}: no record has a timestamp (all {n} missing).")
     log.warning("%s: dropped %d record(s) with no timestamp (missing time).", source, n)
-    out = dataset.isel(time=np.where(~missing)[0])
+    out = ds.isel(time=np.where(~missing)[0])
     out.attrs[N_RECORDS_WITHOUT_TIME_ATTR] = n
     return out
 
 
 def _read_typed(
-    file_type: str, file_path: str, header_path: str | None = None
+    file_type: str, path: str, header_path: str | None = None
 ) -> xr.Dataset:
     """Read a raw instrument file of a known *file_type*, dropping records with no time."""
-    ds = _dispatch(file_type, file_path, header_path)
-    return _drop_missing_time(ds, Path(file_path).name)
+    ds = _dispatch(file_type, path, header_path)
+    return _drop_missing_time(ds, Path(path).name)
 
 
-def _dispatch(
-    file_type: str, file_path: str, header_path: str | None = None
-) -> xr.Dataset:
+def _dispatch(file_type: str, path: str, header_path: str | None = None) -> xr.Dataset:
     """Read a raw instrument file of a known *file_type* with its format's reader."""
     # Remap deprecated file_type aliases to their current equivalent before
     # the membership check — aliases are intentionally excluded from
@@ -91,13 +90,13 @@ def _dispatch(
 
     if file_type not in params.ALL_FILE_TYPES:
         raise MooringError(
-            f"{Path(file_path).name}: unknown file_type {file_type!r}; expected one "
+            f"{Path(path).name}: unknown file_type {file_type!r}; expected one "
             f"of {sorted(params.ALL_FILE_TYPES)}"
         )
 
     if file_type in ("oceansites", "rodb"):
         reader = read_oceansites if file_type == "oceansites" else read_rodb
-        return reader(file_path)
+        return reader(path)
 
     if file_type == "nortek-csv-oa":
         warnings.warn(
@@ -106,13 +105,13 @@ def _dispatch(
             DeprecationWarning,
             stacklevel=5,
         )
-        ds = load_nortek_csv(file_path, header_file=header_path)
+        ds = load_nortek_csv(path, header_file=header_path)
         coord_system = ds.attrs.get("coordinate_system")
         if coord_system is None:
             log.warning(
                 "nortek-csv-oa file %s has no coordinate_system attribute — "
                 "coordinate system unknown (UNK); velocities not renamed.",
-                file_path,
+                path,
             )
             coord_system = "UNK"
         return nortek._to_canonical_nortek(ds, coord_system=coord_system)
@@ -129,7 +128,7 @@ def _dispatch(
     import seasenselib
 
     ds = seasenselib.read(
-        file_path,
+        path,
         file_format=file_type,
         pipeline_skip_stages=["derivation"],
         **kwargs,
@@ -141,7 +140,7 @@ def _dispatch(
             log.warning(
                 "no header file for %s — coordinate system unknown (UNK); "
                 "velocities not renamed.",
-                file_path,
+                path,
             )
             coord_system = "UNK"
         ds = nortek._to_canonical_nortek(ds, coord_system=coord_system)
@@ -164,10 +163,10 @@ def _is_netcdf(path: Path) -> bool:
     return magic[:3] == b"CDF" or magic == b"\x89HDF"
 
 
-def _is_nortek_header(hdr_path: Path) -> bool:
-    """Return True if *hdr_path* looks like a Nortek .hdr header file."""
+def _is_nortek_header(header_path: Path) -> bool:
+    """Return True if *header_path* looks like a Nortek .hdr header file."""
     try:
-        head = hdr_path.read_text(errors="replace")[:2048]
+        head = header_path.read_text(errors="replace")[:2048]
     except OSError:
         return False
     return "Number of measurements" in head or bool(
@@ -207,7 +206,7 @@ def _sniff_text(path: Path) -> str | None:
     return None
 
 
-def read(path: str | Path, *, file_type: str | None = None) -> xr.Dataset:
+def read(path: PathLike, *, file_type: str | None = None) -> xr.Dataset:
     """Read one raw instrument file and return a canonical dataset.
 
     The format is *file_type* or sniffed from the content; a netCDF without OceanSITES

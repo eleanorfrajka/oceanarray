@@ -4,13 +4,12 @@ from __future__ import annotations
 
 import contextlib
 from collections.abc import Callable, Iterable, Iterator, Mapping
-from os import PathLike
 from pathlib import Path
 from typing import Any, Literal
 
 from oceanarray import _deprecated, logger
 from oceanarray.exceptions import MooringError
-from oceanarray.paths import Paths
+from oceanarray.paths import PathLike, Paths
 
 Kind = Literal["mooring", "array", "recovery"]
 
@@ -19,7 +18,7 @@ _KIND = "oceanarray.report(kind=)"
 
 
 def report(
-    mooring_path: str | PathLike | None = None,
+    mooring_path: PathLike | None = None,
     paths: Paths | None = None,
     *,
     breadcrumb: Iterable[tuple[str, str | None]] | None = None,
@@ -33,7 +32,7 @@ def report(
     skip_existing: bool = False,
     kind: Kind | None = None,
     bathymetry: PathLike | None = None,
-    mooring: str | PathLike | Mapping[str, Any] | None = None,
+    mooring: PathLike | Mapping[str, Any] | None = None,
     mooring_dir: PathLike | None = None,
     proc_dir: PathLike | None = None,
     raw_dir: PathLike | None = None,
@@ -178,7 +177,7 @@ def report(
 
 
 def report_array(
-    array_path: str | PathLike,
+    array_path: PathLike,
     paths: Paths,
     *,
     breadcrumb: Iterable[tuple[str, str | None]] | None = None,
@@ -238,7 +237,7 @@ def report_array(
 
 
 def recovery_table(
-    mooring_path: str | PathLike, paths: Paths, *, force: bool = False
+    mooring_path: PathLike, paths: Paths, *, force: bool = False
 ) -> Path:
     """Build a mooring's print-ready recovery table for a cruise report and return its path.
 
@@ -339,7 +338,7 @@ def _old_paths(
 
 
 def report_paths(
-    mooring: str | PathLike | Mapping[str, Any],
+    mooring: PathLike | Mapping[str, Any],
     *,
     mooring_dir: PathLike | None = None,
     out_dir: PathLike | None = None,
@@ -380,7 +379,7 @@ def report_paths(
 
 
 def _resolve_name_and_dir(
-    mooring: str | PathLike | Mapping[str, Any], mooring_dir: PathLike | None
+    mooring: PathLike | Mapping[str, Any], mooring_dir: PathLike | None
 ) -> tuple[str, Path]:
     """Return the mooring YAML's ``name`` and the mooring's folder, without checking it."""
     from oceanarray.mooring import check_yaml as _mooring
@@ -405,7 +404,7 @@ def _resolve_name_and_dir(
 
 
 def _resolve_description_file(
-    mooring: str | PathLike | Mapping[str, Any], moor_dir: Path, name: str
+    mooring: PathLike | Mapping[str, Any], moor_dir: Path, name: str
 ) -> Path:
     """Return the mooring YAML file: the path given, the one in the folder given, or ``<name>.mooring.yaml``."""
     if not isinstance(mooring, Mapping):

@@ -966,15 +966,17 @@ def _markers_sentence(c: Any, lo: float, hi: float) -> str:
     return text
 
 
-def _windows(n_time: int, dt_s: float, days: float, min_samples: int = 128) -> str:
+def _windows(
+    n_time: int, dt_seconds: float, days: float, min_samples: int = 128
+) -> str:
     """Return the Welch window length as caption text, saying when it was shortened."""
     from oceanarray.analysis.spectral import welch_segment
 
-    seg = welch_segment(n_time, dt_s, days, min_samples=min_samples)
-    actual = seg * dt_s / 86400.0
+    seg = welch_segment(n_time, dt_seconds, days, min_samples=min_samples)
+    actual = seg * dt_seconds / 86400.0
     text = f"{duration_words(actual, adjective=True)} Hann windows"
-    if abs(actual - days) > 0.5 * dt_s / 86400.0:
-        record = duration_words(n_time * dt_s / 86400.0)
+    if abs(actual - days) > 0.5 * dt_seconds / 86400.0:
+        record = duration_words(n_time * dt_seconds / 86400.0)
         text += f" (shortened from {duration_words(days)}: the record is {record} long)"
     return text
 

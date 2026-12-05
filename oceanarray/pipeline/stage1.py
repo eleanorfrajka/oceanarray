@@ -67,19 +67,19 @@ def _file_serial(ds: xr.Dataset) -> str:
     return ""
 
 
-def _rename_conductivity(dataset: xr.Dataset) -> xr.Dataset:
+def _rename_conductivity(ds: xr.Dataset) -> xr.Dataset:
     """Rename the raw SBE CNV conductivity column to ``conductivity``."""
     # The raw names encode the unit and are NetCDF-illegal; only the name changes
     # here, the unit going to ``units``. The S/m -> mS cm-1 (x10) conversion is left
     # to to_canonical_units, the one place units are normalized.
     for raw_name, raw_units in (("cond0S/m", "S/m"), ("cond0mS/cm", "mS/cm")):
-        if raw_name in dataset:
-            data = dataset[raw_name]
+        if raw_name in ds:
+            data = ds[raw_name]
             data.attrs["units"] = raw_units
-            dataset = dataset.drop_vars(raw_name)
-            dataset["conductivity"] = data
+            ds = ds.drop_vars(raw_name)
+            ds["conductivity"] = data
             break
-    return dataset
+    return ds
 
 
 # Known SBE CNV variable names containing '/' and their CF-compatible replacements.
@@ -101,22 +101,22 @@ _CNV_SLASH_RENAMES: dict[str, str] = {
 }
 
 
-def _rename_slash_vars(dataset: xr.Dataset) -> xr.Dataset:
+def _rename_slash_vars(ds: xr.Dataset) -> xr.Dataset:
     """Rename known SBE slash-named variables and warn about any remaining ones."""
     rename_map: dict[str, str] = {}
     for old, new in _CNV_SLASH_RENAMES.items():
-        if old in dataset.data_vars:
+        if old in ds.data_vars:
             # Avoid clobbering a variable that already exists with the target name
             target = new
-            if target in dataset.data_vars:
+            if target in ds.data_vars:
                 target = f"{new}_raw"
             rename_map[old] = target
 
     if rename_map:
-        dataset = dataset.rename_vars(rename_map)
+        ds = ds.rename_vars(rename_map)
 
     # Fallback: any remaining vars with '/' are not safe for NetCDF — replace with '_per_'
-    remaining = [v for v in dataset.data_vars if "/" in v]
+    remaining = [v for v in ds.data_vars if "/" in v]
     if remaining:
         fallback = {v: v.replace("/", "_per_") for v in remaining}
         log.warning(
@@ -124,33 +124,33 @@ def _rename_slash_vars(dataset: xr.Dataset) -> xr.Dataset:
             f"{', '.join(remaining)} — sanitising to: "
             f"{', '.join(fallback.values())}"
         )
-        dataset = dataset.rename_vars(fallback)
+        ds = ds.rename_vars(fallback)
 
-    return dataset
+    return ds
 
 
 def _rename_sensor_vars(
-    dataset: xr.Dataset, instrument_config: dict[str, Any]
+    ds: xr.Dataset, instrument_config: dict[str, Any]
 ) -> xr.Dataset:
     """Rename SENSOR_PRES_{sensor_serial} to SENSOR_PRES_{instrument_serial}."""
     # seasenselib names it after the pressure sensor's own serial (e.g. 2075203, not
     # the instrument's 7507); rename so all SENSOR_* variables share one suffix.
     instr_serial = safe_serial(instrument_config.get("serial", ""))
     if not instr_serial:
-        return dataset
+        return ds
     expected = f"SENSOR_PRES_{instr_serial}"
     to_rename = {
         v: expected
-        for v in list(dataset.data_vars)
+        for v in list(ds.data_vars)
         if v.startswith("SENSOR_PRES_") and v != expected
     }
     if to_rename:
-        dataset = dataset.rename_vars(to_rename)
-    return dataset
+        ds = ds.rename_vars(to_rename)
+    return ds
 
 
 def _apply_units_override(
-    dataset: xr.Dataset, instrument_config: dict[str, Any]
+    ds: xr.Dataset, instrument_config: dict[str, Any]
 ) -> xr.Dataset:
     """Replace a variable's units attribute with the one given in the mooring YAML."""
     # For a file whose units attribute is known to be wrong (e.g. conductivity
@@ -162,26 +162,26 @@ def _apply_units_override(
         f"{safe_serial(instrument_config.get('serial', 'unknown'))}"
     )
     for var, given in overrides.items():
-        if var not in dataset.data_vars:
+        if var not in ds.data_vars:
             raise MooringError(
                 f"{who}: units_override names {var!r}, which the file does not hold "
-                f"(variables: {sorted(dataset.data_vars)}); correct the variable "
+                f"(variables: {sorted(ds.data_vars)}); correct the variable "
                 "name in the mooring YAML"
             )
         units, reason = _override_units_and_reason(who, var, given)
-        attrs = dict(dataset[var].attrs)
+        attrs = dict(ds[var].attrs)
         # Keep the stated value so the correction is visible in the output.
         attrs["units_override_from"] = str(attrs.get("units", ""))
         attrs["units"] = units
         if reason:
             attrs["units_override_reason"] = reason
-        dataset[var].attrs = attrs
+        ds[var].attrs = attrs
         log.info(
             f"  {var}: units overridden {attrs['units_override_from']!r} -> "
             f"{units!r} (mooring YAML units_override)"
             + (f": {reason}" if reason else "")
         )
-    return dataset
+    return ds
 
 
 def _override_units_and_reason(who: str, var: str, given: Any) -> tuple[str, str]:
@@ -197,15 +197,15 @@ def _override_units_and_reason(who: str, var: str, given: Any) -> tuple[str, str
     return str(given).strip(), ""
 
 
-def _refuse_out_of_range(dataset: xr.Dataset, stated_units: dict[str, Any]) -> None:
+def _refuse_out_of_range(ds: xr.Dataset, stated_units: dict[str, Any]) -> None:
     """Refuse a variable whose values contradict its units."""
     # Runs after the units pass; *stated_units* are the attributes from before it.
-    for var in dataset.data_vars:
+    for var in ds.data_vars:
         entry = params.VARIABLES.get(var, {})
         lo, hi = entry.get("valid_min"), entry.get("valid_max")
         if lo is None or hi is None:
             continue
-        values = np.asarray(dataset[var].values, dtype=float)
+        values = np.asarray(ds[var].values, dtype=float)
         if not np.isfinite(values).any():
             continue
         median = float(np.nanmedian(values))
@@ -213,41 +213,39 @@ def _refuse_out_of_range(dataset: xr.Dataset, stated_units: dict[str, Any]) -> N
         # that says S/m but holds mS/cm becomes ten times too large).
         if not lo <= median <= hi:
             raise UnitsError(
-                f"{var!r}: median {median:g} {dataset[var].attrs.get('units')} is "
+                f"{var!r}: median {median:g} {ds[var].attrs.get('units')} is "
                 f"outside the valid range [{lo:g}, {hi:g}]; the file's units "
                 f"{stated_units.get(var)!r} look wrong. Set units_override: "
                 f"{{{var}: <units>}} on this instrument in the mooring YAML."
             )
 
 
-def _drop_file_type_variables(dataset: xr.Dataset, file_type: str) -> xr.Dataset:
+def _drop_file_type_variables(ds: xr.Dataset, file_type: str) -> xr.Dataset:
     """Remove unwanted variables and coordinates for specific file types."""
     # Remove variables
     vars_to_remove = VARS_TO_REMOVE.get(file_type, [])
     for var in vars_to_remove:
-        if var in dataset.variables:
+        if var in ds.variables:
             log.debug(f"Removing variable: {var}")
-            dataset = dataset.drop_vars(var)
+            ds = ds.drop_vars(var)
 
     # Remove coordinates
     coords_to_remove = COORDS_TO_REMOVE.get(file_type, [])
     for coord in coords_to_remove:
-        if coord in dataset.coords:
+        if coord in ds.coords:
             log.debug(f"Removing coordinate: {coord}")
-            dataset = dataset.drop_vars(coord)
+            ds = ds.drop_vars(coord)
 
-    return dataset
+    return ds
 
 
 # Positions are decimal degrees; deployment and seabed positions only when the YAML gives them.
-def _add_global_attributes(
-    dataset: xr.Dataset, mooring_dict: dict[str, Any]
-) -> xr.Dataset:
+def _add_global_attributes(ds: xr.Dataset, mooring_dict: dict[str, Any]) -> xr.Dataset:
     """Set the mooring YAML's name, position, water depth and deployment window, replacing the file's."""
     header = header_attrs(mooring_dict, warn=False)
     for key in _HEADER_ATTRS:
         if key in header:
-            dataset.attrs[key] = header[key]
+            ds.attrs[key] = header[key]
     for key in (
         "deployment_latitude",
         "deployment_longitude",
@@ -256,8 +254,8 @@ def _add_global_attributes(
     ):
         value = parse_coordinate(mooring_dict.get(key))
         if value is not None:
-            dataset.attrs[key] = value
-    return dataset
+            ds.attrs[key] = value
+    return ds
 
 
 #: The mooring YAML's header attributes stage 1 writes over an imported file's own.
@@ -271,43 +269,37 @@ _HEADER_ATTRS = (
 )
 
 
-def _add_sources(dataset: xr.Dataset, mooring_dict: dict[str, Any]) -> xr.Dataset:
+def _add_sources(ds: xr.Dataset, mooring_dict: dict[str, Any]) -> xr.Dataset:
     """Copy each ``<field>_source`` of the mooring YAML beside its field (provenance only), with a history line."""
     for field in _mooring.SOURCE_FIELDS:
         source = mooring_dict.get(f"{field}_source")
         if not source:
             continue
-        dataset.attrs[f"{field}_source"] = str(source)
+        ds.attrs[f"{field}_source"] = str(source)
         value = mooring_dict.get(field, "")
         unit = " m" if field == "waterdepth" else ""
-        append_history(
-            dataset, f"{field} {value}{unit} from the mooring YAML: {source}"
-        )
-    return dataset
+        append_history(ds, f"{field} {value}{unit} from the mooring YAML: {source}")
+    return ds
 
 
 def _add_instrument_metadata(
-    dataset: xr.Dataset,
+    ds: xr.Dataset,
     instrument_config: dict[str, Any],
     mooring_dict: dict[str, Any],
 ) -> xr.Dataset:
     """Add the instrument's identity and record window scalars."""
     # No clock_offset here: stage 2 applies it and writes it, only when nonzero.
-    dataset = dataset.assign(
+    ds = ds.assign(
         _stage.identity_variables(instrument_config, mooring_dict.get("waterdepth"))
     )
-    dataset["instrument"] = instrument_config.get("instrument", "Unknown")
-    dataset["start_time"] = instrument_config.get(
-        "start_time", dataset.attrs["deployment_time"]
-    )
-    dataset["end_time"] = instrument_config.get(
-        "end_time", dataset.attrs["recovery_time"]
-    )
-    return dataset
+    ds["instrument"] = instrument_config.get("instrument", "Unknown")
+    ds["start_time"] = instrument_config.get("start_time", ds.attrs["deployment_time"])
+    ds["end_time"] = instrument_config.get("end_time", ds.attrs["recovery_time"])
+    return ds
 
 
 def _to_canonical_rdi(  # noqa: C901
-    dataset: xr.Dataset,
+    ds: xr.Dataset,
     instrument_config: dict[str, Any],
 ) -> xr.Dataset:
     """Normalize the dataset produced by the ``rdi-raw`` seasenselib reader."""
@@ -317,8 +309,8 @@ def _to_canonical_rdi(  # noqa: C901
 
     # 1. Rename the spatial bin dimension: range → N_BINS
     #    (the range coordinate, meters above transducer, is kept under the new name)
-    if "range" in dataset.dims:
-        dataset = dataset.rename_dims({"range": ADCP_BIN_DIM})
+    if "range" in ds.dims:
+        ds = ds.rename_dims({"range": ADCP_BIN_DIM})
 
     # 2. Split vel(dir, N_BINS, time) into named components (time, N_BINS).
     #    vel is already Earth frame (coord_sys=earth in the RDI setup), but
@@ -336,17 +328,17 @@ def _to_canonical_rdi(  # noqa: C901
         "err": ("error_velocity", "Error velocity"),
     }
     _enu_extracted: list[str] = []
-    if "vel" in dataset.data_vars:
-        vel = dataset["vel"]
+    if "vel" in ds.data_vars:
+        vel = ds["vel"]
         for dir_label, (var_name, long_name) in _DIR_MAP.items():
             if dir_label in vel.dir.values:
                 component = vel.sel(dir=dir_label).transpose("time", ADCP_BIN_DIM)
                 component.attrs.update({"units": "m s-1", "long_name": long_name})
-                dataset[var_name] = component
+                ds[var_name] = component
                 _enu_extracted.append(var_name)
-        dataset = dataset.drop_vars("vel")
-        if "dir" in dataset.coords:
-            dataset = dataset.drop_vars("dir")
+        ds = ds.drop_vars("vel")
+        if "dir" in ds.coords:
+            ds = ds.drop_vars("dir")
 
     # 3. Rename dolfyn quality variable names to oceanarray standard names,
     #    transpose to (time, N_BINS, beam), and set long_name.
@@ -356,34 +348,34 @@ def _to_canonical_rdi(  # noqa: C901
         "prcnt_gd": ("percent_good", "Percent good"),
     }
     for dolfyn_name, (std_name, long_name) in _QUAL_RENAME.items():
-        if dolfyn_name in dataset.data_vars:
-            da = dataset[dolfyn_name].transpose("time", ADCP_BIN_DIM, "beam")
+        if dolfyn_name in ds.data_vars:
+            da = ds[dolfyn_name].transpose("time", ADCP_BIN_DIM, "beam")
             da.attrs.setdefault("long_name", long_name)
-            dataset[std_name] = da
-            dataset = dataset.drop_vars(dolfyn_name)
+            ds[std_name] = da
+            ds = ds.drop_vars(dolfyn_name)
 
     # Rename c_sound → speed_of_sound (matches Aquadopp convention)
-    if "c_sound" in dataset.data_vars:
-        dataset = dataset.rename_vars({"c_sound": "speed_of_sound"})
+    if "c_sound" in ds.data_vars:
+        ds = ds.rename_vars({"c_sound": "speed_of_sound"})
 
     # 4. Store beam2inst rotation matrix as global attrs; drop variable + dim coords
-    if "beam2inst_orientmat" in dataset.data_vars:
-        mat = dataset["beam2inst_orientmat"].values
+    if "beam2inst_orientmat" in ds.data_vars:
+        mat = ds["beam2inst_orientmat"].values
         for _i in range(mat.shape[0]):
             for _j in range(mat.shape[1]):
-                dataset.attrs[f"beam2inst_M{_i + 1}{_j + 1}"] = float(mat[_i, _j])
-        dataset = dataset.drop_vars("beam2inst_orientmat")
+                ds.attrs[f"beam2inst_M{_i + 1}{_j + 1}"] = float(mat[_i, _j])
+        ds = ds.drop_vars("beam2inst_orientmat")
         for _dim_coord in ("x1", "x2"):
-            if _dim_coord in dataset.coords:
-                dataset = dataset.drop_vars(_dim_coord)
+            if _dim_coord in ds.coords:
+                ds = ds.drop_vars(_dim_coord)
 
     # 5. Transpose orientmat to (time, earth, inst)
-    if "orientmat" in dataset.data_vars:
-        dataset["orientmat"] = dataset["orientmat"].transpose("time", "earth", "inst")
+    if "orientmat" in ds.data_vars:
+        ds["orientmat"] = ds["orientmat"].transpose("time", "earth", "inst")
 
     # 6. Extract instrument metadata from the raw_metadata JSON blob
     try:
-        _raw_meta = json.loads(dataset.attrs.get("raw_metadata", "{}"))
+        _raw_meta = json.loads(ds.attrs.get("raw_metadata", "{}"))
         _ga = _raw_meta.get("blocks", {}).get("other", {}).get("global_attributes", {})
         for _raw_key, _attr_name in [
             ("cell_size", "cell_size_m"),
@@ -400,13 +392,13 @@ def _to_canonical_rdi(  # noqa: C901
             ("bin_mapping", "firmware_bin_mapping"),
         ]:
             if _raw_key in _ga:
-                dataset.attrs[_attr_name] = _ga[_raw_key]
+                ds.attrs[_attr_name] = _ga[_raw_key]
         _mag_var = _ga.get("magnetic_var_deg")
         if _mag_var is not None:
-            dataset.attrs["instrument_magnetic_variation_deg"] = float(_mag_var)
+            ds.attrs["instrument_magnetic_variation_deg"] = float(_mag_var)
         _orient_raw = _ga.get("orientation")
         if _orient_raw:
-            dataset.attrs["orientation_instrument"] = str(_orient_raw)
+            ds.attrs["orientation_instrument"] = str(_orient_raw)
     except (ValueError, TypeError, AttributeError) as e:  # raw_metadata malformed
         log.warning(
             "raw_metadata could not be read (%s); the ADCP setup attributes "
@@ -419,9 +411,9 @@ def _to_canonical_rdi(  # noqa: C901
     #    uses different dir labels and _DIR_MAP matches nothing; calling the result
     #    "ENU" would be wrong and would confuse stage3.
     if _enu_extracted:
-        dataset.attrs["coordinate_system"] = "ENU"
+        ds.attrs["coordinate_system"] = "ENU"
     else:
-        dataset.attrs["coordinate_system"] = "UNK"
+        ds.attrs["coordinate_system"] = "UNK"
         log.warning(
             f"  _to_canonical_rdi extracted no ENU velocity components "
             f"for {instrument_config.get('serial', 'UNKNOWN')}.  "
@@ -430,12 +422,12 @@ def _to_canonical_rdi(  # noqa: C901
             f"apply beam→ENU rotation.  Re-process after converting to earth frame."
         )
 
-    return dataset
+    return ds
 
 
 # An RDI header that disagrees is only logged: its orientation switch can be wrong.
 def _set_adcp_orientation(
-    dataset: xr.Dataset, entry: dict[str, Any], file_type: str
+    ds: xr.Dataset, entry: dict[str, Any], file_type: str
 ) -> xr.Dataset:
     """Set ``orientation_yaml`` from the entry, refusing an ADCP without one or an imported file that disagrees."""
     serial = entry.get("serial", "?")
@@ -445,23 +437,23 @@ def _set_adcp_orientation(
             f"ADCP s/n {serial}: orientation {entry.get('orientation')!r} in the "
             "mooring YAML is not 'up' or 'down'; it is never assumed"
         )
-    dataset.attrs["orientation_yaml"] = yaml_o
-    dataset.attrs["orientation_source"] = "yaml"
-    file_o = str(dataset.attrs.get("orientation_instrument", "")).lower()
+    ds.attrs["orientation_yaml"] = yaml_o
+    ds.attrs["orientation_source"] = "yaml"
+    file_o = str(ds.attrs.get("orientation_instrument", "")).lower()
     if file_o and file_o != yaml_o:
         msg = f"ADCP s/n {serial}: the file says '{file_o}', the YAML says '{yaml_o}'"
         if file_type in ("oceansites", "rodb"):
             raise MooringError(msg)
         log.warning(f"  {msg}; the YAML orientation is used")
-    return dataset
+    return ds
 
 
-def _set_adcp_beam_angle(dataset: xr.Dataset, entry: dict[str, Any]) -> xr.Dataset:
+def _set_adcp_beam_angle(ds: xr.Dataset, entry: dict[str, Any]) -> xr.Dataset:
     """Set ``beam_angle_deg`` from the entry when the file has none, recording ``beam_angle_source``."""
     yaml_angle = entry.get("beam_angle_deg")
-    file_angle = dataset.attrs.get("beam_angle_deg")
+    file_angle = ds.attrs.get("beam_angle_deg")
     if file_angle is not None:
-        dataset.attrs["beam_angle_source"] = "instrument"
+        ds.attrs["beam_angle_source"] = "instrument"
         if yaml_angle is not None and float(yaml_angle) != float(file_angle):
             log.warning(
                 f"  ADCP s/n {entry.get('serial', '?')}: the file says beam angle "
@@ -469,33 +461,30 @@ def _set_adcp_beam_angle(dataset: xr.Dataset, entry: dict[str, Any]) -> xr.Datas
                 "the file's is used"
             )
     elif yaml_angle is not None:
-        dataset.attrs["beam_angle_deg"] = float(yaml_angle)
-        dataset.attrs["beam_angle_source"] = "yaml"
-    return dataset
+        ds.attrs["beam_angle_deg"] = float(yaml_angle)
+        ds.attrs["beam_angle_source"] = "yaml"
+    return ds
 
 
-def _apply_nortek_xyz(dataset: xr.Dataset) -> xr.Dataset:
+def _apply_nortek_xyz(ds: xr.Dataset) -> xr.Dataset:
     """Rotate Nortek BEAM velocities to instrument XYZ with the header's T matrix."""
     keys = [f"nortek_T_M{r}{c}" for r in range(1, 4) for c in range(1, 4)]
-    if not all(k in dataset.attrs for k in keys):
-        return dataset
-    if dataset.attrs.get("coordinate_system") != "BEAM":
-        return dataset
-    if "velocity_beam1" not in dataset.data_vars:
-        return dataset
+    if not all(k in ds.attrs for k in keys):
+        return ds
+    if ds.attrs.get("coordinate_system") != "BEAM":
+        return ds
+    if "velocity_beam1" not in ds.data_vars:
+        return ds
     t_matrix = np.array(
-        [
-            [dataset.attrs[f"nortek_T_M{r}{c}"] for c in range(1, 4)]
-            for r in range(1, 4)
-        ],
+        [[ds.attrs[f"nortek_T_M{r}{c}"] for c in range(1, 4)] for r in range(1, 4)],
         dtype=float,
     )
-    if dataset.attrs.get("nortek_pointing_down") == "True":
+    if ds.attrs.get("nortek_pointing_down") == "True":
         t_matrix[1, :] = -t_matrix[1, :]
         t_matrix[2, :] = -t_matrix[2, :]
-    b1 = dataset["velocity_beam1"].values.astype(float)
-    b2 = dataset["velocity_beam2"].values.astype(float)
-    b3 = dataset["velocity_beam3"].values.astype(float)
+    b1 = ds["velocity_beam1"].values.astype(float)
+    b2 = ds["velocity_beam2"].values.astype(float)
+    b3 = ds["velocity_beam3"].values.astype(float)
     valid = np.isfinite(b1) & np.isfinite(b2) & np.isfinite(b3)
     vx = np.full_like(b1, np.nan)
     vy = np.full_like(b1, np.nan)
@@ -503,50 +492,48 @@ def _apply_nortek_xyz(dataset: xr.Dataset) -> xr.Dataset:
     if valid.any():
         xyz = t_matrix @ np.stack([b1[valid], b2[valid], b3[valid]])
         vx[valid], vy[valid], vz[valid] = xyz[0], xyz[1], xyz[2]
-    tdim = dataset["velocity_beam1"].dims[0]
+    tdim = ds["velocity_beam1"].dims[0]
     vel_attrs = {"units": "m s-1"}
-    dataset["velocity_x"] = xr.Variable(
+    ds["velocity_x"] = xr.Variable(
         tdim, vx, {**vel_attrs, "long_name": "X velocity (instrument XYZ frame)"}
     )
-    dataset["velocity_y"] = xr.Variable(
+    ds["velocity_y"] = xr.Variable(
         tdim, vy, {**vel_attrs, "long_name": "Y velocity (instrument XYZ frame)"}
     )
-    dataset["velocity_z"] = xr.Variable(
+    ds["velocity_z"] = xr.Variable(
         tdim, vz, {**vel_attrs, "long_name": "Z velocity (instrument XYZ frame)"}
     )
     # Beam velocities are kept for verification; stage 3 then skips BEAM->XYZ.
-    dataset.attrs["coordinate_system"] = "XYZ"
-    return dataset
+    ds.attrs["coordinate_system"] = "XYZ"
+    return ds
 
 
-def _apply_analog_and_unit_hygiene(
-    dataset: xr.Dataset, entry: dict[str, Any]
-) -> xr.Dataset:
+def _apply_analog_and_unit_hygiene(ds: xr.Dataset, entry: dict[str, Any]) -> xr.Dataset:
     """Label analog channels from the entry, drop placeholder units, and drop duplicate attrs."""
     # Enrich analog channel attributes from YAML analog_input_N / analog_input_N_units keys.
     # seasenselib outputs these as "analog_input_1" / "analog_input_2".
     for n in (1, 2):
         vname = f"analog_input_{n}"
-        if vname not in dataset.data_vars:
+        if vname not in ds.data_vars:
             continue
         long_name = entry.get(f"analog_input_{n}")
         units = entry.get(f"analog_input_{n}_units")
         sn = entry.get(f"analog_input_{n}_serial_number")
         if long_name:
-            dataset[vname].attrs["long_name"] = str(long_name)
+            ds[vname].attrs["long_name"] = str(long_name)
         if units:
-            dataset[vname].attrs["units"] = str(units)
+            ds[vname].attrs["units"] = str(units)
         if sn:
-            dataset[vname].attrs["sensor_serial_number"] = str(sn)
+            ds[vname].attrs["sensor_serial_number"] = str(sn)
 
     # Strip placeholder units written by the RSK reader when a channel's units
     # field is absent from the instrument database; callers that need units must
     # verify against the sensor spec.
     bad_units = {"MISSING", "missing", ""}
-    for vname, da in dataset.data_vars.items():
+    for vname, da in ds.data_vars.items():
         units = da.attrs.get("units")
         if units in bad_units:
-            del dataset[vname].attrs["units"]
+            del ds[vname].attrs["units"]
             log.warning(
                 "Variable '%s': units attr was '%s' (placeholder from instrument "
                 "file) and has been removed.  Verify the sensor specification and "
@@ -555,7 +542,7 @@ def _apply_analog_and_unit_hygiene(
                 units,
             )
     # Turbidity often has no units at all (Seapoint: no units in the RSK table).
-    if "turbidity" in dataset.data_vars and "units" not in dataset["turbidity"].attrs:
+    if "turbidity" in ds.data_vars and "units" not in ds["turbidity"].attrs:
         log.warning(
             "Variable 'turbidity' has no units attribute.  Typical units are "
             "'FTU' (Seapoint) or 'NTU' (WET Labs).  Verify the sensor spec and "
@@ -564,8 +551,8 @@ def _apply_analog_and_unit_hygiene(
 
     # seasenselib attrs that duplicate our own provenance fields.
     for redundant in ("processor_level", "source_format_name"):
-        dataset.attrs.pop(redundant, None)
-    return dataset
+        ds.attrs.pop(redundant, None)
+    return ds
 
 
 def _people_counts(people: Mapping[str, str]) -> str:
@@ -596,9 +583,9 @@ def _cleaned(
 
 # The YAML block is used only when the file names no one (RODB headers carry none), else
 # ignored with a warning; a history line says where the people came from.
-def _add_people(dataset: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
+def _add_people(ds: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
     """Add the file's people (cleaned per OceanSITES 1.4), else the mooring YAML's ``people:``."""
-    people, n_warn = _cleaned(lambda: attribution.clean(dataset.attrs), "file")
+    people, n_warn = _cleaned(lambda: attribution.clean(ds.attrs), "file")
     block = mooring.get("people")
     if people and block:
         log.warning(
@@ -609,37 +596,37 @@ def _add_people(dataset: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
         people, n_warn = _cleaned(
             lambda: attribution.people_from_block(block), "mooring YAML"
         )
-        dataset.attrs.update(people)
+        ds.attrs.update(people)
         append_history(
-            dataset,
+            ds,
             f"people: from the mooring YAML ({block.get('people_source') or 'no people_source given'}, "
             f"{_people_counts(people)}, {n_warn} warning{'' if n_warn == 1 else 's'})",
         )
-        return dataset
-    dataset.attrs.update(people)
-    if any(k.startswith("originator_") for k in dataset.attrs):
+        return ds
+    ds.attrs.update(people)
+    if any(k.startswith("originator_") for k in ds.attrs):
         append_history(
-            dataset,
+            ds,
             f"people: cleaned per OceanSITES 1.4 from originator_* ({_people_counts(people)}, "
             f"{n_warn} warning{'' if n_warn == 1 else 's'})",
         )
-    return dataset
+    return ds
 
 
 # A field both give keeps the file's value, with a warning.
-def _add_source(dataset: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
+def _add_source(ds: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
     """Add ``source_*`` field by field: the file's own value, else the mooring YAML's ``source:``."""
     block = mooring.get("source")
-    out, both = attribution.source_attrs(dataset.attrs, block)
+    out, both = attribution.source_attrs(ds.attrs, block)
     for message in both:
         log.warning(f"  {message}")
     if not out:
-        return dataset
-    dataset.attrs.update(out)
+        return ds
+    ds.attrs.update(out)
     own = [
         f
         for f in attribution.CITATION_FIELDS
-        if f"source_{f}" in out and dataset.attrs.get(f"originator_{f}")
+        if f"source_{f}" in out and ds.attrs.get(f"originator_{f}")
     ]
     given = [
         f for f in attribution.CITATION_FIELDS if f"source_{f}" in out and f not in own
@@ -650,86 +637,86 @@ def _add_source(dataset: xr.Dataset, mooring: Mapping[str, Any]) -> xr.Dataset:
     if given:
         note = (block or {}).get("source_note") or "no source_note given"
         parts.append(f"{', '.join(given)} from the mooring YAML ({note})")
-    append_history(dataset, f"source: {' | '.join(parts)}")
-    return dataset
+    append_history(ds, f"source: {' | '.join(parts)}")
+    return ds
 
 
 def _stage1_instrument(  # noqa: C901
-    dataset: xr.Dataset, entry: dict[str, Any], mooring: dict[str, Any]
+    ds: xr.Dataset, entry: dict[str, Any], mooring: dict[str, Any]
 ) -> xr.Dataset:
     """Apply stage 1's transforms to one instrument's raw dataset, in the order they run."""
-    file_type = dataset.attrs.get("file_type") or entry.get("file_type", "")
+    file_type = ds.attrs.get("file_type") or entry.get("file_type", "")
     for issue in check_depth_key(entry, mooring.get("waterdepth")):
         log.warning(f"  [serial {entry.get('serial')}] {issue.message}")
 
     if file_type == "rdi-raw":
-        dataset = _to_canonical_rdi(dataset, entry)
+        ds = _to_canonical_rdi(ds, entry)
     if file_type in _NORTEK_TYPES:
-        dataset = _apply_nortek_xyz(dataset)
+        ds = _apply_nortek_xyz(ds)
     if str(entry.get("instrument", "")).lower() == "adcp":
-        dataset = _set_adcp_orientation(dataset, entry, file_type)
-        dataset = _set_adcp_beam_angle(dataset, entry)
+        ds = _set_adcp_orientation(ds, entry, file_type)
+        ds = _set_adcp_beam_angle(ds, entry)
 
-    dataset = _rename_conductivity(dataset)
-    dataset = _rename_slash_vars(dataset)
+    ds = _rename_conductivity(ds)
+    ds = _rename_slash_vars(ds)
     # The SBE hex reader outputs ODO oxygen as 'oxygen' (umol/L) and 'oxygen_ml_l'
     # (mL/L); rename to the canonical names used by every file type.
-    if "oxygen" in dataset.data_vars:
-        dataset = dataset.rename({"oxygen": "dissolved_oxygen"})
-    if "oxygen_ml_l" in dataset.data_vars:
-        dataset = dataset.rename({"oxygen_ml_l": "dissolved_oxygen_ml_l"})
+    if "oxygen" in ds.data_vars:
+        ds = ds.rename({"oxygen": "dissolved_oxygen"})
+    if "oxygen_ml_l" in ds.data_vars:
+        ds = ds.rename({"oxygen_ml_l": "dissolved_oxygen_ml_l"})
     # SBE ascii/hex temperature is ITS-90; the ASCII reader does not record it.
-    if file_type in ("sbe-ascii", "sbe-hex") and "temperature" in dataset.data_vars:
-        dataset["temperature"].attrs.setdefault("scale", "ITS-90")
+    if file_type in ("sbe-ascii", "sbe-hex") and "temperature" in ds.data_vars:
+        ds["temperature"].attrs.setdefault("scale", "ITS-90")
 
-    dataset = _rename_sensor_vars(dataset, entry)
-    dataset = _drop_file_type_variables(dataset, file_type)
+    ds = _rename_sensor_vars(ds, entry)
+    ds = _drop_file_type_variables(ds, file_type)
     # One sensor record per instrument, from the file and the instrument entry.
-    dataset = sensors.build_record(
-        dataset,
+    ds = sensors.build_record(
+        ds,
         entry,
         safe_serial(entry.get("serial", "")),
         maker="Sea-Bird Scientific" if file_type.startswith("sbe") else None,
-        catalog=catalog.lookup(mooring, entry, _file_serial(dataset)),
+        catalog=catalog.lookup(mooring, entry, _file_serial(ds)),
     )
-    dataset = _add_global_attributes(dataset, mooring)
-    dataset = _add_sources(dataset, mooring)
-    dataset = _add_instrument_metadata(dataset, entry, mooring)
+    ds = _add_global_attributes(ds, mooring)
+    ds = _add_sources(ds, mooring)
+    ds = _add_instrument_metadata(ds, entry, mooring)
     # The people an imported file names, cleaned once, here (its originator_*
     # stay as given).
-    dataset = _add_people(dataset, mooring)
-    dataset = _add_source(dataset, mooring)
-    dataset = _apply_analog_and_unit_hygiene(dataset, entry)
+    ds = _add_people(ds, mooring)
+    ds = _add_source(ds, mooring)
+    ds = _apply_analog_and_unit_hygiene(ds, entry)
 
     # A file whose units attribute is known to be wrong is corrected from the
     # mooring YAML (``units_override``) before the units pass reads it.
-    dataset = _apply_units_override(dataset, entry)
-    stated_units = {v: dataset[v].attrs.get("units") for v in dataset.data_vars}
+    ds = _apply_units_override(ds, entry)
+    stated_units = {v: ds[v].attrs.get("units") for v in ds.data_vars}
     # Raises UnitsError on an unknown or missing unit for a registered variable.
-    dataset = to_canonical_units(dataset, stage=1)
+    ds = to_canonical_units(ds, stage=1)
     # An imported file's units are the originator's word; check the values agree.
     if file_type in ("oceansites", "rodb"):
-        _refuse_out_of_range(dataset, stated_units)
-    if params.ADCP_BIN_DIM in dataset.dims and file_type in ("oceansites", "rodb"):
+        _refuse_out_of_range(ds, stated_units)
+    if params.ADCP_BIN_DIM in ds.dims and file_type in ("oceansites", "rodb"):
         append_history(
-            dataset,
-            f"imported ADCP: {dataset.sizes[params.ADCP_BIN_DIM]} bins, "
+            ds,
+            f"imported ADCP: {ds.sizes[params.ADCP_BIN_DIM]} bins, "
             + (
                 "bin_pressure from the originator (no re-derivation)"
-                if "bin_pressure" in dataset.data_vars
+                if "bin_pressure" in ds.data_vars
                 else "bin depths fixed by the originator; bin_pressure from the "
                 "head pressure in stage 3"
             ),
         )
     # The reader drops records with no time and counts them; say so in history.
-    n_no_time = dataset.attrs.get("n_records_without_time")
+    n_no_time = ds.attrs.get("n_records_without_time")
     if n_no_time:
         append_history(
-            dataset,
+            ds,
             f"dropped {int(n_no_time)} record(s) with no time at read "
-            f"({dataset.attrs.get('source_file', 'raw file')})",
+            f"({ds.attrs.get('source_file', 'raw file')})",
         )
-    return dataset
+    return ds
 
 
 def stage1(

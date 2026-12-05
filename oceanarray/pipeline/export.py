@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import logging
 from collections.abc import Mapping
-from os import PathLike
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +13,7 @@ from oceanarray import _deprecated
 from oceanarray import mooring as _mooring
 from oceanarray.exceptions import MooringError
 from oceanarray.mooring.instruments import instrument_entries
-from oceanarray.paths import Paths, product_file, safe_serial, stage_file
+from oceanarray.paths import PathLike, Paths, product_file, safe_serial, stage_file
 from oceanarray.pipeline.oceansites import (
     OceanSitesError,
     oceansites_filename,
@@ -30,7 +29,7 @@ logger = logging.getLogger(__name__)
 _SKIPPABLE = (OceanSitesError, FileExistsError, OSError, KeyError, ValueError)
 
 
-def _read_array_dict(given: str | PathLike | Mapping | None) -> Mapping:
+def _read_array_dict(given: PathLike | Mapping | None) -> Mapping:
     """Return the parsed ``*.array.yaml`` at *given* ({} for None; a mapping, which the deprecated ``array=`` takes, as it is)."""
     if given is None:
         return {}
@@ -113,17 +112,17 @@ def _export_grid(
 
 
 def export(
-    mooring_path: str | PathLike | None = None,
+    mooring_path: PathLike | None = None,
     paths: Paths | None = None,
     *,
-    array_path: str | PathLike | None = None,
+    array_path: PathLike | None = None,
     grid: bool = True,
     force: bool = False,
     dry_run: bool = False,
-    mooring: str | PathLike | Mapping[str, Any] | None = None,
+    mooring: PathLike | Mapping[str, Any] | None = None,
     mooring_dir: PathLike | None = None,
     out_dir: PathLike | None = None,
-    array: str | PathLike | Mapping | None = None,
+    array: PathLike | Mapping | None = None,
     overwrite: bool | None = None,
 ) -> list[Path]:
     """Write a mooring's stage-3 files and grid as OceanSITES 1.4 files.

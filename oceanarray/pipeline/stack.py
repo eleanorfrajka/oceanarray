@@ -196,12 +196,13 @@ def _build_adcp_bin_ds(ds_parent: xr.Dataset, bin_idx: int) -> xr.Dataset:
 
 
 def _nearest_index(
-    src_t: np.ndarray, tgt_t: np.ndarray, half_window_ns: float
+    src_t: np.ndarray, tgt_t: np.ndarray, half_window_seconds: float
 ) -> np.ndarray:
     """Return the index of the nearest source time within the window per target, else -1."""
     # The window is half-open, [t - half, t + half): a sample exactly half a step
     # from two targets lands on the later one only. On equal distance the earlier
     # sample wins.
+    half = half_window_seconds * 1e9  # the times are in nanoseconds
     n_src = len(src_t)
     if n_src == 0:
         return np.full(len(tgt_t), -1, dtype=np.intp)
@@ -210,8 +211,8 @@ def _nearest_index(
     after = np.clip(k, 0, n_src - 1)
     d_before = np.where(k > 0, tgt_t - src_t[before], np.inf)
     d_after = np.where(k < n_src, src_t[after] - tgt_t, np.inf)
-    ok_before = d_before <= half_window_ns
-    ok_after = d_after < half_window_ns
+    ok_before = d_before <= half
+    ok_after = d_after < half
     use_after = ok_after & (~ok_before | (d_after < d_before))
     return np.where(use_after, after, np.where(ok_before, before, -1))
 
@@ -219,14 +220,14 @@ def _nearest_index(
 def _nearest_subsample(
     ds: xr.Dataset,
     common_time: np.ndarray,
-    half_window_s: float,
+    half_window_seconds: float,
 ) -> dict[str, np.ndarray]:
-    """Return each stack variable's nearest sample on common_time within ±half_window_s."""
+    """Return each stack variable's nearest sample on common_time within ±half_window_seconds."""
     # NaN where no sample falls within the window; no interpolation, no averaging.
     idx = _nearest_index(
         _times_to_float(ds["time"].values),
         _times_to_float(common_time),
-        half_window_s * 1e9,
+        half_window_seconds,
     )
     hit = idx >= 0
     n = len(common_time)

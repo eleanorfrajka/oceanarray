@@ -16,7 +16,7 @@ from oceanarray import mooring as _mooring
 from oceanarray.analysis.derived import knockdown as build_knockdown
 from oceanarray.exceptions import MooringError
 from oceanarray.mooring.instruments import instrument_entries, resolve_nominal_depth
-from oceanarray.paths import should_skip_regeneration
+from oceanarray.paths import PathLike, should_skip_regeneration
 
 from ..config import parameters as params
 from ..paths import safe_serial
@@ -590,12 +590,12 @@ class MooringReport:
         grid: bool = False,
         stack: bool = False,
         mooring_dict: Mapping[str, Any] | None = None,
-        mooring_dir: str | Path | None = None,
-        mooring_path: str | Path | None = None,
+        mooring_dir: PathLike | None = None,
+        mooring_path: PathLike | None = None,
         *,
-        raw_mooring_dir: str | Path | None = None,
+        raw_mooring_dir: PathLike | None = None,
         cfg: Mapping[str, Any] | None = None,
-        yaml_path: str | Path | None = None,
+        yaml_path: PathLike | None = None,
     ) -> Path:
         """Build the mooring's summary page and, when asked, its other pages.
 

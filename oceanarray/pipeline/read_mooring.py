@@ -24,6 +24,7 @@ from oceanarray.mooring.location import (
     is_unknown_latlon_source,
     parse_latlon_with_source,
 )
+from oceanarray.paths import PathLike
 from oceanarray.pipeline import _stage, raw_files
 
 log = logging.getLogger(__name__)
@@ -45,8 +46,8 @@ _INSTRUMENT_ATTRS = (
 
 
 def _resolve_description(
-    mooring: Mapping[str, Any] | str | Path,
-    mooring_dir: str | Path | None,
+    mooring: Mapping[str, Any] | PathLike,
+    mooring_dir: PathLike | None,
     stage: int | None,
     caller: str = "read_mooring",
 ) -> tuple[Mapping[str, Any], Path | None]:
@@ -151,13 +152,13 @@ def header_attrs(
 
 
 def read_mooring(  # noqa: C901
-    mooring: Mapping[str, Any] | str | Path,
+    mooring: Mapping[str, Any] | PathLike,
     *,
     stage: int | None = None,
     serials: Iterable[str] | None = None,
     allow_missing: bool = False,
-    mooring_dir: str | Path | None = None,
-    raw_dir: str | Path | None = None,
+    mooring_dir: PathLike | None = None,
+    raw_dir: PathLike | None = None,
 ) -> dict[str, xr.Dataset]:
     """Read one mooring's instruments into a dict keyed by instrument serial.
 
@@ -284,7 +285,7 @@ def _join_description(
     ds: xr.Dataset,
     entry: dict[str, Any],
     serial: str,
-    instr_type: str,
+    instrument_type: str,
     moor_attrs: dict[str, Any],
 ) -> xr.Dataset:
     """Join a dataset with its mooring YAML (the stamping contract)."""
@@ -321,14 +322,14 @@ def _join_description(
     for key in _INSTRUMENT_ATTRS:
         if entry.get(key) is not None and key not in ds.attrs:
             ds.attrs[key] = entry[key]
-    ds.attrs["instrument"] = instr_type
+    ds.attrs["instrument"] = instrument_type
     ds.attrs["stack"] = bool(entry.get("stack", True))
     return ds
 
 
 def _read_stage(
     serial: str,
-    instr_type: str,
+    instrument_type: str,
     name: str,
     stage: int,
     mooring_dir: Path | None,
@@ -338,7 +339,7 @@ def _read_stage(
     stage_path = paths.stage_file(
         mooring_dir,
         mooring_name=name,
-        instrument=instr_type,
+        instrument=instrument_type,
         serial=serial,
         stage=stage,
     )
@@ -347,14 +348,14 @@ def _read_stage(
             log.warning(
                 "%s: %s s/n %s has no stage-%s file (%s); skipping (allow_missing).",
                 name,
-                instr_type,
+                instrument_type,
                 serial,
                 stage,
                 stage_path.name,
             )
             return None
         raise FileNotFoundError(
-            f"{name}: {instr_type} s/n {serial} has no stage-{stage} file "
+            f"{name}: {instrument_type} s/n {serial} has no stage-{stage} file "
             f"at {stage_path}. Run stage {stage} first, or pass allow_missing=True "
             f"(CLI --allow-mixed-stages)."
         )
@@ -366,7 +367,7 @@ def _read_stage(
             "%s: %s s/n %s stage-%s file has no '%s' marker (written before it "
             "existed); inferring stage %s from the filename. Run stamp to persist it.",
             name,
-            instr_type,
+            instrument_type,
             serial,
             stage,
             _stage.STAGE_ATTR,

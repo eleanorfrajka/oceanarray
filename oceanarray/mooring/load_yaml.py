@@ -4,7 +4,6 @@ The file is shared with moordiag, so :func:`load` keeps every key and value as w
 """
 
 from collections.abc import Mapping
-from os import PathLike
 from pathlib import Path
 
 import yaml
@@ -12,9 +11,10 @@ import yaml
 from oceanarray import _deprecated
 from oceanarray.exceptions import MooringError
 from oceanarray.mooring.check_yaml import _check_data, _resolve_relative_paths
+from oceanarray.paths import PathLike
 
 
-def _resolve_path(mooring: str | PathLike, proc_dir: str | PathLike | None) -> Path:
+def _resolve_path(mooring: PathLike, proc_dir: PathLike | None) -> Path:
     """Resolve a reference (a YAML path, or a bare name + *proc_dir*) to a YAML path."""
     path = Path(mooring)
     if path.suffix in {".yaml", ".yml"} or path.exists():
@@ -25,7 +25,7 @@ def _resolve_path(mooring: str | PathLike, proc_dir: str | PathLike | None) -> P
     return path
 
 
-def folder_mooring_path(folder: str | PathLike, caller: str) -> Path:
+def folder_mooring_path(folder: PathLike, caller: str) -> Path:
     """Return the path of the one ``*.mooring.yaml`` in *folder*.
 
     Parameters
@@ -55,10 +55,10 @@ def folder_mooring_path(folder: str | PathLike, caller: str) -> Path:
 
 
 def load(
-    mooring_path: str | PathLike | Mapping | None = None,
+    mooring_path: PathLike | Mapping | None = None,
     *,
-    proc_dir: str | PathLike | None = None,
-    mooring: str | PathLike | Mapping | None = None,
+    proc_dir: PathLike | None = None,
+    mooring: PathLike | Mapping | None = None,
 ) -> dict:
     """Load and validate one mooring YAML.
 
@@ -120,7 +120,7 @@ def load(
     return data
 
 
-def load_array(array_path: str | PathLike) -> dict:
+def load_array(array_path: PathLike) -> dict:
     """Read an array YAML (``*.array.yaml``).
 
     Parameters

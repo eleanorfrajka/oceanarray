@@ -77,19 +77,19 @@ def test_worst_flag_nan_treated_as_missing():
 
 def test_nearest_subsample_picks_within_window():
     ds = _ds("temperature", [10.0, 20.0, 30.0], _dt([0.0, 10.0, 20.0]))
-    out = H._nearest_subsample(ds, _dt([10.0]), half_window_s=2.0)
+    out = H._nearest_subsample(ds, _dt([10.0]), half_window_seconds=2.0)
     np.testing.assert_allclose(out["temperature"], [20.0])
 
 
 def test_nearest_subsample_nan_outside_window():
     ds = _ds("temperature", [10.0, 20.0], _dt([0.0, 100.0]))
-    out = H._nearest_subsample(ds, _dt([50.0]), half_window_s=5.0)
+    out = H._nearest_subsample(ds, _dt([50.0]), half_window_seconds=5.0)
     assert np.isnan(out["temperature"][0])
 
 
 def test_nearest_subsample_missing_var_is_nan():
     ds = _ds("temperature", [10.0, 20.0], _dt([0.0, 10.0]))
-    out = H._nearest_subsample(ds, _dt([0.0]), half_window_s=5.0)
+    out = H._nearest_subsample(ds, _dt([0.0]), half_window_seconds=5.0)
     assert np.isnan(out["salinity"][0])  # salinity absent -> NaN
 
 

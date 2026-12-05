@@ -9,6 +9,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Added
 
+- Public `oceanarray.paths.PathLike` type alias (`str | os.PathLike[str]`) for a path argument (#NNN).
 - `plotters.colorbars` holds the colorbar helpers (`colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks`, `unit_colorbar`); `colorbar_norm(percentiles=)` sets the data percentiles (#187).
 - Developer guide: `fig_`, `plot_` and `draw_` names for figures, panels and elements, and the argument names of panel functions (#187).
 - The API page lists `oa.concat` and the public modules several subpackages import (`pipeline.concat`, `mask_rules`, `pipeline.sensors`, `provenance`, …) (#180).

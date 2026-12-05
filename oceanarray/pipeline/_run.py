@@ -5,19 +5,18 @@ from __future__ import annotations
 import logging
 import math
 from collections.abc import Iterable, Mapping
-from os import PathLike
 from pathlib import Path
 from typing import Any
 
 from oceanarray import _deprecated, mask_rules
 from oceanarray.config import parameters as params
-from oceanarray.paths import Paths, product_file, stale_file
+from oceanarray.paths import PathLike, Paths, product_file, stale_file
 
 log = logging.getLogger(__name__)
 
 
 def run(  # noqa: C901
-    mooring_path: str | PathLike | None = None,
+    mooring_path: PathLike | None = None,
     paths: Paths | None = None,
     *,
     stages: int | str | Iterable[int] | None = None,
@@ -32,7 +31,7 @@ def run(  # noqa: C901
     mask_flags: Iterable[int] | Mapping[str, Iterable[int]] | None = None,
     stack_stage: int = 3,
     report: bool = False,
-    mooring: str | PathLike | Mapping[str, Any] | None = None,
+    mooring: PathLike | Mapping[str, Any] | None = None,
     mooring_dir: PathLike | None = None,
     raw_dir: PathLike | None = None,
     caldip_dir: PathLike | None = None,

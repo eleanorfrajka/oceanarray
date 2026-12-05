@@ -24,6 +24,7 @@ from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
 from oceanarray.mooring.location import parse_coordinate
 from oceanarray.originator_flags import MAPPED_SUFFIX
+from oceanarray.paths import PathLike
 from oceanarray.pipeline import _attribution as attribution
 from oceanarray.pipeline import _stage, sensors
 from oceanarray.pipeline.dataset import time_axis
@@ -1126,14 +1127,14 @@ def _chunks(ds: xr.Dataset) -> dict[str, int]:
 
 
 def concat_moorings(
-    mooring_paths: Sequence[str | Path] | None = None,
+    mooring_paths: Sequence[PathLike] | None = None,
     *,
     name: str,
-    out_dir: str | Path | None = None,
+    out_dir: PathLike | None = None,
     force: bool = False,
     dry_run: bool = False,
     mask_flags: Iterable[int] | Mapping[str, Iterable[int]] | None = None,
-    descriptions: Sequence[str | Path] | None = None,
+    descriptions: Sequence[PathLike] | None = None,
     overwrite: bool | None = None,
 ) -> Path:
     """Concatenate the stacks of the moorings named, and write the site stack.

@@ -28,7 +28,7 @@ from oceanarray.history import append_history
 from oceanarray.logger import StageLog
 from oceanarray.mooring.instruments import instrument_entries
 from oceanarray.mooring.location import parse_latlon_with_source
-from oceanarray.paths import safe_serial
+from oceanarray.paths import PathLike, safe_serial
 from oceanarray.pipeline import _stage, sensors
 from oceanarray.pipeline.calibration import CALDIP_STUB_APPLIED
 from oceanarray.pipeline.coordinate import (
@@ -698,7 +698,7 @@ def _stage3_files(
     *,
     serials: list[str] | None = None,
     force: bool = False,
-    caldip_dir: str | Path | None = None,
+    caldip_dir: PathLike | None = None,
     exclude: set[str] | frozenset[str] = frozenset(),
     log: Callable[..., None] = print,
 ) -> _stage.StageRun:

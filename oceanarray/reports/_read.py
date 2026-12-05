@@ -281,7 +281,7 @@ _PRIMARY_VARS = [
 
 def _read_instrument_info(
     proc_dir: Path,
-    instr_type: str,
+    instrument_type: str,
     mooring: str,
     serial: str,
     *,
@@ -293,7 +293,7 @@ def _read_instrument_info(
     ``mask_rules.stack_rule``, like the figures; None for the rule the file records,
     else the default.
     """
-    base = proc_dir / instr_type / f"{mooring}_{serial}"
+    base = proc_dir / instrument_type / f"{mooring}_{serial}"
     nc_path = None
     # Prefer stage 3, fall back to stage 2; raw stage-1 files are never read here.
     for suffix in (paths.stage_suffix(3), paths.stage_suffix(2)):
@@ -369,11 +369,11 @@ def _read_instrument_info(
 
 
 def _read_timing_info(  # noqa: C901
-    proc_dir: Path, instr_type: str, mooring: str, serial: str
+    proc_dir: Path, instrument_type: str, mooring: str, serial: str
 ) -> dict[str, Any]:
     """Read deployment-timing attrs from the stage 2 NC file."""
     # Stage 2, not stage 3: the timing metadata is written during stage 2.
-    nc_path = proc_dir / instr_type / f"{mooring}_{serial}{paths.stage_suffix(2)}"
+    nc_path = proc_dir / instrument_type / f"{mooring}_{serial}{paths.stage_suffix(2)}"
     if not nc_path.exists():
         return {}
     try:
@@ -462,12 +462,12 @@ def _read_timing_info(  # noqa: C901
             "dt_s": dt_s,
         }
     except (OSError, KeyError, ValueError) as e:
-        log.warning("%s s/n %s: timing not read (%s)", instr_type, serial, e)
+        log.warning("%s s/n %s: timing not read (%s)", instrument_type, serial, e)
         return {}
 
 
 def _read_sensor_record(
-    proc_dir: Path, instr_type: str, mooring: str, serial: str
+    proc_dir: Path, instrument_type: str, mooring: str, serial: str
 ) -> dict[str, Any] | None:
     """Return what an instrument's sensor record says of it, from its latest stage file.
 
@@ -475,7 +475,7 @@ def _read_sensor_record(
     ----------
     proc_dir : pathlib.Path
         The processing root.
-    instr_type, mooring, serial : str
+    instrument_type, mooring, serial : str
         Which instrument.
 
     Returns
@@ -489,7 +489,9 @@ def _read_sensor_record(
     """
     for stage in (3, 2, 1):
         nc_path = (
-            proc_dir / instr_type / f"{mooring}_{serial}{paths.stage_suffix(stage)}"
+            proc_dir
+            / instrument_type
+            / f"{mooring}_{serial}{paths.stage_suffix(stage)}"
         )
         if nc_path.exists():
             break
@@ -530,10 +532,10 @@ def _read_sensor_record(
 
 
 def _read_sensor_info(
-    proc_dir: Path, instr_type: str, mooring: str, serial: str
+    proc_dir: Path, instrument_type: str, mooring: str, serial: str
 ) -> list[dict[str, Any]]:
     """Return one dict per SENSOR_* variable found in the stage2 NC file."""
-    nc_path = proc_dir / instr_type / f"{mooring}_{serial}{paths.stage_suffix(2)}"
+    nc_path = proc_dir / instrument_type / f"{mooring}_{serial}{paths.stage_suffix(2)}"
     if not nc_path.exists():
         return []
     try:
@@ -577,6 +579,6 @@ def _read_sensor_info(
         return rows
     except (OSError, KeyError, ValueError) as e:
         log.warning(
-            "%s s/n %s: sensor information not read (%s)", instr_type, serial, e
+            "%s s/n %s: sensor information not read (%s)", instrument_type, serial, e
         )
         return []

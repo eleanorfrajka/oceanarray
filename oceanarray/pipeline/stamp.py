@@ -11,6 +11,7 @@ import netCDF4
 from oceanarray import paths
 from oceanarray.exceptions import StageError
 from oceanarray.history import history_stamp
+from oceanarray.paths import PathLike
 from oceanarray.pipeline._stage import STAGE_ATTR
 
 _STAGES = (1, 2, 3)
@@ -24,7 +25,7 @@ def _parse_stage(path: Path) -> int | None:
     return None
 
 
-def stamp_file(path: str | Path, stage: int) -> bool:
+def stamp_file(path: PathLike, stage: int) -> bool:
     """Write the ``processing_stage`` marker into one stage file, in place.
 
     Parameters

@@ -22,6 +22,7 @@ import numpy as np
 import xarray as xr
 
 from oceanarray.config import labels
+from oceanarray.paths import PathLike
 from oceanarray.plotters.colorbars import nice_colorbar_bounds
 from oceanarray.plotters.helpers import tukey_smooth
 
@@ -30,7 +31,7 @@ log = logging.getLogger(__name__)
 
 def animate_hodograph(
     ds: xr.Dataset,
-    output_path: str | Path,
+    output_path: PathLike,
     u_var: str = "east_velocity",
     v_var: str = "north_velocity",
     lp_days: float = 4.0,

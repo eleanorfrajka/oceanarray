@@ -12,18 +12,19 @@ import pandas as pd
 import xarray as xr
 
 from oceanarray import _deprecated
+from oceanarray.paths import PathLike
 
 log = logging.getLogger(__name__)
 
 
-def _parse_nortek_coord_system(hdr_path: Path) -> str:
+def _parse_nortek_coord_system(header_path: Path) -> str:
     """Return the coordinate system from a Nortek .hdr file (BEAM/XYZ/ENU or UNK)."""
     # Two header formats: old text ("Coordinate system   BEAM", 2+ spaces, above the
     # "Data file format" line) and new CSV (CY="BEAM" in a GETAVG, line).
     # Neither found -> "UNK", never assumed ENU, so stage 3 refuses to treat the
     # velocities as geographic.
     try:
-        with hdr_path.open(encoding="utf-8", errors="replace") as f:
+        with header_path.open(encoding="utf-8", errors="replace") as f:
             for line in f:
                 # Old text-format header block (ends at "Data file format")
                 if "Data file format" in line:
@@ -38,19 +39,19 @@ def _parse_nortek_coord_system(hdr_path: Path) -> str:
                         return cy.group(1).strip().upper()
     except OSError as e:
         log.warning(
-            "%s: header not read (%s); coordinate system unknown", hdr_path.name, e
+            "%s: header not read (%s); coordinate system unknown", header_path.name, e
         )
     return "UNK"
 
 
-def _parse_nortek_T_matrix_hdr(hdr_path: Path) -> dict[str, float] | None:
+def _parse_nortek_T_matrix_hdr(header_path: Path) -> dict[str, float] | None:
     """Parse the 3×3 Nortek transformation matrix from a .hdr file."""
     # "Transformation matrix" line holds the first 3 values; two indented
     # continuation lines hold 3 each. None if fewer than 9 values are found.
     try:
         floats: list = []
         in_matrix = False
-        with hdr_path.open(encoding="utf-8", errors="replace") as f:
+        with header_path.open(encoding="utf-8", errors="replace") as f:
             for line in f:
                 if "Data file format" in line:
                     break
@@ -77,7 +78,7 @@ def _parse_nortek_T_matrix_hdr(hdr_path: Path) -> dict[str, float] | None:
             keys = ["M11", "M12", "M13", "M21", "M22", "M23", "M31", "M32", "M33"]
             return {k: floats[i] for i, k in enumerate(keys)}
     except (OSError, ValueError) as e:
-        log.warning("%s: transformation matrix not read (%s)", hdr_path.name, e)
+        log.warning("%s: transformation matrix not read (%s)", header_path.name, e)
     return None
 
 
@@ -111,14 +112,14 @@ def _parse_nortek_T_matrix_csv(csv_path: Path) -> dict[str, float] | None:
     return None
 
 
-def _parse_nortek_pressure_cal(hdr_path: Path) -> dict:
+def _parse_nortek_pressure_cal(header_path: Path) -> dict:
     """Return pressure sensor calibration key-value pairs from a Nortek .hdr file."""
     # The block starts at a "Pressure ... calibration" line and ends at the next blank
     # line; returns {} if not found.
     cal: dict = {}
     in_section = False
     try:
-        with hdr_path.open(encoding="utf-8", errors="replace") as f:
+        with header_path.open(encoding="utf-8", errors="replace") as f:
             for line in f:
                 if "Data file format" in line:
                     break
@@ -140,23 +141,23 @@ def _parse_nortek_pressure_cal(hdr_path: Path) -> dict:
     return cal
 
 
-def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.Dataset:  # noqa: C901
+def _to_canonical_nortek(ds: xr.Dataset, coord_system: str = "ENU") -> xr.Dataset:  # noqa: C901
     """Normalise the variable names seasenselib's Nortek readers produce."""
     # The .hdr lists .dat and .dia columns together, so seasenselib makes phantom
     # _1/_2 duplicates of every variable (always NaN); the steps below undo that.
     # ── 1. Pressure: first occurrence is dbar, second is metres ──────────
-    if "pressure_1" in dataset.data_vars and "pressure" not in dataset.data_vars:
-        dataset = dataset.rename_vars({"pressure_1": "pressure"})
+    if "pressure_1" in ds.data_vars and "pressure" not in ds.data_vars:
+        ds = ds.rename_vars({"pressure_1": "pressure"})
 
-    if "pressure_2" in dataset.data_vars:
-        p2 = dataset["pressure_2"]
+    if "pressure_2" in ds.data_vars:
+        p2 = ds["pressure_2"]
         if np.all(np.isnan(p2.values)):
-            dataset = dataset.drop_vars("pressure_2")
+            ds = ds.drop_vars("pressure_2")
         else:
             attrs = dict(p2.attrs)
             attrs.update({"units": "m", "long_name": "Depth"})
-            dataset = dataset.drop_vars("pressure_2")
-            dataset["depth"] = p2.assign_attrs(attrs)
+            ds = ds.drop_vars("pressure_2")
+            ds["depth"] = p2.assign_attrs(attrs)
 
     # ── 2. Drop all _{n} phantom duplicates ───────────────────────────────
     # seasenselib reads both .dat and .dia column definitions from the .hdr,
@@ -165,29 +166,29 @@ def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.D
     # suffix — drop if the plain base exists OR if the column is entirely NaN.
     _suffix_re = re.compile(r"^(.+)_\d+$")
     _to_drop = []
-    for _vname in list(dataset.data_vars):
+    for _vname in list(ds.data_vars):
         _m = _suffix_re.match(_vname)
         if not _m:
             continue
         _base = _m.group(1)
-        if _base in dataset.data_vars or (
-            dataset[_vname].dtype.kind == "f"
-            and dataset[_vname].size > 0
-            and bool(np.all(np.isnan(dataset[_vname].values)))
+        if _base in ds.data_vars or (
+            ds[_vname].dtype.kind == "f"
+            and ds[_vname].size > 0
+            and bool(np.all(np.isnan(ds[_vname].values)))
         ):
             _to_drop.append(_vname)
     if _to_drop:
-        dataset = dataset.drop_vars(_to_drop)
+        ds = ds.drop_vars(_to_drop)
 
     # Drop redundant datetime component columns — the time coordinate suffices.
     _dt_cols = ["Year", "Month", "Day", "Hour", "Minute", "Second"]
-    _dt_drop = [c for c in _dt_cols if c in dataset.data_vars]
+    _dt_drop = [c for c in _dt_cols if c in ds.data_vars]
     if _dt_drop:
-        dataset = dataset.drop_vars(_dt_drop)
+        ds = ds.drop_vars(_dt_drop)
 
     # ── 3. Velocity renaming based on coordinate system ───────────────────
     cs = coord_system.strip().upper()
-    dataset.attrs["coordinate_system"] = cs
+    ds.attrs["coordinate_system"] = cs
 
     _vel_src = ["east_velocity", "north_velocity", "up_velocity"]
     if cs == "BEAM":
@@ -203,10 +204,10 @@ def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.D
         rename_map = {
             src: dst
             for src, dst in zip(_vel_src, _vel_dst, strict=False)
-            if src in dataset.data_vars
+            if src in ds.data_vars
         }
         if rename_map:
-            dataset = dataset.rename_vars(rename_map)
+            ds = ds.rename_vars(rename_map)
 
     # ── 4. Amplitude renaming — always beam-based, not ENU ───────────────
     _amp_rename = {
@@ -216,14 +217,14 @@ def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.D
             ("north_amplitude", "amplitude_beam2"),
             ("up_amplitude", "amplitude_beam3"),
         ]
-        if s in dataset.data_vars
+        if s in ds.data_vars
     }
     if _amp_rename:
-        dataset = dataset.rename_vars(_amp_rename)
+        ds = ds.rename_vars(_amp_rename)
         for _aname in _amp_rename.values():
-            if _aname in dataset.data_vars:
-                dataset[_aname].attrs.setdefault("units", "counts")
-                dataset[_aname].attrs.setdefault(
+            if _aname in ds.data_vars:
+                ds[_aname].attrs.setdefault("units", "counts")
+                ds[_aname].attrs.setdefault(
                     "long_name", f"Acoustic signal amplitude {_aname[-1]}"
                 )
 
@@ -246,16 +247,16 @@ def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.D
     _norm_rename: dict = {}
     _norm_drop: list = []
     for _old, _new in _NORTEK_RENAME.items():
-        if _old not in dataset.data_vars:
+        if _old not in ds.data_vars:
             continue
-        if _new in dataset.data_vars:
+        if _new in ds.data_vars:
             _norm_drop.append(_old)  # canonical already exists; drop the duplicate
         else:
             _norm_rename[_old] = _new
     if _norm_rename:
-        dataset = dataset.rename_vars(_norm_rename)
+        ds = ds.rename_vars(_norm_rename)
     if _norm_drop:
-        dataset = dataset.drop_vars(_norm_drop)
+        ds = ds.drop_vars(_norm_drop)
 
     # ── 6. CSV format: demote constant time-series to attrs; drop scaffolding ──
     # The nortek-csv-oa reader stores deployment-config columns as full time series
@@ -268,21 +269,21 @@ def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.D
         "ncells": "nortek_ncells",
     }
     for _cv, _ca in _CSV_TO_ATTR.items():
-        if _cv not in dataset.data_vars:
+        if _cv not in ds.data_vars:
             continue
-        _arr = dataset[_cv].values
+        _arr = ds[_cv].values
         if _arr.dtype.kind in ("U", "S", "O"):
             _unique = list({str(x) for x in _arr.flat})
             if len(_unique) == 1:
-                dataset.attrs.setdefault(_ca, _unique[0])
-                dataset = dataset.drop_vars(_cv)
+                ds.attrs.setdefault(_ca, _unique[0])
+                ds = ds.drop_vars(_cv)
         else:
             try:
                 _farr = _arr.astype(float)
                 _uv = np.unique(_farr[np.isfinite(_farr)])
                 if len(_uv) == 1:
-                    dataset.attrs.setdefault(_ca, float(_uv[0]))
-                    dataset = dataset.drop_vars(_cv)
+                    ds.attrs.setdefault(_ca, float(_uv[0]))
+                    ds = ds.drop_vars(_cv)
             except (ValueError, TypeError):
                 pass
 
@@ -293,9 +294,9 @@ def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.D
         "idx",
         "ensemblecounter",
     ]
-    _csv_drop = [v for v in _CSV_DROP if v in dataset.data_vars]
+    _csv_drop = [v for v in _CSV_DROP if v in ds.data_vars]
     if _csv_drop:
-        dataset = dataset.drop_vars(_csv_drop)
+        ds = ds.drop_vars(_csv_drop)
 
     # ── 7. Consolidate per-beam amplitude and correlation into (time, beam) ─
     # Combine amplitude_beam1/2/3 → amplitude(time, beam) and
@@ -307,21 +308,21 @@ def _to_canonical_nortek(dataset: xr.Dataset, coord_system: str = "ENU") -> xr.D
         ("correlation", "%", "Acoustic signal correlation"),
     ]:
         _bvars = [f"{_basename}_beam{i}" for i in range(1, 4)]
-        if not all(v in dataset.data_vars for v in _bvars):
+        if not all(v in ds.data_vars for v in _bvars):
             continue
-        if any(dataset[v].ndim != 1 for v in _bvars):
+        if any(ds[v].ndim != 1 for v in _bvars):
             continue
-        _tdim = dataset[_bvars[0]].dims[0]
-        _arr = np.stack([dataset[v].values for v in _bvars], axis=-1).astype(np.float32)
-        dataset[_basename] = xr.DataArray(
+        _tdim = ds[_bvars[0]].dims[0]
+        _arr = np.stack([ds[v].values for v in _bvars], axis=-1).astype(np.float32)
+        ds[_basename] = xr.DataArray(
             _arr,
             dims=(_tdim, "beam"),
             coords={"beam": np.array([1, 2, 3], dtype=np.int8)},
             attrs={"units": _units, "long_name": _long_name},
         )
-        dataset = dataset.drop_vars(_bvars)
+        ds = ds.drop_vars(_bvars)
 
-    return dataset
+    return ds
 
 
 def _canonical_nortek_var_name(col: str) -> str:
@@ -444,7 +445,7 @@ def _add_nortek_csv_attributes(ds: xr.Dataset) -> xr.Dataset:
 
 
 def load_nortek_csv(
-    file_path: str | Path,
+    file_path: PathLike,
     header_file: str | None = None,  # noqa: ARG001
 ) -> xr.Dataset:
     """Load Nortek CSV data exported from AquaPro software.

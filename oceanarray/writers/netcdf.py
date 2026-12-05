@@ -16,6 +16,7 @@ from xarray.coding.times import CFDatetimeCoder
 
 from oceanarray import provenance
 from oceanarray.exceptions import MooringError
+from oceanarray.paths import PathLike
 from oceanarray.writers.dtypes import cast_attr_dtypes, cast_output_dtypes
 
 log = logging.getLogger(__name__)
@@ -251,7 +252,7 @@ def as_stored(ds: xr.Dataset) -> xr.Dataset:
 
 def write(
     ds: xr.Dataset,
-    path: str | Path,
+    path: PathLike,
     *,
     overwrite: bool = False,
     chunks: Mapping[str, int] | None = None,

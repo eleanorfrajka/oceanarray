@@ -1457,7 +1457,7 @@ def _draw_hodograph_pair(
     smooth_hours: float,
     lp_days: float,
     units: str,
-    dt_s: float,
+    dt_seconds: float,
 ) -> Any:
     """Draw one row (raw + eddy panels) of a hodograph figure onto two Axes."""
     # Raw: Tukey-smoothed east vs north density; eddy: low-pass rolling mean removed,
@@ -1465,8 +1465,8 @@ def _draw_hodograph_pair(
     # for the figure), or None if neither panel had enough finite data.
     import pandas as pd
 
-    smooth_n = max(3, int(round(smooth_hours * 3600.0 / dt_s)))
-    lp_n = max(3, int(round(lp_days * 86400.0 / dt_s)))
+    smooth_n = max(3, int(round(smooth_hours * 3600.0 / dt_seconds)))
+    lp_n = max(3, int(round(lp_days * 86400.0 / dt_seconds)))
 
     e_sm = tukey_smooth(east_1d, smooth_n)
     n_sm = tukey_smooth(north_1d, smooth_n)

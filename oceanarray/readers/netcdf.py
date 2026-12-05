@@ -7,8 +7,10 @@ from pathlib import Path
 
 import xarray as xr
 
+from oceanarray.paths import PathLike
 
-def read_netcdf(path: str | Path) -> xr.Dataset:
+
+def read_netcdf(path: PathLike) -> xr.Dataset:
     """Open an oceanarray netCDF file and return it unchanged.
 
     Parameters

@@ -1,7 +1,7 @@
 """The settings in a mooring YAML (``deployment_settings``, report options), as opposed to its facts."""
 
+import os
 from collections.abc import Mapping
-from os import PathLike
 from typing import Any
 
 import yaml
@@ -45,7 +45,7 @@ def _plain(value: Any) -> Any:
         and getattr(value, "ndim", 1) == 0
     ):
         return value.item()
-    if isinstance(value, PathLike):
+    if isinstance(value, os.PathLike):
         return str(value)
     return value
 

@@ -71,11 +71,11 @@ def _format_drift(offset_s: float | None) -> str:
 
 
 def _read_stage_times(
-    stage: int, proc_dir: Path, instr_type: str, mooring: str, serial: str
+    stage: int, proc_dir: Path, instrument_type: str, mooring: str, serial: str
 ) -> tuple:
     """Return (t_start_str, t_end_str) from the stage-*stage* NC, or ('—', '—')."""
     stage_path = (
-        proc_dir / instr_type / f"{mooring}_{serial}{paths.stage_suffix(stage)}"
+        proc_dir / instrument_type / f"{mooring}_{serial}{paths.stage_suffix(stage)}"
     )
     if not stage_path.exists():
         return "—", "—"
@@ -95,7 +95,7 @@ def _read_stage_times(
         return t0, t1
 
 
-def _instrument_label(instr_type: str, serial: str) -> str:
+def _instrument_label(instrument_type: str, serial: str) -> str:
     """Return a human-readable instrument label, e.g. 'SBE37 26261'."""
     _display = {
         "microcat": "SBE37",
@@ -107,7 +107,7 @@ def _instrument_label(instr_type: str, serial: str) -> str:
         "adcp": "ADCP",
         "ADCP": "ADCP",
     }
-    label = _display.get(instr_type, instr_type)
+    label = _display.get(instrument_type, instrument_type)
     return f"{label} {serial}" if serial else label
 
 

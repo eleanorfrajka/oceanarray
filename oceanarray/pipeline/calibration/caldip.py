@@ -21,7 +21,7 @@ import xarray as xr
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import TABLES, UnitsError, resolve_units
 from oceanarray.exceptions import OceanarrayError
-from oceanarray.paths import safe_serial
+from oceanarray.paths import PathLike, safe_serial
 
 log = logging.getLogger(__name__)
 
@@ -115,7 +115,7 @@ def canonical_serial(serial: Any) -> str:
     return safe.lstrip("0") or safe
 
 
-def read_caldip_cast(path: str | Path) -> xr.Dataset:
+def read_caldip_cast(path: PathLike) -> xr.Dataset:
     """Open one ``{cast}_caldip.nc``, check it, and return it in memory with join-key serials and canonical units.
 
     A real conversion scales values and records ``units_converted_from`` and ``units_conversion_factor``.
