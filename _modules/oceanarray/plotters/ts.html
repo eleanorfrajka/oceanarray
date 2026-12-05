@@ -1,0 +1,1254 @@
+
+
+<!DOCTYPE html>
+<html class="writer-html5" lang="en" data-content_root="../../../">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>oceanarray.plotters.ts &mdash; oceanarray 0.6.0.post1.dev61 documentation</title>
+      <link rel="stylesheet" type="text/css" href="../../../_static/pygments.css?v=03e43079" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/theme.css?v=9edc463e" />
+      <link rel="stylesheet" type="text/css" href="../../../_static/css/custom.css?v=a3d0f024" />
+
+  
+      <script src="../../../_static/jquery.js?v=5d32c60e"></script>
+      <script src="../../../_static/_sphinx_javascript_frameworks_compat.js?v=2cd50e6c"></script>
+      <script src="../../../_static/documentation_options.js?v=60f0f9c9"></script>
+      <script src="../../../_static/doctools.js?v=fd6eb6e6"></script>
+      <script src="../../../_static/sphinx_highlight.js?v=6ffebe34"></script>
+      <script crossorigin="anonymous" integrity="sha256-Ae2Vz/4ePdIu6ZyI/5ZGsYnb+m0JlOmKPjt6XZ9JJkA=" src="https://cdnjs.cloudflare.com/ajax/libs/require.js/2.3.4/require.min.js"></script>
+    <script src="../../../_static/js/theme.js"></script>
+    <link rel="index" title="Index" href="../../../genindex.html" />
+    <link rel="search" title="Search" href="../../../search.html" /> 
+</head>
+
+<body class="wy-body-for-nav"> 
+  <div class="wy-grid-for-nav">
+    <nav data-toggle="wy-nav-shift" class="wy-nav-side">
+      <div class="wy-side-scroll">
+        <div class="wy-side-nav-search" >
+
+          
+          
+          <a href="../../../index.html" class="icon icon-home">
+            oceanarray
+              <img src="../../../_static/oceanarray_icon.png" class="logo" alt="Logo"/>
+          </a>
+<div role="search">
+  <form id="rtd-search-form" class="wy-form" action="../../../search.html" method="get">
+    <input type="text" name="q" placeholder="Search docs" aria-label="Search docs" />
+    <input type="hidden" name="check_keywords" value="yes" />
+    <input type="hidden" name="area" value="default" />
+  </form>
+</div>
+        </div><div class="wy-menu wy-menu-vertical" data-spy="affix" role="navigation" aria-label="Navigation menu">
+              <p class="caption" role="heading"><span class="caption-text">Getting started</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../installation.html">Installation</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../quickstart.html">Quickstart</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../reports.html">Reports</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://ocean-uhh.github.io/oceanarray/_static/demo/dune2/dune2_1_2026_report.html">Example report</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../troubleshooting.html">Troubleshooting</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">How it works</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../processing_framework.html">Processing stages</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../files.html">Files and folders</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Methods</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/standardisation.html">Stage 1: read</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/trimming.html">Stage 2: trim and clocks</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/auto_qc.html">Stage 3: QC flags</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/nortek_coordinate_transform.html">Stage 3: Aquadopp velocity</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../calibration_dips.html">Calibration dips</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/time_gridding.html">Stack</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/vertical_gridding.html">Grid</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/concatenation.html">Several deployments of a site</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/oceansites_export.html">OceanSITES export</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Inputs and outputs</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../configuration_files.html">Configuration files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../oceanarray_format.html">Output files</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../oceanSITES_manual.html">OceanSITES manual</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Interfaces</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../cli_reference.html">Command line</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../oceanarray.html">Python API</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Upgrading</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../migrating_0_7_0.html">From 0.6.1 to 0.7.0</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../migrating_0_6_1.html">From 0.6.0 to 0.6.1</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../migrating_0_6_0.html">From 0.5 to 0.6</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../migration.html">Older versions</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Background</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../rapid_heritage.html">RAPID heritage</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../legacy.html">Legacy modules</a></li>
+</ul>
+<p class="caption" role="heading"><span class="caption-text">Development</span></p>
+<ul>
+<li class="toctree-l1"><a class="reference internal" href="../../../roadmap.html">Roadmap</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../developer.html">Developer guide</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../project_structure.html">Project structure</a></li>
+<li class="toctree-l1"><a class="reference internal" href="../../../methods/calibration.html">Calibration correction (design)</a></li>
+<li class="toctree-l1"><a class="reference external" href="https://github.com/ocean-uhh/oceanarray">GitHub repository</a></li>
+</ul>
+
+        </div>
+      </div>
+    </nav>
+
+    <section data-toggle="wy-nav-shift" class="wy-nav-content-wrap"><nav class="wy-nav-top" aria-label="Mobile navigation menu" >
+          <i data-toggle="wy-nav-top" class="fa fa-bars"></i>
+          <a href="../../../index.html">oceanarray</a>
+      </nav>
+
+      <div class="wy-nav-content">
+        <div class="rst-content">
+          <div role="navigation" aria-label="Page navigation">
+  <ul class="wy-breadcrumbs">
+      <li><a href="../../../index.html" class="icon icon-home" aria-label="Home"></a></li>
+          <li class="breadcrumb-item"><a href="../../index.html">Module code</a></li>
+      <li class="breadcrumb-item active">oceanarray.plotters.ts</li>
+      <li class="wy-breadcrumbs-aside">
+      </li>
+  </ul>
+  <hr/>
+</div>
+          <div role="main" class="document" itemscope="itemscope" itemtype="http://schema.org/Article">
+           <div itemprop="articleBody">
+             
+  <h1>Source code for oceanarray.plotters.ts</h1><div class="highlight"><pre>
+<span></span><span class="sd">"""T-S diagram figures: each picks the data (masking, θ) and draws it from :mod:`.ts_panels`."""</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">__future__</span><span class="w"> </span><span class="kn">import</span> <span class="n">annotations</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">functools</span>
+<span class="kn">import</span><span class="w"> </span><span class="nn">logging</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">collections.abc</span><span class="w"> </span><span class="kn">import</span> <span class="n">Callable</span><span class="p">,</span> <span class="n">Iterable</span><span class="p">,</span> <span class="n">Sequence</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">dataclasses</span><span class="w"> </span><span class="kn">import</span> <span class="n">dataclass</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">typing</span><span class="w"> </span><span class="kn">import</span> <span class="n">TYPE_CHECKING</span><span class="p">,</span> <span class="n">Any</span>
+
+<span class="kn">import</span><span class="w"> </span><span class="nn">numpy</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">np</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">oceanarray</span><span class="w"> </span><span class="kn">import</span> <span class="n">_deprecated</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">oceanarray.pipeline.masking</span><span class="w"> </span><span class="kn">import</span> <span class="n">masked</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">oceanarray.reports._vendored</span><span class="w"> </span><span class="kn">import</span> <span class="n">design_tokens</span> <span class="k">as</span> <span class="n">report_tokens</span>
+
+<span class="kn">from</span><span class="w"> </span><span class="nn">..config</span><span class="w"> </span><span class="kn">import</span> <span class="n">labels</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.</span><span class="w"> </span><span class="kn">import</span> <span class="n">ts_panels</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.colorbars</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">clear_bad_cmap</span><span class="p">,</span>
+    <span class="n">colorbar_norm</span><span class="p">,</span>
+    <span class="n">unit_colorbar</span><span class="p">,</span>
+<span class="p">)</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">FLAG_SOURCES</span><span class="p">,</span> <span class="n">as_dataset</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">QC_MARKER</span> <span class="k">as</span> <span class="n">_QC_MARKER</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.primitives</span><span class="w"> </span><span class="kn">import</span> <span class="n">plot_title</span><span class="p">,</span> <span class="n">square_axes_grid</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.ticks</span><span class="w"> </span><span class="kn">import</span> <span class="n">nice_ticks</span>
+<span class="kn">from</span><span class="w"> </span><span class="nn">.ts_panels</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+    <span class="n">draw_ts_contours</span><span class="p">,</span>
+    <span class="n">draw_ts_flags</span><span class="p">,</span>
+    <span class="n">draw_ts_outlines</span><span class="p">,</span>
+    <span class="n">plot_ts_heatmap</span><span class="p">,</span>
+    <span class="n">plot_ts_medians</span><span class="p">,</span>
+    <span class="n">plot_ts_profiles</span><span class="p">,</span>
+    <span class="n">plot_ts_scatter</span><span class="p">,</span>
+<span class="p">)</span>
+
+<span class="k">if</span> <span class="n">TYPE_CHECKING</span><span class="p">:</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">matplotlib.pyplot</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">plt</span>
+    <span class="kn">import</span><span class="w"> </span><span class="nn">xarray</span><span class="w"> </span><span class="k">as</span><span class="w"> </span><span class="nn">xr</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">oceanarray.analysis.derived</span><span class="w"> </span><span class="kn">import</span> <span class="n">DerivedFields</span>
+
+<span class="n">logger</span> <span class="o">=</span> <span class="n">logging</span><span class="o">.</span><span class="n">getLogger</span><span class="p">(</span><span class="vm">__name__</span><span class="p">)</span>
+
+<span class="c1">#: x-axis label of every T-S panel: ``"Salinity (PSU)"`` (practical salinity, PSS-78).</span>
+<span class="n">SALINITY_LABEL</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="n">labels</span><span class="o">.</span><span class="n">registry_label</span><span class="p">(</span><span class="s2">"salinity"</span><span class="p">)</span>
+
+<span class="c1">#: Legend label and marker of the suspect (3) and bad (4) values on the instrument page.</span>
+<span class="n">_FLAG_MARKERS</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]]</span> <span class="o">=</span> <span class="p">{</span>
+    <span class="mi">3</span><span class="p">:</span> <span class="p">(</span><span class="s2">"suspect"</span><span class="p">,</span> <span class="n">_QC_MARKER</span><span class="p">[</span><span class="mi">3</span><span class="p">]),</span>
+    <span class="mi">4</span><span class="p">:</span> <span class="p">(</span><span class="s2">"bad"</span><span class="p">,</span> <span class="n">_QC_MARKER</span><span class="p">[</span><span class="mi">4</span><span class="p">]),</span>
+<span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_theta</span><span class="p">(</span>
+    <span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span>
+    <span class="n">temperature</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">salinity</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">pressure</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">derived</span><span class="p">:</span> <span class="n">DerivedFields</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">Callable</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span> <span class="nb">str</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return θ where the position is known (else in-situ T), σθ on a grid there (else None), and the y label."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">oceanarray.analysis.derived</span><span class="w"> </span><span class="kn">import</span> <span class="p">(</span>
+        <span class="n">mooring_position</span><span class="p">,</span>
+        <span class="n">potential_density_grid</span><span class="p">,</span>
+        <span class="n">potential_temperature_of</span><span class="p">,</span>
+    <span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">derived</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">lat</span><span class="p">,</span> <span class="n">lon</span> <span class="o">=</span> <span class="n">derived</span><span class="o">.</span><span class="n">latitude</span><span class="p">,</span> <span class="n">derived</span><span class="o">.</span><span class="n">longitude</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">lat</span><span class="p">,</span> <span class="n">lon</span> <span class="o">=</span> <span class="n">mooring_position</span><span class="p">(</span><span class="n">ds</span><span class="p">)</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">lat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">lon</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">sigma0</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">potential_density_grid</span><span class="p">,</span> <span class="n">latitude</span><span class="o">=</span><span class="n">lat</span><span class="p">,</span> <span class="n">longitude</span><span class="o">=</span><span class="n">lon</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">known</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">theta</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">derived</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">derived</span><span class="o">.</span><span class="n">theta</span>
+    <span class="k">if</span> <span class="n">theta</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">np</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">theta</span><span class="p">)</span> <span class="o">==</span> <span class="n">np</span><span class="o">.</span><span class="n">shape</span><span class="p">(</span><span class="n">temperature</span><span class="p">):</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">where</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">temperature</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">theta</span><span class="p">,</span> <span class="nb">float</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">values</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">,</span> <span class="n">labels</span><span class="o">.</span><span class="n">label_text</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"potential_temperature"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">pressure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">known</span><span class="p">:</span>
+        <span class="n">values</span> <span class="o">=</span> <span class="n">potential_temperature_of</span><span class="p">(</span><span class="n">temperature</span><span class="p">,</span> <span class="n">salinity</span><span class="p">,</span> <span class="n">pressure</span><span class="p">,</span> <span class="n">lat</span><span class="p">,</span> <span class="n">lon</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">values</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">,</span> <span class="n">labels</span><span class="o">.</span><span class="n">label_text</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"potential_temperature"</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">temperature</span><span class="p">,</span> <span class="kc">None</span><span class="p">,</span> <span class="n">labels</span><span class="o">.</span><span class="n">label_text</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"temperature"</span><span class="p">)</span>
+
+
+<span class="c1">#: The on-figure note and the caption words for a T-S figure without σθ.</span>
+<span class="n">NO_SIGMA_NOTE</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"σθ not drawn: </span><span class="si">{reason}</span><span class="s2">"</span>
+
+
+<div class="viewcode-block" id="no_sigma_reason">
+<a class="viewcode-back" href="../../../oceanarray.html#oceanarray.plotters.ts.no_sigma_reason">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">no_sigma_reason</span><span class="p">(</span><span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span> <span class="n">derived</span><span class="p">:</span> <span class="n">DerivedFields</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">str</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return why a T-S figure of *ds* has no σθ: ``"no mooring position"`` or ``"no pressure"``.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    ds : xarray.Dataset</span>
+<span class="sd">        The product the figure is drawn from.</span>
+<span class="sd">    derived : DerivedFields or None, optional</span>
+<span class="sd">        The page's derived quantities (its position is used when given).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    str</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">oceanarray.analysis.derived</span><span class="w"> </span><span class="kn">import</span> <span class="n">mooring_position</span>
+
+    <span class="k">if</span> <span class="n">derived</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">lat</span><span class="p">,</span> <span class="n">lon</span> <span class="o">=</span> <span class="n">derived</span><span class="o">.</span><span class="n">latitude</span><span class="p">,</span> <span class="n">derived</span><span class="o">.</span><span class="n">longitude</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">lat</span><span class="p">,</span> <span class="n">lon</span> <span class="o">=</span> <span class="n">mooring_position</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">warn</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">return</span> <span class="s2">"no mooring position"</span> <span class="k">if</span> <span class="n">lat</span> <span class="ow">is</span> <span class="kc">None</span> <span class="ow">or</span> <span class="n">lon</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="s2">"no pressure"</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_note_no_sigma</span><span class="p">(</span><span class="n">ax</span><span class="p">:</span> <span class="n">plt</span><span class="o">.</span><span class="n">Axes</span><span class="p">,</span> <span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span> <span class="n">derived</span><span class="p">:</span> <span class="n">DerivedFields</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Write on *ax* why σθ is not drawn, and log it; None, as no contour interval."""</span>
+    <span class="n">reason</span> <span class="o">=</span> <span class="n">no_sigma_reason</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">derived</span><span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">warning</span><span class="p">(</span>
+        <span class="s2">"</span><span class="si">%s</span><span class="s2">: σθ contours not drawn on the T-S figure: </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span>
+        <span class="n">ds</span><span class="o">.</span><span class="n">attrs</span><span class="o">.</span><span class="n">get</span><span class="p">(</span><span class="s2">"mooring_name"</span><span class="p">,</span> <span class="s2">"product"</span><span class="p">),</span>
+        <span class="n">reason</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">text</span><span class="p">(</span>
+        <span class="mf">0.02</span><span class="p">,</span>
+        <span class="mf">0.98</span><span class="p">,</span>
+        <span class="n">NO_SIGMA_NOTE</span><span class="o">.</span><span class="n">format</span><span class="p">(</span><span class="n">reason</span><span class="o">=</span><span class="n">reason</span><span class="p">),</span>
+        <span class="n">transform</span><span class="o">=</span><span class="n">ax</span><span class="o">.</span><span class="n">transAxes</span><span class="p">,</span>
+        <span class="n">ha</span><span class="o">=</span><span class="s2">"left"</span><span class="p">,</span>
+        <span class="n">va</span><span class="o">=</span><span class="s2">"top"</span><span class="p">,</span>
+        <span class="n">fontsize</span><span class="o">=</span><span class="n">report_tokens</span><span class="o">.</span><span class="n">ANNOT_FS</span><span class="p">,</span>
+        <span class="n">color</span><span class="o">=</span><span class="s2">"0.35"</span><span class="p">,</span>
+        <span class="n">zorder</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="c1">#: Height (inches) of one row of a deployment legend below a T-S panel.</span>
+<span class="n">_LEGEND_ROW_IN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.22</span>
+<span class="c1">#: Right margin (inches) of T-S panels without a colorbar: half the last tick label.</span>
+<span class="n">_RIGHT_IN</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.25</span>
+
+
+<div class="viewcode-block" id="ts_axes">
+<a class="viewcode-back" href="../../../oceanarray.html#oceanarray.plotters.ts.ts_axes">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">ts_axes</span><span class="p">(</span>
+    <span class="n">width_in</span><span class="p">:</span> <span class="nb">float</span><span class="p">,</span>
+    <span class="n">ncols</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">1</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">colorbar</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">True</span><span class="p">,</span>
+    <span class="n">cbar_txt_in</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">legend_rows</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">plt</span><span class="o">.</span><span class="n">Figure</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Lay out a row of square T-S panels, top and right axes off.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    width_in : float</span>
+<span class="sd">        Figure width (inches).</span>
+<span class="sd">    ncols : int, optional</span>
+<span class="sd">        Panels side by side.</span>
+<span class="sd">    colorbar : bool, optional</span>
+<span class="sd">        A colorbar strip right of each panel, reserved so the panels keep their size.</span>
+<span class="sd">    cbar_txt_in : float, optional</span>
+<span class="sd">        Width (inches) of each strip's labels.</span>
+<span class="sd">    legend_rows : int, optional</span>
+<span class="sd">        Rows of a legend below the panels, room reserved.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    tuple of (matplotlib.figure.Figure, numpy.ndarray, numpy.ndarray or None)</span>
+<span class="sd">        The figure, the axes and the colorbar axes (None without *colorbar*).</span>
+<span class="sd">    """</span>
+    <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">caxes</span> <span class="o">=</span> <span class="n">square_axes_grid</span><span class="p">(</span>
+        <span class="n">width_in</span><span class="p">,</span>
+        <span class="mi">1</span><span class="p">,</span>
+        <span class="n">ncols</span><span class="p">,</span>
+        <span class="n">colorbar</span><span class="o">=</span><span class="n">colorbar</span><span class="p">,</span>
+        <span class="n">per_panel_colorbar</span><span class="o">=</span><span class="n">colorbar</span><span class="p">,</span>
+        <span class="n">cbar_txt_in</span><span class="o">=</span><span class="n">cbar_txt_in</span><span class="p">,</span>
+        <span class="n">bottom_pad_in</span><span class="o">=</span><span class="n">legend_rows</span> <span class="o">*</span> <span class="n">_LEGEND_ROW_IN</span><span class="p">,</span>
+        <span class="n">right_in</span><span class="o">=</span><span class="n">_RIGHT_IN</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">spines</span><span class="p">[[</span><span class="s2">"top"</span><span class="p">,</span> <span class="s2">"right"</span><span class="p">]]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">caxes</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">caxes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_set_limits</span><span class="p">(</span>
+    <span class="n">axes</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="n">plt</span><span class="o">.</span><span class="n">Axes</span><span class="p">],</span> <span class="n">s_lim</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="n">t_lim</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Set the salinity and temperature limits of every axes in *axes*."""</span>
+    <span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="n">axes</span><span class="p">:</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="o">*</span><span class="n">s_lim</span><span class="p">)</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="o">*</span><span class="n">t_lim</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_worse_flags</span><span class="p">(</span><span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span> <span class="n">n</span><span class="p">:</span> <span class="nb">int</span><span class="p">,</span> <span class="n">sources</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the worse of temperature's and salinity's flags 3 and 4 (else 1), each the worse of the sets read."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">marker_flags</span>
+
+    <span class="n">combined</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ones</span><span class="p">(</span><span class="n">n</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">int8</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"temperature"</span><span class="p">,</span> <span class="s2">"salinity"</span><span class="p">):</span>
+        <span class="n">flags</span> <span class="o">=</span> <span class="n">marker_flags</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">var</span><span class="p">,</span> <span class="n">sources</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">flags</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">flags</span> <span class="o">=</span> <span class="n">flags</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+            <span class="k">for</span> <span class="n">f</span> <span class="ow">in</span> <span class="p">(</span><span class="mi">3</span><span class="p">,</span> <span class="mi">4</span><span class="p">):</span>
+                <span class="n">combined</span><span class="p">[</span><span class="n">flags</span> <span class="o">==</span> <span class="n">f</span><span class="p">]</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">maximum</span><span class="p">(</span><span class="n">combined</span><span class="p">[</span><span class="n">flags</span> <span class="o">==</span> <span class="n">f</span><span class="p">],</span> <span class="n">f</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">combined</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_nice_axis_limits</span><span class="p">(</span>
+    <span class="n">x</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">plow</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">1.0</span><span class="p">,</span> <span class="n">phigh</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">99.0</span><span class="p">,</span> <span class="n">pad_frac</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.05</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return padded, outward-rounded axis limits from robust percentiles."""</span>
+    <span class="c1"># Percentiles (default 1st/99th) keep outliers from stretching the axis; pad each</span>
+    <span class="c1"># side by pad_frac of that range, then round outward to a tenth of the range's</span>
+    <span class="c1"># order of magnitude so ticks land on round values.</span>
+    <span class="n">p_lo</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">plow</span><span class="p">))</span>
+    <span class="n">p_hi</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">phigh</span><span class="p">))</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">p_hi</span> <span class="o">-</span> <span class="n">p_lo</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">rng</span><span class="p">)</span> <span class="ow">or</span> <span class="n">rng</span> <span class="o">&lt;=</span> <span class="mi">0</span><span class="p">:</span>
+        <span class="k">return</span> <span class="n">p_lo</span> <span class="o">-</span> <span class="mf">0.5</span><span class="p">,</span> <span class="n">p_hi</span> <span class="o">+</span> <span class="mf">0.5</span>
+    <span class="n">lo</span> <span class="o">=</span> <span class="n">p_lo</span> <span class="o">-</span> <span class="n">pad_frac</span> <span class="o">*</span> <span class="n">rng</span>
+    <span class="n">hi</span> <span class="o">=</span> <span class="n">p_hi</span> <span class="o">+</span> <span class="n">pad_frac</span> <span class="o">*</span> <span class="n">rng</span>
+    <span class="n">step</span> <span class="o">=</span> <span class="mf">10.0</span> <span class="o">**</span> <span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">log10</span><span class="p">(</span><span class="n">rng</span><span class="p">))</span> <span class="o">/</span> <span class="mf">10.0</span>
+    <span class="k">return</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">floor</span><span class="p">(</span><span class="n">lo</span> <span class="o">/</span> <span class="n">step</span><span class="p">)</span> <span class="o">*</span> <span class="n">step</span><span class="p">),</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">ceil</span><span class="p">(</span><span class="n">hi</span> <span class="o">/</span> <span class="n">step</span><span class="p">)</span> <span class="o">*</span> <span class="n">step</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_masked_ts</span><span class="p">(</span><span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span> <span class="n">derived</span><span class="p">:</span> <span class="n">DerivedFields</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return flat S, θ (else T), masked pressure or None, the values masking keeps, σθ on a grid and the y label."""</span>
+    <span class="n">has_p</span> <span class="o">=</span> <span class="s2">"pressure"</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span>
+    <span class="n">S</span> <span class="o">=</span> <span class="n">ds</span><span class="p">[</span><span class="s2">"salinity"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">T</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">,</span> <span class="n">t_label</span> <span class="o">=</span> <span class="n">_theta</span><span class="p">(</span>
+        <span class="n">ds</span><span class="p">,</span>
+        <span class="n">ds</span><span class="p">[</span><span class="s2">"temperature"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">),</span>
+        <span class="n">S</span><span class="p">,</span>
+        <span class="n">ds</span><span class="p">[</span><span class="s2">"pressure"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span> <span class="k">if</span> <span class="n">has_p</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">derived</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">S</span><span class="p">,</span> <span class="n">T</span> <span class="o">=</span> <span class="n">S</span><span class="o">.</span><span class="n">ravel</span><span class="p">(),</span> <span class="n">T</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+    <span class="c1"># Pressure: nominal and interpolated values (7, 8) are kept.</span>
+    <span class="n">P</span> <span class="o">=</span> <span class="n">masked</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"pressure"</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span> <span class="k">if</span> <span class="n">has_p</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">shown</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">S</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">T</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">var</span> <span class="ow">in</span> <span class="p">(</span><span class="s2">"temperature"</span><span class="p">,</span> <span class="s2">"salinity"</span><span class="p">):</span>
+        <span class="n">shown</span> <span class="o">&amp;=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">masked</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">var</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">())</span>
+    <span class="k">if</span> <span class="n">P</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">shown</span> <span class="o">&amp;=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">P</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">S</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">shown</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">,</span> <span class="n">t_label</span>
+
+
+<div class="viewcode-block" id="fig_ts_diagram">
+<a class="viewcode-back" href="../../../oceanarray.html#oceanarray.plotters.ts.fig_ts_diagram">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fig_ts_diagram</span><span class="p">(</span>
+    <span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">width_in</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">report_tokens</span><span class="o">.</span><span class="n">W_FULL</span><span class="p">,</span>
+    <span class="n">derived</span><span class="p">:</span> <span class="n">DerivedFields</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">flag_sources</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">full_range</span><span class="p">:</span> <span class="nb">bool</span> <span class="o">=</span> <span class="kc">False</span><span class="p">,</span>
+    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">plt</span><span class="o">.</span><span class="n">Figure</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""T-S of an instrument file or a stack, masked: by pressure, as counts and by O₂ saturation.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    ds : xarray.Dataset</span>
+<span class="sd">        An instrument's stage file or a stack.</span>
+<span class="sd">    width_in : float, optional</span>
+<span class="sd">        Figure width (inches).</span>
+<span class="sd">    derived : DerivedFields or None, optional</span>
+<span class="sd">        The page's position and θ; read from *ds* when not given.</span>
+<span class="sd">    flag_sources : tuple of str or None, optional</span>
+<span class="sd">        Flag-variable suffixes whose suspect and bad values are marked; None marks none.</span>
+<span class="sd">    full_range : bool, optional</span>
+<span class="sd">        Axes over every value, not the 1–99 % range; with *flag_sources*, the flagged ones too.</span>
+<span class="sd">    record : dict or None, optional</span>
+<span class="sd">        Filled with ``theta``, ``sigma_interval``, ``no_sigma``, ``colour``,</span>
+<span class="sd">        ``oxygen``, and ``counts`` when flags are marked.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    matplotlib.figure.Figure or None</span>
+<span class="sd">        None without enough temperature and salinity.</span>
+<span class="sd">    """</span>
+    <span class="k">if</span> <span class="s2">"temperature"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span> <span class="ow">or</span> <span class="s2">"salinity"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">S</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">shown</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">,</span> <span class="n">t_label</span> <span class="o">=</span> <span class="n">_masked_ts</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">derived</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">shown</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">5</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">sat</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">ds</span><span class="p">[</span><span class="s2">"oxygen_saturation_pct"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+        <span class="k">if</span> <span class="s2">"oxygen_saturation_pct"</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">oxygen</span> <span class="o">=</span> <span class="n">sat</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="nb">bool</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">sat</span><span class="p">[</span><span class="n">shown</span><span class="p">])</span><span class="o">.</span><span class="n">any</span><span class="p">())</span>
+
+    <span class="c1"># The count colorbar's label ("log10(count)") is wider than the standard reserve.</span>
+    <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">caxes</span> <span class="o">=</span> <span class="n">ts_axes</span><span class="p">(</span><span class="n">width_in</span><span class="p">,</span> <span class="mi">3</span> <span class="k">if</span> <span class="n">oxygen</span> <span class="k">else</span> <span class="mi">2</span><span class="p">,</span> <span class="n">cbar_txt_in</span><span class="o">=</span><span class="mf">0.42</span><span class="p">)</span>
+    <span class="c1"># With flags marked, the full range takes the flagged values too, so they stay in view.</span>
+    <span class="n">pct</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"plow"</span><span class="p">:</span> <span class="mf">0.0</span><span class="p">,</span> <span class="s2">"phigh"</span><span class="p">:</span> <span class="mf">100.0</span><span class="p">}</span> <span class="k">if</span> <span class="n">full_range</span> <span class="k">else</span> <span class="p">{}</span>
+    <span class="n">span</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">S</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">T</span><span class="p">)</span> <span class="k">if</span> <span class="n">full_range</span> <span class="ow">and</span> <span class="n">flag_sources</span> <span class="k">else</span> <span class="n">shown</span>
+    <span class="n">_set_limits</span><span class="p">(</span>
+        <span class="n">axes</span><span class="p">,</span>
+        <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">S</span><span class="p">[</span><span class="n">span</span><span class="p">],</span> <span class="o">**</span><span class="n">pct</span><span class="p">),</span>
+        <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">T</span><span class="p">[</span><span class="n">span</span><span class="p">],</span> <span class="o">**</span><span class="n">pct</span><span class="p">),</span>
+    <span class="p">)</span>
+    <span class="n">axis_labels</span> <span class="o">=</span> <span class="p">{</span><span class="s2">"xlabel"</span><span class="p">:</span> <span class="n">SALINITY_LABEL</span><span class="p">,</span> <span class="s2">"ylabel"</span><span class="p">:</span> <span class="n">t_label</span><span class="p">}</span>
+    <span class="n">x</span><span class="p">,</span> <span class="n">y</span> <span class="o">=</span> <span class="n">S</span><span class="p">[</span><span class="n">shown</span><span class="p">],</span> <span class="n">T</span><span class="p">[</span><span class="n">shown</span><span class="p">]</span>
+
+    <span class="k">if</span> <span class="n">P</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">norm</span> <span class="o">=</span> <span class="n">colorbar_norm</span><span class="p">(</span>
+            <span class="n">vmin</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">P</span><span class="p">[</span><span class="n">shown</span><span class="p">],</span> <span class="mi">2</span><span class="p">)),</span>
+            <span class="n">vmax</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">P</span><span class="p">[</span><span class="n">shown</span><span class="p">],</span> <span class="mi">98</span><span class="p">)),</span>
+        <span class="p">)</span>
+        <span class="n">plot_ts_scatter</span><span class="p">(</span>
+            <span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+            <span class="n">x</span><span class="p">,</span>
+            <span class="n">y</span><span class="p">,</span>
+            <span class="n">c</span><span class="o">=</span><span class="n">P</span><span class="p">[</span><span class="n">shown</span><span class="p">],</span>
+            <span class="n">cax</span><span class="o">=</span><span class="n">caxes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+            <span class="n">cmap</span><span class="o">=</span><span class="s2">"viridis_r"</span><span class="p">,</span>
+            <span class="n">norm</span><span class="o">=</span><span class="n">norm</span><span class="p">,</span>
+            <span class="n">s</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+            <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+            <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+            <span class="n">cbar_label</span><span class="o">=</span><span class="n">labels</span><span class="o">.</span><span class="n">variable_unit_text</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"pressure"</span><span class="p">),</span>
+            <span class="o">**</span><span class="n">axis_labels</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">caxes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">invert_yaxis</span><span class="p">()</span>  <span class="c1"># shallow at the top</span>
+        <span class="n">plot_title</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"T-S (colour = pressure)"</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">caxes</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span><span class="o">.</span><span class="n">set_visible</span><span class="p">(</span><span class="kc">False</span><span class="p">)</span>
+        <span class="n">plot_ts_scatter</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">s</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span> <span class="n">alpha</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span> <span class="o">**</span><span class="n">axis_labels</span><span class="p">)</span>
+        <span class="n">plot_title</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"T-S"</span><span class="p">)</span>
+    <span class="n">counts</span> <span class="o">=</span> <span class="kc">None</span>
+    <span class="c1"># The dots and heat map show what masking keeps; the marks, every flagged value.</span>
+    <span class="k">if</span> <span class="n">flag_sources</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">flags</span> <span class="o">=</span> <span class="n">_worse_flags</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">S</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">flag_sources</span><span class="p">)</span>
+        <span class="n">flags</span><span class="p">[</span><span class="o">~</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">S</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">T</span><span class="p">))]</span> <span class="o">=</span> <span class="mi">1</span>
+        <span class="n">counts</span> <span class="o">=</span> <span class="n">draw_ts_flags</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">S</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">flags</span><span class="o">=</span><span class="n">flags</span><span class="p">,</span> <span class="n">markers</span><span class="o">=</span><span class="n">_FLAG_MARKERS</span><span class="p">)</span>
+
+    <span class="n">plot_ts_heatmap</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="n">x</span><span class="p">,</span> <span class="n">y</span><span class="p">,</span> <span class="n">cax</span><span class="o">=</span><span class="n">caxes</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="o">**</span><span class="n">axis_labels</span><span class="p">)</span>
+    <span class="n">plot_title</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"T-S heat map"</span><span class="p">)</span>
+
+    <span class="k">if</span> <span class="n">oxygen</span><span class="p">:</span>
+        <span class="n">ok</span> <span class="o">=</span> <span class="n">shown</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">sat</span><span class="p">)</span>
+        <span class="n">_</span><span class="p">,</span> <span class="n">norm</span> <span class="o">=</span> <span class="n">colorbar_norm</span><span class="p">(</span>
+            <span class="n">vmin</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">sat</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span> <span class="mi">2</span><span class="p">)),</span>
+            <span class="n">vmax</span><span class="o">=</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">sat</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span> <span class="mi">98</span><span class="p">)),</span>
+            <span class="n">n</span><span class="o">=</span><span class="mi">11</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">plot_ts_scatter</span><span class="p">(</span>
+            <span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span>
+            <span class="n">S</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span>
+            <span class="n">T</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span>
+            <span class="n">c</span><span class="o">=</span><span class="n">sat</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span>
+            <span class="n">cax</span><span class="o">=</span><span class="n">caxes</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span>
+            <span class="n">cmap</span><span class="o">=</span><span class="s2">"BrBG"</span><span class="p">,</span>
+            <span class="n">norm</span><span class="o">=</span><span class="n">norm</span><span class="p">,</span>
+            <span class="n">s</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+            <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+            <span class="n">zorder</span><span class="o">=</span><span class="mi">2</span><span class="p">,</span>
+            <span class="n">cbar_label</span><span class="o">=</span><span class="s2">"%"</span><span class="p">,</span>
+            <span class="o">**</span><span class="n">axis_labels</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">plot_title</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">2</span><span class="p">],</span> <span class="s2">"T-S (colour = O₂ sat.)"</span><span class="p">)</span>
+
+    <span class="n">interval</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">sigma0</span> <span class="k">else</span> <span class="n">_note_no_sigma</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">ds</span><span class="p">,</span> <span class="n">derived</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="n">axes</span> <span class="k">if</span> <span class="n">sigma0</span> <span class="k">else</span> <span class="p">():</span>
+        <span class="n">interval</span> <span class="o">=</span> <span class="n">draw_ts_contours</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">update</span><span class="p">(</span>
+            <span class="n">theta</span><span class="o">=</span><span class="n">sigma0</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">sigma_interval</span><span class="o">=</span><span class="n">interval</span><span class="p">,</span>
+            <span class="n">no_sigma</span><span class="o">=</span><span class="kc">None</span> <span class="k">if</span> <span class="n">interval</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="n">no_sigma_reason</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">derived</span><span class="p">),</span>
+            <span class="n">colour</span><span class="o">=</span><span class="s2">"pressure"</span> <span class="k">if</span> <span class="n">P</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+            <span class="n">oxygen</span><span class="o">=</span><span class="n">oxygen</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="k">if</span> <span class="n">counts</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+            <span class="n">record</span><span class="p">[</span><span class="s2">"counts"</span><span class="p">]</span> <span class="o">=</span> <span class="n">counts</span>
+    <span class="k">return</span> <span class="n">fig</span></div>
+
+
+
+<div class="viewcode-block" id="fig_ts_heatmap">
+<a class="viewcode-back" href="../../../oceanarray.html#oceanarray.plotters.ts.fig_ts_heatmap">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fig_ts_heatmap</span><span class="p">(</span>
+    <span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">n_bins</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span>
+    <span class="n">width_in</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">report_tokens</span><span class="o">.</span><span class="n">W_FULL</span><span class="p">,</span>
+    <span class="n">derived</span><span class="p">:</span> <span class="n">DerivedFields</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">plt</span><span class="o">.</span><span class="n">Figure</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""T-S of a grid: counts per bin and median O₂ saturation per bin.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    ds : xarray.Dataset</span>
+<span class="sd">        Gridded mooring dataset.</span>
+<span class="sd">    n_bins : int, optional</span>
+<span class="sd">        Bins per axis.</span>
+<span class="sd">    width_in : float, optional</span>
+<span class="sd">        Figure width (inches).</span>
+<span class="sd">    derived : DerivedFields or None, optional</span>
+<span class="sd">        The page's position and θ; read from *ds* when not given.</span>
+<span class="sd">    record : dict or None, optional</span>
+<span class="sd">        Filled with ``t_lim``, ``s_lim``, ``o2_lim``, ``sigma_interval``.</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    matplotlib.figure.Figure or None</span>
+<span class="sd">        None with fewer than ten values.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">scipy.stats</span><span class="w"> </span><span class="kn">import</span> <span class="n">binned_statistic_2d</span>
+
+    <span class="k">if</span> <span class="s2">"temperature"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span> <span class="ow">or</span> <span class="s2">"salinity"</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="n">T_insitu</span> <span class="o">=</span> <span class="n">ds</span><span class="p">[</span><span class="s2">"temperature"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">S2</span> <span class="o">=</span> <span class="n">ds</span><span class="p">[</span><span class="s2">"salinity"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+    <span class="n">p_grid</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">ds</span><span class="p">[</span><span class="s2">"pressure"</span><span class="p">]</span><span class="o">.</span><span class="n">broadcast_like</span><span class="p">(</span><span class="n">ds</span><span class="p">[</span><span class="s2">"temperature"</span><span class="p">])</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"pressure"</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">coords</span> <span class="ow">or</span> <span class="s2">"pressure"</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="n">T2</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">,</span> <span class="n">t_label</span> <span class="o">=</span> <span class="n">_theta</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">T_insitu</span><span class="p">,</span> <span class="n">S2</span><span class="p">,</span> <span class="n">p_grid</span><span class="p">,</span> <span class="n">derived</span><span class="p">)</span>
+    <span class="n">T</span><span class="p">,</span> <span class="n">S</span> <span class="o">=</span> <span class="n">T2</span><span class="o">.</span><span class="n">ravel</span><span class="p">(),</span> <span class="n">S2</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span>
+    <span class="n">finite</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">T</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">S</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">finite</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">10</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+
+    <span class="c1"># Axis limits from robust percentiles (1/99, padded and rounded outward) so</span>
+    <span class="c1"># outliers don't stretch the box.  The bounds recorded for the hydro panels are</span>
+    <span class="c1"># those of in-situ temperature, which they show.</span>
+    <span class="n">s_lo</span><span class="p">,</span> <span class="n">s_hi</span> <span class="o">=</span> <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">S</span><span class="p">[</span><span class="n">finite</span><span class="p">])</span>
+    <span class="n">t_lo</span><span class="p">,</span> <span class="n">t_hi</span> <span class="o">=</span> <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">T</span><span class="p">[</span><span class="n">finite</span><span class="p">])</span>
+    <span class="n">bounds</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"t_lim"</span><span class="p">:</span> <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">T_insitu</span><span class="o">.</span><span class="n">ravel</span><span class="p">()[</span><span class="n">finite</span><span class="p">]),</span>
+        <span class="s2">"s_lim"</span><span class="p">:</span> <span class="p">(</span><span class="n">s_lo</span><span class="p">,</span> <span class="n">s_hi</span><span class="p">),</span>
+        <span class="s2">"o2_lim"</span><span class="p">:</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="p">}</span>
+
+    <span class="n">has_o2</span> <span class="o">=</span> <span class="s2">"oxygen_saturation_pct"</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span>
+    <span class="n">O2</span> <span class="o">=</span> <span class="n">ds</span><span class="p">[</span><span class="s2">"oxygen_saturation_pct"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span><span class="o">.</span><span class="n">ravel</span><span class="p">()</span> <span class="k">if</span> <span class="n">has_o2</span> <span class="k">else</span> <span class="kc">None</span>
+    <span class="n">o2_valid</span> <span class="o">=</span> <span class="n">finite</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">O2</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">O2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">)</span> <span class="k">else</span> <span class="n">np</span><span class="o">.</span><span class="n">zeros_like</span><span class="p">(</span><span class="n">finite</span><span class="p">)</span>
+    <span class="n">has_o2</span> <span class="o">=</span> <span class="n">has_o2</span> <span class="ow">and</span> <span class="n">o2_valid</span><span class="o">.</span><span class="n">any</span><span class="p">()</span>
+
+    <span class="n">fig</span><span class="p">,</span> <span class="n">axes</span><span class="p">,</span> <span class="n">caxes</span> <span class="o">=</span> <span class="n">ts_axes</span><span class="p">(</span><span class="n">width_in</span><span class="p">,</span> <span class="mi">2</span> <span class="k">if</span> <span class="n">has_o2</span> <span class="k">else</span> <span class="mi">1</span><span class="p">)</span>
+    <span class="n">_set_limits</span><span class="p">(</span><span class="n">axes</span><span class="p">[:</span><span class="mi">1</span><span class="p">],</span> <span class="p">(</span><span class="n">s_lo</span><span class="p">,</span> <span class="n">s_hi</span><span class="p">),</span> <span class="p">(</span><span class="n">t_lo</span><span class="p">,</span> <span class="n">t_hi</span><span class="p">))</span>
+    <span class="n">plot_ts_heatmap</span><span class="p">(</span>
+        <span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="n">S</span><span class="p">[</span><span class="n">finite</span><span class="p">],</span>
+        <span class="n">T</span><span class="p">[</span><span class="n">finite</span><span class="p">],</span>
+        <span class="n">bins</span><span class="o">=</span><span class="n">n_bins</span><span class="p">,</span>
+        <span class="n">cax</span><span class="o">=</span><span class="n">caxes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span>
+        <span class="n">xlabel</span><span class="o">=</span><span class="n">SALINITY_LABEL</span><span class="p">,</span>
+        <span class="n">ylabel</span><span class="o">=</span><span class="n">t_label</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">plot_title</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="s2">"Values per bin"</span><span class="p">)</span>
+    <span class="n">with_sigma</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[:</span><span class="mi">1</span><span class="p">]</span>
+
+    <span class="c1"># Median O2 saturation per T-S bin</span>
+    <span class="k">if</span> <span class="n">has_o2</span> <span class="ow">and</span> <span class="n">O2</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">s_edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">s_lo</span><span class="p">,</span> <span class="n">s_hi</span><span class="p">,</span> <span class="n">n_bins</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+        <span class="n">t_edges</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">linspace</span><span class="p">(</span><span class="n">t_lo</span><span class="p">,</span> <span class="n">t_hi</span><span class="p">,</span> <span class="n">n_bins</span> <span class="o">+</span> <span class="mi">1</span><span class="p">)</span>
+
+        <span class="n">o2_med</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span><span class="p">,</span> <span class="n">_</span> <span class="o">=</span> <span class="n">binned_statistic_2d</span><span class="p">(</span>
+            <span class="n">S</span><span class="p">[</span><span class="n">o2_valid</span><span class="p">],</span>
+            <span class="n">T</span><span class="p">[</span><span class="n">o2_valid</span><span class="p">],</span>
+            <span class="n">O2</span><span class="p">[</span><span class="n">o2_valid</span><span class="p">],</span>
+            <span class="n">statistic</span><span class="o">=</span><span class="s2">"median"</span><span class="p">,</span>
+            <span class="n">bins</span><span class="o">=</span><span class="p">[</span><span class="n">s_edges</span><span class="p">,</span> <span class="n">t_edges</span><span class="p">],</span>
+        <span class="p">)</span>
+        <span class="n">cnt</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">histogram2d</span><span class="p">(</span><span class="n">S</span><span class="p">[</span><span class="n">o2_valid</span><span class="p">],</span> <span class="n">T</span><span class="p">[</span><span class="n">o2_valid</span><span class="p">],</span> <span class="n">bins</span><span class="o">=</span><span class="p">[</span><span class="n">s_edges</span><span class="p">,</span> <span class="n">t_edges</span><span class="p">])[</span><span class="mi">0</span><span class="p">]</span>
+        <span class="c1"># o2_med shape is (n_s, n_t); transpose to (n_t, n_s) for pcolormesh</span>
+        <span class="n">populated</span> <span class="o">=</span> <span class="n">cnt</span> <span class="o">&gt;=</span> <span class="mi">5</span>
+        <span class="n">o2_masked</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">ma</span><span class="o">.</span><span class="n">masked_where</span><span class="p">(</span><span class="o">~</span><span class="n">populated</span> <span class="o">|</span> <span class="o">~</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">o2_med</span><span class="p">),</span> <span class="n">o2_med</span><span class="p">)</span>
+
+        <span class="n">valid_vals</span> <span class="o">=</span> <span class="n">o2_med</span><span class="p">[</span><span class="n">populated</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">o2_med</span><span class="p">)]</span>
+        <span class="k">if</span> <span class="n">valid_vals</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+            <span class="n">o2_vmin</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">valid_vals</span><span class="p">,</span> <span class="mi">2</span><span class="p">))</span>
+            <span class="n">o2_vmax</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanpercentile</span><span class="p">(</span><span class="n">valid_vals</span><span class="p">,</span> <span class="mi">98</span><span class="p">))</span>
+            <span class="n">bounds</span><span class="p">[</span><span class="s2">"o2_lim"</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="n">o2_vmin</span><span class="p">,</span> <span class="n">o2_vmax</span><span class="p">)</span>
+            <span class="n">edges</span><span class="p">,</span> <span class="n">norm</span> <span class="o">=</span> <span class="n">colorbar_norm</span><span class="p">(</span><span class="n">vmin</span><span class="o">=</span><span class="n">o2_vmin</span><span class="p">,</span> <span class="n">vmax</span><span class="o">=</span><span class="n">o2_vmax</span><span class="p">,</span> <span class="n">n</span><span class="o">=</span><span class="mi">11</span><span class="p">)</span>
+            <span class="n">_set_limits</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">:],</span> <span class="p">(</span><span class="n">s_lo</span><span class="p">,</span> <span class="n">s_hi</span><span class="p">),</span> <span class="p">(</span><span class="n">t_lo</span><span class="p">,</span> <span class="n">t_hi</span><span class="p">))</span>
+            <span class="n">pc</span> <span class="o">=</span> <span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">pcolormesh</span><span class="p">(</span>
+                <span class="n">s_edges</span><span class="p">,</span>
+                <span class="n">t_edges</span><span class="p">,</span>
+                <span class="n">o2_masked</span><span class="o">.</span><span class="n">T</span><span class="p">,</span>
+                <span class="n">cmap</span><span class="o">=</span><span class="n">clear_bad_cmap</span><span class="p">(</span><span class="s2">"BrBG"</span><span class="p">),</span>
+                <span class="n">norm</span><span class="o">=</span><span class="n">norm</span><span class="p">,</span>
+                <span class="n">shading</span><span class="o">=</span><span class="s2">"flat"</span><span class="p">,</span>
+            <span class="p">)</span>
+            <span class="n">unit_colorbar</span><span class="p">(</span>
+                <span class="n">caxes</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span>
+                <span class="n">pc</span><span class="p">,</span>
+                <span class="n">unit</span><span class="o">=</span><span class="s2">"%"</span><span class="p">,</span>
+                <span class="n">ticks</span><span class="o">=</span><span class="n">nice_ticks</span><span class="p">(</span><span class="nb">float</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="mi">0</span><span class="p">]),</span> <span class="nb">float</span><span class="p">(</span><span class="n">edges</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">])),</span>
+            <span class="p">)</span>
+            <span class="n">with_sigma</span> <span class="o">=</span> <span class="n">axes</span>
+        <span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_xlabel</span><span class="p">(</span><span class="n">labels</span><span class="o">.</span><span class="n">label_text</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"salinity"</span><span class="p">))</span>
+        <span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">set_ylabel</span><span class="p">(</span><span class="n">t_label</span><span class="p">)</span>
+        <span class="n">plot_title</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">1</span><span class="p">],</span> <span class="s2">"Median O₂ saturation per T-S bin"</span><span class="p">)</span>
+    <span class="n">interval</span> <span class="o">=</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">sigma0</span> <span class="k">else</span> <span class="n">_note_no_sigma</span><span class="p">(</span><span class="n">axes</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">ds</span><span class="p">,</span> <span class="n">derived</span><span class="p">)</span>
+    <span class="k">for</span> <span class="n">ax</span> <span class="ow">in</span> <span class="n">with_sigma</span> <span class="k">if</span> <span class="n">sigma0</span> <span class="k">else</span> <span class="p">():</span>
+        <span class="n">interval</span> <span class="o">=</span> <span class="n">draw_ts_contours</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">bounds</span><span class="p">,</span> <span class="n">sigma_interval</span><span class="o">=</span><span class="n">interval</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fig</span></div>
+
+
+
+<span class="c1">#: Share of a level's T-S points enclosed by its outline on the T-S by deployment figure.</span>
+<span class="n">TS_OUTLINE_FRACTION</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">0.5</span>
+<span class="c1">#: Bins of the 2-D histogram behind each outline, along S and T.</span>
+<span class="n">TS_OUTLINE_BINS</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">int</span><span class="p">]</span> <span class="o">=</span> <span class="p">(</span><span class="mi">140</span><span class="p">,</span> <span class="mi">135</span><span class="p">)</span>
+<span class="c1">#: A level gets an outline and a median only with at least this many T-S points: a</span>
+<span class="c1">#: small floor so a short but complete deployment (e.g. a two-week mooring) is kept,</span>
+<span class="c1">#: while a level with almost no data is left out. A count, not a duration, so the</span>
+<span class="c1">#: sampling rate does not decide it.</span>
+<span class="n">TS_MIN_LEVEL_POINTS</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">24</span>
+<span class="c1">#: Above this many level outlines the figure draws medians and lines only (a site with</span>
+<span class="c1">#: many deployments and many variable shallow levels becomes unreadable otherwise).</span>
+<span class="n">TS_MAX_OUTLINES</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">40</span>
+<span class="c1">#: Levels whose median pressures are closer than this (dbar) are averaged for the</span>
+<span class="c1">#: median line, so co-located instruments do not make it zigzag.</span>
+<span class="n">TS_COLOCATED_DBAR</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="mf">10.0</span>
+
+<span class="c1">#: Most points drawn per deployment in the T-S point cloud, picked at random.</span>
+<span class="n">TS_MAX_POINTS</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">5000</span>
+
+<span class="c1">#: Seed for that pick, so a page drawn twice shows the same points.</span>
+<span class="n">TS_POINTS_SEED</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">0</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_cover</span><span class="p">(</span><span class="n">limits</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span> <span class="n">values</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">float</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return *limits* widened (by 5 % of the span) to include every value."""</span>
+    <span class="n">lo</span><span class="p">,</span> <span class="n">hi</span> <span class="o">=</span> <span class="n">limits</span>
+    <span class="n">vmin</span><span class="p">,</span> <span class="n">vmax</span> <span class="o">=</span> <span class="nb">min</span><span class="p">(</span><span class="n">values</span><span class="p">),</span> <span class="nb">max</span><span class="p">(</span><span class="n">values</span><span class="p">)</span>
+    <span class="n">pad</span> <span class="o">=</span> <span class="mf">0.05</span> <span class="o">*</span> <span class="p">(</span><span class="nb">max</span><span class="p">(</span><span class="n">hi</span><span class="p">,</span> <span class="n">vmax</span><span class="p">)</span> <span class="o">-</span> <span class="nb">min</span><span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="n">vmin</span><span class="p">))</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="nb">min</span><span class="p">(</span><span class="n">lo</span><span class="p">,</span> <span class="n">vmin</span> <span class="o">-</span> <span class="n">pad</span><span class="p">)</span> <span class="k">if</span> <span class="n">vmin</span> <span class="o">&lt;</span> <span class="n">lo</span> <span class="k">else</span> <span class="n">lo</span><span class="p">,</span>
+        <span class="nb">max</span><span class="p">(</span><span class="n">hi</span><span class="p">,</span> <span class="n">vmax</span> <span class="o">+</span> <span class="n">pad</span><span class="p">)</span> <span class="k">if</span> <span class="n">vmax</span> <span class="o">&gt;</span> <span class="n">hi</span> <span class="k">else</span> <span class="n">hi</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_median_line</span><span class="p">(</span>
+    <span class="n">levels</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]],</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Return S and T through *levels* (pressure, S, T) in pressure order, co-located levels averaged."""</span>
+    <span class="n">levels</span> <span class="o">=</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span>
+    <span class="n">groups</span> <span class="o">=</span> <span class="p">[[</span><span class="n">levels</span><span class="p">[</span><span class="mi">0</span><span class="p">]]]</span>
+    <span class="k">for</span> <span class="n">item</span> <span class="ow">in</span> <span class="n">levels</span><span class="p">[</span><span class="mi">1</span><span class="p">:]:</span>
+        <span class="k">if</span> <span class="n">item</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="o">-</span> <span class="n">groups</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="o">-</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">]</span> <span class="o">&lt;</span> <span class="n">TS_COLOCATED_DBAR</span><span class="p">:</span>
+            <span class="n">groups</span><span class="p">[</span><span class="o">-</span><span class="mi">1</span><span class="p">]</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">item</span><span class="p">)</span>
+        <span class="k">else</span><span class="p">:</span>
+            <span class="n">groups</span><span class="o">.</span><span class="n">append</span><span class="p">([</span><span class="n">item</span><span class="p">])</span>
+    <span class="n">vertices</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">np</span><span class="o">.</span><span class="n">mean</span><span class="p">(</span><span class="n">g</span><span class="p">,</span> <span class="n">axis</span><span class="o">=</span><span class="mi">0</span><span class="p">)</span> <span class="k">for</span> <span class="n">g</span> <span class="ow">in</span> <span class="n">groups</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">vertices</span><span class="p">[:,</span> <span class="mi">1</span><span class="p">],</span> <span class="n">vertices</span><span class="p">[:,</span> <span class="mi">2</span><span class="p">]</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_concat_ts</span><span class="p">(</span><span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span> <span class="n">derived</span><span class="p">:</span> <span class="n">DerivedFields</span> <span class="o">|</span> <span class="kc">None</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a concatenated stack's masked S and θ, σθ on a grid, y label, short deployment names and ``cell_deployment``; None when one is missing."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">short_names</span>
+
+    <span class="n">needed</span> <span class="o">=</span> <span class="p">(</span><span class="s2">"temperature"</span><span class="p">,</span> <span class="s2">"salinity"</span><span class="p">,</span> <span class="s2">"cell_deployment"</span><span class="p">,</span> <span class="s2">"deployment_name"</span><span class="p">)</span>
+    <span class="k">if</span> <span class="nb">any</span><span class="p">(</span><span class="n">v</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">variables</span> <span class="k">for</span> <span class="n">v</span> <span class="ow">in</span> <span class="n">needed</span><span class="p">):</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">S</span> <span class="o">=</span> <span class="n">masked</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"salinity"</span><span class="p">)</span>
+    <span class="n">T</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">,</span> <span class="n">t_label</span> <span class="o">=</span> <span class="n">_theta</span><span class="p">(</span>
+        <span class="n">ds</span><span class="p">,</span>
+        <span class="n">masked</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"temperature"</span><span class="p">),</span>
+        <span class="n">S</span><span class="p">,</span>
+        <span class="n">masked</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="s2">"pressure"</span><span class="p">)</span> <span class="k">if</span> <span class="s2">"pressure"</span> <span class="ow">in</span> <span class="n">ds</span><span class="o">.</span><span class="n">data_vars</span> <span class="k">else</span> <span class="kc">None</span><span class="p">,</span>
+        <span class="n">derived</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="n">names</span> <span class="o">=</span> <span class="n">short_names</span><span class="p">([</span><span class="nb">str</span><span class="p">(</span><span class="n">n</span><span class="p">)</span> <span class="k">for</span> <span class="n">n</span> <span class="ow">in</span> <span class="n">ds</span><span class="p">[</span><span class="s2">"deployment_name"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="p">])</span>
+    <span class="k">return</span> <span class="n">S</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">,</span> <span class="n">t_label</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">ds</span><span class="p">[</span><span class="s2">"cell_deployment"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_legend_rows</span><span class="p">(</span><span class="n">used</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">])</span> <span class="o">-&gt;</span> <span class="nb">int</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the rows of a deployment legend below the axes (six to a row)."""</span>
+    <span class="k">return</span> <span class="o">-</span><span class="p">(</span><span class="o">-</span><span class="nb">len</span><span class="p">(</span><span class="nb">set</span><span class="p">(</span><span class="n">used</span><span class="p">))</span> <span class="o">//</span> <span class="mi">6</span><span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_deployment_handles</span><span class="p">(</span><span class="n">names</span><span class="p">:</span> <span class="nb">list</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span> <span class="n">used</span><span class="p">:</span> <span class="n">Iterable</span><span class="p">[</span><span class="nb">int</span><span class="p">],</span> <span class="o">**</span><span class="n">style</span><span class="p">:</span> <span class="n">Any</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">list</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return a legend handle per deployment in *used*: its marker, color and line style, then *style*."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.lines</span><span class="w"> </span><span class="kn">import</span> <span class="n">Line2D</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">deployment_line</span><span class="p">,</span> <span class="n">deployment_marker</span>
+
+    <span class="n">n</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">[</span>
+        <span class="n">Line2D</span><span class="p">(</span>
+            <span class="p">[],</span>
+            <span class="p">[],</span>
+            <span class="n">marker</span><span class="o">=</span><span class="n">deployment_marker</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span>
+            <span class="n">label</span><span class="o">=</span><span class="n">names</span><span class="p">[</span><span class="n">k</span><span class="p">],</span>
+            <span class="o">**</span><span class="p">{</span><span class="o">**</span><span class="n">deployment_line</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n</span><span class="p">),</span> <span class="o">**</span><span class="n">style</span><span class="p">},</span>
+        <span class="p">)</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">used</span>
+    <span class="p">]</span>
+
+
+<div class="viewcode-block" id="fig_ts_by_deployment">
+<a class="viewcode-back" href="../../../oceanarray.html#oceanarray.plotters.ts.fig_ts_by_deployment">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fig_ts_by_deployment</span><span class="p">(</span>
+    <span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">show</span><span class="p">:</span> <span class="nb">str</span> <span class="o">=</span> <span class="s2">"outlines"</span><span class="p">,</span>
+    <span class="n">width_in</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">report_tokens</span><span class="o">.</span><span class="n">W_HALF</span><span class="p">,</span>
+    <span class="n">derived</span><span class="p">:</span> <span class="n">DerivedFields</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">record</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">plt</span><span class="o">.</span><span class="n">Figure</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""T-S of a concatenated stack, by deployment, masked.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    ds : xr.Dataset</span>
+<span class="sd">        Concatenated stack with ``cell_deployment`` and ``deployment_name``.</span>
+<span class="sd">    show : {"outlines", "points", "medians"}, optional</span>
+<span class="sd">        ``"outlines"``: an outline and a median per level and deployment;</span>
+<span class="sd">        ``"points"``: the thinned T-S points, a color per deployment;</span>
+<span class="sd">        ``"medians"``: the level medians with interquartile whiskers.</span>
+<span class="sd">    width_in : float, optional</span>
+<span class="sd">        Figure width (inches).</span>
+<span class="sd">    derived : DerivedFields or None, optional</span>
+<span class="sd">        The page's position and θ; read from *ds* when not given.</span>
+<span class="sd">    record : dict or None, optional</span>
+<span class="sd">        Filled with ``sigma_interval`` (``"outlines"`` also sets ``levels``, ``outlines``).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    plt.Figure or None</span>
+<span class="sd">        None when no level has enough data.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">legend_below</span>
+
+    <span class="n">kinds</span> <span class="o">=</span> <span class="p">{</span>
+        <span class="s2">"outlines"</span><span class="p">:</span> <span class="p">(</span><span class="n">_outlines_pick</span><span class="p">,</span> <span class="n">_outlines_draw</span><span class="p">),</span>
+        <span class="s2">"points"</span><span class="p">:</span> <span class="p">(</span><span class="n">_points_pick</span><span class="p">,</span> <span class="n">_points_draw</span><span class="p">),</span>
+        <span class="s2">"medians"</span><span class="p">:</span> <span class="p">(</span><span class="n">_medians_pick</span><span class="p">,</span> <span class="n">_medians_draw</span><span class="p">),</span>
+    <span class="p">}</span>
+    <span class="k">if</span> <span class="n">show</span> <span class="ow">not</span> <span class="ow">in</span> <span class="n">kinds</span><span class="p">:</span>
+        <span class="k">raise</span> <span class="ne">ValueError</span><span class="p">(</span>
+            <span class="sa">f</span><span class="s2">"show must be 'outlines', 'points' or 'medians', not </span><span class="si">{</span><span class="n">show</span><span class="si">!r}</span><span class="s2">"</span>
+        <span class="p">)</span>
+    <span class="n">got</span> <span class="o">=</span> <span class="n">_concat_ts</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">derived</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">got</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">pick</span><span class="p">,</span> <span class="n">draw</span> <span class="o">=</span> <span class="n">kinds</span><span class="p">[</span><span class="n">show</span><span class="p">]</span>
+    <span class="n">picked</span> <span class="o">=</span> <span class="n">pick</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">got</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">picked</span> <span class="ow">is</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">s_lim</span><span class="p">,</span> <span class="n">t_lim</span><span class="p">,</span> <span class="n">legend_rows</span><span class="p">,</span> <span class="n">title</span><span class="p">,</span> <span class="n">data</span> <span class="o">=</span> <span class="n">picked</span>
+    <span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax</span><span class="p">,),</span> <span class="n">_</span> <span class="o">=</span> <span class="n">ts_axes</span><span class="p">(</span><span class="n">width_in</span><span class="p">,</span> <span class="n">colorbar</span><span class="o">=</span><span class="kc">False</span><span class="p">,</span> <span class="n">legend_rows</span><span class="o">=</span><span class="n">legend_rows</span><span class="p">)</span>
+    <span class="n">_set_limits</span><span class="p">([</span><span class="n">ax</span><span class="p">],</span> <span class="n">s_lim</span><span class="p">,</span> <span class="n">t_lim</span><span class="p">)</span>
+    <span class="n">handles</span><span class="p">,</span> <span class="n">extra</span> <span class="o">=</span> <span class="n">draw</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">data</span><span class="p">)</span>
+    <span class="n">sigma0</span> <span class="o">=</span> <span class="n">got</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span>
+    <span class="n">interval</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">draw_ts_contours</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">sigma0</span><span class="p">)</span> <span class="k">if</span> <span class="n">sigma0</span> <span class="k">else</span> <span class="n">_note_no_sigma</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">ds</span><span class="p">,</span> <span class="n">derived</span><span class="p">)</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">record</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">record</span><span class="o">.</span><span class="n">update</span><span class="p">(</span><span class="n">sigma_interval</span><span class="o">=</span><span class="n">interval</span><span class="p">,</span> <span class="o">**</span><span class="n">extra</span><span class="p">)</span>
+    <span class="k">if</span> <span class="n">legend_rows</span><span class="p">:</span>
+        <span class="n">legend_below</span><span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">handles</span><span class="p">)</span>
+    <span class="k">else</span><span class="p">:</span>
+        <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">handles</span><span class="o">=</span><span class="n">handles</span><span class="p">,</span> <span class="n">loc</span><span class="o">=</span><span class="s2">"best"</span><span class="p">,</span> <span class="n">fontsize</span><span class="o">=</span><span class="s2">"small"</span><span class="p">)</span>
+    <span class="n">plot_title</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="n">title</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fig</span></div>
+
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_outlines_pick</span><span class="p">(</span><span class="n">ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span> <span class="n">got</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the outlines kind's limits, legend rows, title and (cells, names, n_dep, P, t_label)."""</span>
+    <span class="n">S</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">_sigma0</span><span class="p">,</span> <span class="n">t_label</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">cell_dep</span> <span class="o">=</span> <span class="n">got</span>
+    <span class="n">P</span> <span class="o">=</span> <span class="p">(</span>
+        <span class="n">ds</span><span class="p">[</span><span class="s2">"pressure"</span><span class="p">]</span><span class="o">.</span><span class="n">values</span><span class="o">.</span><span class="n">astype</span><span class="p">(</span><span class="nb">float</span><span class="p">)</span>
+        <span class="k">if</span> <span class="s2">"pressure"</span> <span class="ow">in</span> <span class="n">ds</span> <span class="ow">and</span> <span class="n">ds</span><span class="p">[</span><span class="s2">"pressure"</span><span class="p">]</span><span class="o">.</span><span class="n">shape</span> <span class="o">==</span> <span class="n">T</span><span class="o">.</span><span class="n">shape</span>
+        <span class="k">else</span> <span class="kc">None</span>
+    <span class="p">)</span>
+    <span class="c1"># (k, column, S, T, ok) of every level that is drawn.</span>
+    <span class="n">cells</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">cell_dep</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">cell_dep</span><span class="p">[:,</span> <span class="n">j</span><span class="p">][</span><span class="n">cell_dep</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">]):</span>
+            <span class="n">ok</span> <span class="o">=</span> <span class="p">(</span><span class="n">cell_dep</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">==</span> <span class="n">k</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">S</span><span class="p">[:,</span> <span class="n">j</span><span class="p">])</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">T</span><span class="p">[:,</span> <span class="n">j</span><span class="p">])</span>
+            <span class="k">if</span> <span class="n">ok</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&gt;=</span> <span class="n">TS_MIN_LEVEL_POINTS</span><span class="p">:</span>
+                <span class="n">cells</span><span class="o">.</span><span class="n">append</span><span class="p">((</span><span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">),</span> <span class="n">j</span><span class="p">,</span> <span class="n">S</span><span class="p">[</span><span class="n">ok</span><span class="p">,</span> <span class="n">j</span><span class="p">],</span> <span class="n">T</span><span class="p">[</span><span class="n">ok</span><span class="p">,</span> <span class="n">j</span><span class="p">],</span> <span class="n">ok</span><span class="p">))</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">cells</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">s_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">c</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">])</span>
+    <span class="n">t_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([</span><span class="n">c</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">])</span>
+    <span class="c1"># Axis limits from the points, widened to every level's median so no</span>
+    <span class="c1"># median line runs off the panel.</span>
+    <span class="n">s_med</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="mi">2</span><span class="p">]))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">]</span>
+    <span class="n">t_med</span> <span class="o">=</span> <span class="p">[</span><span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="mi">3</span><span class="p">]))</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">]</span>
+    <span class="n">s_lim</span> <span class="o">=</span> <span class="n">_cover</span><span class="p">(</span><span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">s_all</span><span class="p">),</span> <span class="n">s_med</span><span class="p">)</span>
+    <span class="n">t_lim</span> <span class="o">=</span> <span class="n">_cover</span><span class="p">(</span><span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">t_all</span><span class="p">),</span> <span class="n">t_med</span><span class="p">)</span>
+    <span class="n">legend_rows</span> <span class="o">=</span> <span class="n">_legend_rows</span><span class="p">({</span><span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">})</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">s_lim</span><span class="p">,</span>
+        <span class="n">t_lim</span><span class="p">,</span>
+        <span class="n">legend_rows</span><span class="p">,</span>
+        <span class="s2">"T-S by deployment"</span><span class="p">,</span>
+        <span class="p">(</span><span class="n">cells</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">),</span> <span class="n">P</span><span class="p">,</span> <span class="n">t_label</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_outlines_draw</span><span class="p">(</span><span class="n">ax</span><span class="p">:</span> <span class="n">plt</span><span class="o">.</span><span class="n">Axes</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Draw the outlines and median lines; return the legend handles and ``levels``/``outlines``."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">deployment_color</span><span class="p">,</span> <span class="n">deployment_line</span><span class="p">,</span> <span class="n">deployment_marker</span>
+
+    <span class="n">cells</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">,</span> <span class="n">P</span><span class="p">,</span> <span class="n">t_label</span> <span class="o">=</span> <span class="n">data</span>
+    <span class="n">outlines</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">cells</span><span class="p">)</span> <span class="o">&lt;=</span> <span class="n">TS_MAX_OUTLINES</span>
+    <span class="k">if</span> <span class="n">outlines</span><span class="p">:</span>
+        <span class="n">draw_ts_outlines</span><span class="p">(</span>
+            <span class="n">ax</span><span class="p">,</span>
+            <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">],</span>
+            <span class="p">[</span><span class="n">c</span><span class="p">[</span><span class="mi">3</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">],</span>
+            <span class="n">colors</span><span class="o">=</span><span class="p">[</span><span class="n">deployment_line</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_dep</span><span class="p">)[</span><span class="s2">"color"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">],</span>
+            <span class="n">linestyles</span><span class="o">=</span><span class="p">[</span><span class="n">deployment_line</span><span class="p">(</span><span class="n">c</span><span class="p">[</span><span class="mi">0</span><span class="p">],</span> <span class="n">n_dep</span><span class="p">)[</span><span class="s2">"ls"</span><span class="p">]</span> <span class="k">for</span> <span class="n">c</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">],</span>
+            <span class="n">fraction</span><span class="o">=</span><span class="n">TS_OUTLINE_FRACTION</span><span class="p">,</span>
+            <span class="n">bins</span><span class="o">=</span><span class="n">TS_OUTLINE_BINS</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">medians</span><span class="p">:</span> <span class="nb">dict</span><span class="p">[</span><span class="nb">int</span><span class="p">,</span> <span class="nb">list</span><span class="p">[</span><span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]]]</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">j</span><span class="p">,</span> <span class="n">s</span><span class="p">,</span> <span class="n">t</span><span class="p">,</span> <span class="n">ok</span> <span class="ow">in</span> <span class="n">cells</span><span class="p">:</span>
+        <span class="n">order</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmedian</span><span class="p">(</span><span class="n">P</span><span class="p">[</span><span class="n">ok</span><span class="p">,</span> <span class="n">j</span><span class="p">]))</span> <span class="k">if</span> <span class="n">P</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="k">else</span> <span class="nb">float</span><span class="p">(</span><span class="n">j</span><span class="p">)</span>
+        <span class="n">medians</span><span class="o">.</span><span class="n">setdefault</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="p">[])</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+            <span class="p">(</span><span class="n">order</span><span class="p">,</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">s</span><span class="p">)),</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">t</span><span class="p">)))</span>
+        <span class="p">)</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">levels</span> <span class="ow">in</span> <span class="n">medians</span><span class="o">.</span><span class="n">items</span><span class="p">():</span>
+        <span class="n">style</span> <span class="o">=</span> <span class="n">deployment_line</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">)</span>
+        <span class="n">line_s</span><span class="p">,</span> <span class="n">line_t</span> <span class="o">=</span> <span class="n">_median_line</span><span class="p">(</span><span class="n">levels</span><span class="p">)</span>
+        <span class="n">plot_ts_profiles</span><span class="p">(</span>
+            <span class="n">ax</span><span class="p">,</span>
+            <span class="n">line_s</span><span class="p">,</span>
+            <span class="n">line_t</span><span class="p">,</span>
+            <span class="n">colors</span><span class="o">=</span><span class="p">[</span><span class="n">style</span><span class="p">[</span><span class="s2">"color"</span><span class="p">]],</span>
+            <span class="n">linestyles</span><span class="o">=</span><span class="p">[</span><span class="n">style</span><span class="p">[</span><span class="s2">"ls"</span><span class="p">]],</span>
+            <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.8</span><span class="p">,</span>
+            <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+            <span class="n">zorder</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+        <span class="p">)</span>
+        <span class="n">plot_ts_medians</span><span class="p">(</span>
+            <span class="n">ax</span><span class="p">,</span>
+            <span class="p">[</span><span class="n">m</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">levels</span><span class="p">],</span>
+            <span class="p">[</span><span class="n">m</span><span class="p">[</span><span class="mi">2</span><span class="p">]</span> <span class="k">for</span> <span class="n">m</span> <span class="ow">in</span> <span class="n">levels</span><span class="p">],</span>
+            <span class="n">color</span><span class="o">=</span><span class="n">deployment_color</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">),</span>
+            <span class="n">marker</span><span class="o">=</span><span class="n">deployment_marker</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">),</span>
+            <span class="n">markersize</span><span class="o">=</span><span class="mf">4.5</span><span class="p">,</span>
+            <span class="n">zorder</span><span class="o">=</span><span class="mi">5</span><span class="p">,</span>
+            <span class="n">xlabel</span><span class="o">=</span><span class="n">SALINITY_LABEL</span><span class="p">,</span>
+            <span class="n">ylabel</span><span class="o">=</span><span class="n">t_label</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">handles</span> <span class="o">=</span> <span class="n">_deployment_handles</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="nb">sorted</span><span class="p">(</span><span class="n">medians</span><span class="p">),</span> <span class="n">mec</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span> <span class="n">mew</span><span class="o">=</span><span class="mf">0.4</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">handles</span><span class="p">,</span> <span class="p">{</span><span class="s2">"levels"</span><span class="p">:</span> <span class="nb">len</span><span class="p">(</span><span class="n">cells</span><span class="p">),</span> <span class="s2">"outlines"</span><span class="p">:</span> <span class="n">outlines</span><span class="p">}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_points_pick</span><span class="p">(</span><span class="n">_ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span> <span class="n">got</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the points kind's limits, legend rows, title and the thinned points by deployment."""</span>
+    <span class="n">S</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">_sigma0</span><span class="p">,</span> <span class="n">t_label</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">cell_dep</span> <span class="o">=</span> <span class="n">got</span>
+    <span class="n">n_dep</span> <span class="o">=</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">)</span>
+    <span class="n">rng</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">random</span><span class="o">.</span><span class="n">default_rng</span><span class="p">(</span><span class="n">TS_POINTS_SEED</span><span class="p">)</span>
+    <span class="n">s_pts</span><span class="p">,</span> <span class="n">t_pts</span><span class="p">,</span> <span class="n">k_pts</span> <span class="o">=</span> <span class="p">[],</span> <span class="p">[],</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_dep</span><span class="p">):</span>
+        <span class="n">cells</span> <span class="o">=</span> <span class="n">cell_dep</span> <span class="o">==</span> <span class="n">k</span>
+        <span class="n">s</span><span class="p">,</span> <span class="n">t</span> <span class="o">=</span> <span class="n">S</span><span class="p">[</span><span class="n">cells</span><span class="p">],</span> <span class="n">T</span><span class="p">[</span><span class="n">cells</span><span class="p">]</span>
+        <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">t</span><span class="p">))</span>
+        <span class="k">if</span> <span class="n">ok</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="n">TS_MAX_POINTS</span><span class="p">:</span>
+            <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">sort</span><span class="p">(</span><span class="n">rng</span><span class="o">.</span><span class="n">choice</span><span class="p">(</span><span class="n">ok</span><span class="p">,</span> <span class="n">TS_MAX_POINTS</span><span class="p">,</span> <span class="n">replace</span><span class="o">=</span><span class="kc">False</span><span class="p">))</span>
+        <span class="n">s_pts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="n">ok</span><span class="p">])</span>
+        <span class="n">t_pts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">ok</span><span class="p">])</span>
+        <span class="n">k_pts</span><span class="o">.</span><span class="n">append</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">full</span><span class="p">(</span><span class="n">ok</span><span class="o">.</span><span class="n">size</span><span class="p">,</span> <span class="n">k</span><span class="p">))</span>
+    <span class="n">s_all</span><span class="p">,</span> <span class="n">t_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">s_pts</span><span class="p">),</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">t_pts</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">s_all</span><span class="o">.</span><span class="n">size</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">k_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">(</span><span class="n">k_pts</span><span class="p">)</span>
+    <span class="n">order</span> <span class="o">=</span> <span class="n">rng</span><span class="o">.</span><span class="n">permutation</span><span class="p">(</span><span class="n">s_all</span><span class="o">.</span><span class="n">size</span><span class="p">)</span>
+    <span class="n">s_lim</span> <span class="o">=</span> <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">s_all</span><span class="p">)</span>
+    <span class="n">t_lim</span> <span class="o">=</span> <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">t_all</span><span class="p">)</span>
+    <span class="n">title</span> <span class="o">=</span> <span class="sa">f</span><span class="s2">"T-S by deployment (≤ </span><span class="si">{</span><span class="n">TS_MAX_POINTS</span><span class="si">:</span><span class="s2">,</span><span class="si">}</span><span class="s2"> points each)"</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">s_lim</span><span class="p">,</span>
+        <span class="n">t_lim</span><span class="p">,</span>
+        <span class="n">_legend_rows</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">k_all</span><span class="p">)),</span>
+        <span class="n">title</span><span class="p">,</span>
+        <span class="p">(</span><span class="n">s_all</span><span class="p">,</span> <span class="n">t_all</span><span class="p">,</span> <span class="n">k_all</span><span class="p">,</span> <span class="n">order</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">,</span> <span class="n">t_label</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_points_draw</span><span class="p">(</span><span class="n">ax</span><span class="p">:</span> <span class="n">plt</span><span class="o">.</span><span class="n">Axes</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Draw the thinned points, a marker-shape at a time; return the legend handles."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">deployment_color</span><span class="p">,</span> <span class="n">deployment_marker</span>
+
+    <span class="n">s_all</span><span class="p">,</span> <span class="n">t_all</span><span class="p">,</span> <span class="n">k_all</span><span class="p">,</span> <span class="n">order</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">,</span> <span class="n">t_label</span> <span class="o">=</span> <span class="n">data</span>
+    <span class="c1"># One scatter call per marker shape; points of every deployment interleaved.</span>
+    <span class="n">markers</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">deployment_marker</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_dep</span><span class="p">)])</span>
+    <span class="n">colors</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">array</span><span class="p">([</span><span class="n">deployment_color</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">)</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_dep</span><span class="p">)])</span>
+    <span class="k">for</span> <span class="n">marker</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">markers</span><span class="p">):</span>
+        <span class="n">pick</span> <span class="o">=</span> <span class="n">order</span><span class="p">[</span><span class="n">markers</span><span class="p">[</span><span class="n">k_all</span><span class="p">[</span><span class="n">order</span><span class="p">]]</span> <span class="o">==</span> <span class="n">marker</span><span class="p">]</span>
+        <span class="n">plot_ts_scatter</span><span class="p">(</span>
+            <span class="n">ax</span><span class="p">,</span>
+            <span class="n">s_all</span><span class="p">[</span><span class="n">pick</span><span class="p">],</span>
+            <span class="n">t_all</span><span class="p">[</span><span class="n">pick</span><span class="p">],</span>
+            <span class="n">colors</span><span class="o">=</span><span class="n">colors</span><span class="p">[</span><span class="n">k_all</span><span class="p">[</span><span class="n">pick</span><span class="p">]],</span>
+            <span class="n">s</span><span class="o">=</span><span class="mi">3</span><span class="p">,</span>
+            <span class="n">alpha</span><span class="o">=</span><span class="mf">0.5</span><span class="p">,</span>
+            <span class="n">marker</span><span class="o">=</span><span class="n">marker</span><span class="p">,</span>
+            <span class="n">xlabel</span><span class="o">=</span><span class="n">SALINITY_LABEL</span><span class="p">,</span>
+            <span class="n">ylabel</span><span class="o">=</span><span class="n">t_label</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">used</span> <span class="o">=</span> <span class="p">[</span><span class="n">k</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">n_dep</span><span class="p">)</span> <span class="k">if</span> <span class="p">(</span><span class="n">k_all</span> <span class="o">==</span> <span class="n">k</span><span class="p">)</span><span class="o">.</span><span class="n">any</span><span class="p">()]</span>
+    <span class="k">return</span> <span class="n">_deployment_handles</span><span class="p">(</span><span class="n">names</span><span class="p">,</span> <span class="n">used</span><span class="p">,</span> <span class="n">ls</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span> <span class="n">ms</span><span class="o">=</span><span class="mi">6</span><span class="p">),</span> <span class="p">{}</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_medians_pick</span><span class="p">(</span><span class="n">_ds</span><span class="p">:</span> <span class="n">xr</span><span class="o">.</span><span class="n">Dataset</span><span class="p">,</span> <span class="n">got</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return the medians kind's full-range limits, legend rows (0: inside), title and rows."""</span>
+    <span class="n">S</span><span class="p">,</span> <span class="n">T</span><span class="p">,</span> <span class="n">_sigma0</span><span class="p">,</span> <span class="n">t_label</span><span class="p">,</span> <span class="n">names</span><span class="p">,</span> <span class="n">cell_dep</span> <span class="o">=</span> <span class="n">got</span>
+    <span class="n">rows</span> <span class="o">=</span> <span class="p">[]</span>
+    <span class="k">for</span> <span class="n">j</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">cell_dep</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">1</span><span class="p">]):</span>
+        <span class="n">t</span><span class="p">,</span> <span class="n">s</span> <span class="o">=</span> <span class="n">T</span><span class="p">[:,</span> <span class="n">j</span><span class="p">],</span> <span class="n">S</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">unique</span><span class="p">(</span><span class="n">cell_dep</span><span class="p">[:,</span> <span class="n">j</span><span class="p">][</span><span class="n">cell_dep</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">&gt;=</span> <span class="mi">0</span><span class="p">]):</span>
+            <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">t</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">s</span><span class="p">)</span> <span class="o">&amp;</span> <span class="p">(</span><span class="n">cell_dep</span><span class="p">[:,</span> <span class="n">j</span><span class="p">]</span> <span class="o">==</span> <span class="n">k</span><span class="p">)</span>
+            <span class="k">if</span> <span class="n">ok</span><span class="o">.</span><span class="n">sum</span><span class="p">()</span> <span class="o">&lt;</span> <span class="mi">3</span><span class="p">:</span>
+                <span class="k">continue</span>
+            <span class="n">rows</span><span class="o">.</span><span class="n">append</span><span class="p">(</span>
+                <span class="p">(</span>
+                    <span class="nb">int</span><span class="p">(</span><span class="n">k</span><span class="p">),</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">s</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span> <span class="p">[</span><span class="mi">25</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">75</span><span class="p">]),</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">percentile</span><span class="p">(</span><span class="n">t</span><span class="p">[</span><span class="n">ok</span><span class="p">],</span> <span class="p">[</span><span class="mi">25</span><span class="p">,</span> <span class="mi">50</span><span class="p">,</span> <span class="mi">75</span><span class="p">]),</span>
+                <span class="p">)</span>
+            <span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">all_s</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([[</span><span class="n">r</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="mi">1</span><span class="p">][</span><span class="mi">2</span><span class="p">]]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">])</span>
+    <span class="n">all_t</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">concatenate</span><span class="p">([[</span><span class="n">r</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="mi">0</span><span class="p">],</span> <span class="n">r</span><span class="p">[</span><span class="mi">2</span><span class="p">][</span><span class="mi">2</span><span class="p">]]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">])</span>
+    <span class="n">s_lim</span> <span class="o">=</span> <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">all_s</span><span class="p">,</span> <span class="n">plow</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">phigh</span><span class="o">=</span><span class="mf">100.0</span><span class="p">)</span>
+    <span class="n">t_lim</span> <span class="o">=</span> <span class="n">_nice_axis_limits</span><span class="p">(</span><span class="n">all_t</span><span class="p">,</span> <span class="n">plow</span><span class="o">=</span><span class="mf">0.0</span><span class="p">,</span> <span class="n">phigh</span><span class="o">=</span><span class="mf">100.0</span><span class="p">)</span>
+    <span class="k">return</span> <span class="p">(</span>
+        <span class="n">s_lim</span><span class="p">,</span>
+        <span class="n">t_lim</span><span class="p">,</span>
+        <span class="mi">0</span><span class="p">,</span>
+        <span class="s2">"T-S medians (IQR whiskers)"</span><span class="p">,</span>
+        <span class="p">(</span><span class="n">rows</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">),</span> <span class="n">t_label</span><span class="p">,</span> <span class="n">names</span><span class="p">),</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_medians_draw</span><span class="p">(</span><span class="n">ax</span><span class="p">:</span> <span class="n">plt</span><span class="o">.</span><span class="n">Axes</span><span class="p">,</span> <span class="n">data</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">list</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]:</span>
+<span class="w">    </span><span class="sd">"""Draw the median whiskers and the three-decimal x-axis; return the legend handles."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">matplotlib.ticker</span><span class="w"> </span><span class="kn">import</span> <span class="n">FormatStrFormatter</span><span class="p">,</span> <span class="n">MaxNLocator</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">deployment_color</span><span class="p">,</span> <span class="n">deployment_marker</span>
+
+    <span class="n">rows</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">,</span> <span class="n">t_label</span><span class="p">,</span> <span class="n">names</span> <span class="o">=</span> <span class="n">data</span>
+    <span class="k">for</span> <span class="n">k</span><span class="p">,</span> <span class="n">sq</span><span class="p">,</span> <span class="n">tq</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">:</span>
+        <span class="c1"># Whiskers from the median to each quartile.</span>
+        <span class="n">plot_ts_medians</span><span class="p">(</span>
+            <span class="n">ax</span><span class="p">,</span>
+            <span class="n">sq</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="mi">2</span><span class="p">],</span>
+            <span class="n">tq</span><span class="p">[</span><span class="mi">1</span><span class="p">:</span><span class="mi">2</span><span class="p">],</span>
+            <span class="n">xerr</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">sq</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">],</span>
+            <span class="n">yerr</span><span class="o">=</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">tq</span><span class="p">)[:,</span> <span class="kc">None</span><span class="p">],</span>
+            <span class="n">color</span><span class="o">=</span><span class="n">deployment_color</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">),</span>
+            <span class="n">marker</span><span class="o">=</span><span class="n">deployment_marker</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="n">n_dep</span><span class="p">),</span>
+            <span class="n">xlabel</span><span class="o">=</span><span class="n">SALINITY_LABEL</span><span class="p">,</span>
+            <span class="n">ylabel</span><span class="o">=</span><span class="n">t_label</span><span class="p">,</span>
+        <span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">xaxis</span><span class="o">.</span><span class="n">set_major_locator</span><span class="p">(</span><span class="n">MaxNLocator</span><span class="p">(</span><span class="mi">4</span><span class="p">))</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">xaxis</span><span class="o">.</span><span class="n">set_major_formatter</span><span class="p">(</span><span class="n">FormatStrFormatter</span><span class="p">(</span><span class="s2">"</span><span class="si">%.3f</span><span class="s2">"</span><span class="p">))</span>
+    <span class="n">handles</span> <span class="o">=</span> <span class="n">_deployment_handles</span><span class="p">(</span>
+        <span class="n">names</span><span class="p">,</span>
+        <span class="nb">sorted</span><span class="p">({</span><span class="n">r</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="k">for</span> <span class="n">r</span> <span class="ow">in</span> <span class="n">rows</span><span class="p">}),</span>
+        <span class="n">ls</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span>
+        <span class="n">markeredgecolor</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span>
+        <span class="n">markeredgewidth</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
+    <span class="p">)</span>
+    <span class="k">return</span> <span class="n">handles</span><span class="p">,</span> <span class="p">{}</span>
+
+
+<div class="viewcode-block" id="fig_ts_profiles">
+<a class="viewcode-back" href="../../../oceanarray.html#oceanarray.plotters.ts.fig_ts_profiles">[docs]</a>
+<span class="k">def</span><span class="w"> </span><span class="nf">fig_ts_profiles</span><span class="p">(</span>
+    <span class="n">theta</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">salinity</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span><span class="p">,</span>
+    <span class="n">names</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">str</span><span class="p">],</span>
+    <span class="n">longitude</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">latitude</span><span class="p">:</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="o">*</span><span class="p">,</span>
+    <span class="n">sigma0_levels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">sigma2_levels</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">]</span> <span class="o">=</span> <span class="p">(),</span>
+    <span class="n">pressure</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">pins</span><span class="p">:</span> <span class="n">Sequence</span><span class="p">[</span><span class="n">Sequence</span><span class="p">[</span><span class="nb">float</span><span class="p">]]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">width_in</span><span class="p">:</span> <span class="nb">float</span> <span class="o">=</span> <span class="n">report_tokens</span><span class="o">.</span><span class="n">W_HALF</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">plt</span><span class="o">.</span><span class="n">Figure</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""θ-S of each deployment's median profile, with σ₀ and σ₂ contours and instrument pins.</span>
+
+<span class="sd">    Parameters</span>
+<span class="sd">    ----------</span>
+<span class="sd">    theta, salinity : numpy.ndarray</span>
+<span class="sd">        Median θ (°C) and salinity, ``(deployment, pressure)``.</span>
+<span class="sd">    names : sequence of str</span>
+<span class="sd">        Deployment names.</span>
+<span class="sd">    longitude, latitude : float or None</span>
+<span class="sd">        Site position; None: in-situ temperature, no contours.</span>
+<span class="sd">    sigma0_levels, sigma2_levels : sequence of float, optional</span>
+<span class="sd">        Isopycnals (kg m⁻³).</span>
+<span class="sd">    pressure : numpy.ndarray, optional</span>
+<span class="sd">        Grid pressure levels (dbar).</span>
+<span class="sd">    pins : sequence of sequence of float, optional</span>
+<span class="sd">        Instrument mean pressures per deployment, circled.</span>
+<span class="sd">    width_in : float, optional</span>
+<span class="sd">        Figure width (inches).</span>
+
+<span class="sd">    Returns</span>
+<span class="sd">    -------</span>
+<span class="sd">    matplotlib.figure.Figure or None</span>
+<span class="sd">        None when no deployment has both θ and S.</span>
+<span class="sd">    """</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">oceanarray.analysis.derived</span><span class="w"> </span><span class="kn">import</span> <span class="n">potential_density_grid</span>
+
+    <span class="kn">from</span><span class="w"> </span><span class="nn">.helpers</span><span class="w"> </span><span class="kn">import</span> <span class="n">deployment_color</span><span class="p">,</span> <span class="n">deployment_line</span>
+
+    <span class="n">ok</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">theta</span><span class="p">)</span> <span class="o">&amp;</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">salinity</span><span class="p">)</span>
+    <span class="k">if</span> <span class="ow">not</span> <span class="n">ok</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+        <span class="k">return</span> <span class="kc">None</span>
+    <span class="n">fig</span><span class="p">,</span> <span class="p">(</span><span class="n">ax</span><span class="p">,),</span> <span class="n">_</span> <span class="o">=</span> <span class="n">ts_axes</span><span class="p">(</span><span class="n">width_in</span><span class="p">,</span> <span class="n">colorbar</span><span class="o">=</span><span class="kc">False</span><span class="p">)</span>
+    <span class="c1"># The full range of the medians, so a bad record stays in view.</span>
+    <span class="n">s_lo</span><span class="p">,</span> <span class="n">s_hi</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">salinity</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">salinity</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+    <span class="n">t_lo</span><span class="p">,</span> <span class="n">t_hi</span> <span class="o">=</span> <span class="nb">float</span><span class="p">(</span><span class="n">theta</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span><span class="o">.</span><span class="n">min</span><span class="p">()),</span> <span class="nb">float</span><span class="p">(</span><span class="n">theta</span><span class="p">[</span><span class="n">ok</span><span class="p">]</span><span class="o">.</span><span class="n">max</span><span class="p">())</span>
+    <span class="n">s_pad</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.1</span> <span class="o">*</span> <span class="p">(</span><span class="n">s_hi</span> <span class="o">-</span> <span class="n">s_lo</span><span class="p">),</span> <span class="mf">0.01</span><span class="p">)</span>
+    <span class="n">t_pad</span> <span class="o">=</span> <span class="nb">max</span><span class="p">(</span><span class="mf">0.1</span> <span class="o">*</span> <span class="p">(</span><span class="n">t_hi</span> <span class="o">-</span> <span class="n">t_lo</span><span class="p">),</span> <span class="mf">0.05</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_xlim</span><span class="p">(</span><span class="n">s_lo</span> <span class="o">-</span> <span class="n">s_pad</span><span class="p">,</span> <span class="n">s_hi</span> <span class="o">+</span> <span class="n">s_pad</span><span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">set_ylim</span><span class="p">(</span><span class="n">t_lo</span> <span class="o">-</span> <span class="n">t_pad</span><span class="p">,</span> <span class="n">t_hi</span> <span class="o">+</span> <span class="n">t_pad</span><span class="p">)</span>
+    <span class="n">known</span> <span class="o">=</span> <span class="n">longitude</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">latitude</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span>
+    <span class="n">styles</span> <span class="o">=</span> <span class="p">[</span><span class="n">deployment_line</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">))</span> <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="nb">range</span><span class="p">(</span><span class="n">theta</span><span class="o">.</span><span class="n">shape</span><span class="p">[</span><span class="mi">0</span><span class="p">])]</span>
+    <span class="n">plot_ts_profiles</span><span class="p">(</span>
+        <span class="n">ax</span><span class="p">,</span>
+        <span class="n">salinity</span><span class="p">,</span>
+        <span class="n">theta</span><span class="p">,</span>
+        <span class="n">colors</span><span class="o">=</span><span class="p">[</span><span class="n">st</span><span class="p">[</span><span class="s2">"color"</span><span class="p">]</span> <span class="k">for</span> <span class="n">st</span> <span class="ow">in</span> <span class="n">styles</span><span class="p">],</span>
+        <span class="n">linestyles</span><span class="o">=</span><span class="p">[</span><span class="n">st</span><span class="p">[</span><span class="s2">"ls"</span><span class="p">]</span> <span class="k">for</span> <span class="n">st</span> <span class="ow">in</span> <span class="n">styles</span><span class="p">],</span>
+        <span class="n">legend_labels</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">names</span><span class="p">),</span>
+        <span class="n">linewidth</span><span class="o">=</span><span class="mf">1.3</span><span class="p">,</span>
+        <span class="n">xlabel</span><span class="o">=</span><span class="n">SALINITY_LABEL</span><span class="p">,</span>
+        <span class="n">ylabel</span><span class="o">=</span><span class="n">labels</span><span class="o">.</span><span class="n">registry_label</span><span class="p">(</span>
+            <span class="s2">"potential_temperature"</span> <span class="k">if</span> <span class="n">known</span> <span class="k">else</span> <span class="s2">"temperature"</span>
+        <span class="p">),</span>
+    <span class="p">)</span>
+    <span class="k">if</span> <span class="n">pins</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span> <span class="ow">and</span> <span class="n">pressure</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">p_all</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">(</span><span class="n">pressure</span><span class="p">,</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span>
+        <span class="n">half</span> <span class="o">=</span> <span class="mf">0.5</span> <span class="o">*</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">median</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">diff</span><span class="p">(</span><span class="n">p_all</span><span class="p">)))</span> <span class="k">if</span> <span class="n">p_all</span><span class="o">.</span><span class="n">size</span> <span class="o">&gt;</span> <span class="mi">1</span> <span class="k">else</span> <span class="mf">0.0</span>
+        <span class="k">for</span> <span class="n">k</span> <span class="ow">in</span> <span class="n">np</span><span class="o">.</span><span class="n">flatnonzero</span><span class="p">(</span><span class="n">ok</span><span class="o">.</span><span class="n">any</span><span class="p">(</span><span class="n">axis</span><span class="o">=</span><span class="mi">1</span><span class="p">)):</span>
+            <span class="n">p_ok</span> <span class="o">=</span> <span class="n">p_all</span><span class="p">[</span><span class="n">ok</span><span class="p">[</span><span class="n">k</span><span class="p">]]</span>
+            <span class="n">at</span> <span class="o">=</span> <span class="p">[</span>
+                <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">clip</span><span class="p">(</span><span class="n">x</span><span class="p">,</span> <span class="n">p_ok</span><span class="o">.</span><span class="n">min</span><span class="p">(),</span> <span class="n">p_ok</span><span class="o">.</span><span class="n">max</span><span class="p">()))</span>
+                <span class="k">for</span> <span class="n">x</span> <span class="ow">in</span> <span class="p">(</span><span class="n">pins</span><span class="p">[</span><span class="n">k</span><span class="p">]</span> <span class="k">if</span> <span class="n">k</span> <span class="o">&lt;</span> <span class="nb">len</span><span class="p">(</span><span class="n">pins</span><span class="p">)</span> <span class="k">else</span> <span class="p">())</span>
+                <span class="k">if</span> <span class="n">p_ok</span><span class="o">.</span><span class="n">min</span><span class="p">()</span> <span class="o">-</span> <span class="n">half</span> <span class="o">&lt;=</span> <span class="n">x</span> <span class="o">&lt;=</span> <span class="n">p_ok</span><span class="o">.</span><span class="n">max</span><span class="p">()</span> <span class="o">+</span> <span class="n">half</span>
+            <span class="p">]</span>
+            <span class="k">if</span> <span class="n">at</span><span class="p">:</span>
+                <span class="n">ax</span><span class="o">.</span><span class="n">plot</span><span class="p">(</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">interp</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">p_ok</span><span class="p">,</span> <span class="n">salinity</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">ok</span><span class="p">[</span><span class="n">k</span><span class="p">]]),</span>
+                    <span class="n">np</span><span class="o">.</span><span class="n">interp</span><span class="p">(</span><span class="n">at</span><span class="p">,</span> <span class="n">p_ok</span><span class="p">,</span> <span class="n">theta</span><span class="p">[</span><span class="n">k</span><span class="p">][</span><span class="n">ok</span><span class="p">[</span><span class="n">k</span><span class="p">]]),</span>
+                    <span class="n">ls</span><span class="o">=</span><span class="s2">"none"</span><span class="p">,</span>
+                    <span class="n">marker</span><span class="o">=</span><span class="s2">"o"</span><span class="p">,</span>
+                    <span class="n">ms</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+                    <span class="n">color</span><span class="o">=</span><span class="n">deployment_color</span><span class="p">(</span><span class="n">k</span><span class="p">,</span> <span class="nb">len</span><span class="p">(</span><span class="n">names</span><span class="p">)),</span>
+                    <span class="n">mec</span><span class="o">=</span><span class="s2">"black"</span><span class="p">,</span>
+                    <span class="n">mew</span><span class="o">=</span><span class="mf">0.4</span><span class="p">,</span>
+                    <span class="n">zorder</span><span class="o">=</span><span class="mi">4</span><span class="p">,</span>
+                <span class="p">)</span>
+    <span class="c1"># σ0 thin and dark, σ2 thick and light: on a T-S diagram they cross, so they</span>
+    <span class="c1"># must differ. Each entry: levels, reference (dbar), color, line width, name.</span>
+    <span class="k">for</span> <span class="n">levels</span><span class="p">,</span> <span class="n">reference</span><span class="p">,</span> <span class="n">color</span><span class="p">,</span> <span class="n">width</span><span class="p">,</span> <span class="n">name</span> <span class="ow">in</span> <span class="p">(</span>
+        <span class="p">(</span><span class="n">sigma2_levels</span><span class="p">,</span> <span class="mi">2000</span><span class="p">,</span> <span class="s2">"0.7"</span><span class="p">,</span> <span class="mf">1.2</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"$\sigma_2$"</span><span class="p">),</span>
+        <span class="p">(</span><span class="n">sigma0_levels</span><span class="p">,</span> <span class="mi">0</span><span class="p">,</span> <span class="s2">"0.4"</span><span class="p">,</span> <span class="mf">0.6</span><span class="p">,</span> <span class="sa">r</span><span class="s2">"$\sigma_0$"</span><span class="p">),</span>
+    <span class="p">):</span>
+        <span class="k">if</span> <span class="n">levels</span> <span class="ow">and</span> <span class="n">known</span><span class="p">:</span>
+            <span class="n">draw_ts_contours</span><span class="p">(</span>
+                <span class="n">ax</span><span class="p">,</span>
+                <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span>
+                    <span class="n">potential_density_grid</span><span class="p">,</span>
+                    <span class="n">latitude</span><span class="o">=</span><span class="n">latitude</span><span class="p">,</span>
+                    <span class="n">longitude</span><span class="o">=</span><span class="n">longitude</span><span class="p">,</span>
+                    <span class="n">n_grid</span><span class="o">=</span><span class="mi">100</span><span class="p">,</span>
+                    <span class="n">reference_dbar</span><span class="o">=</span><span class="n">reference</span><span class="p">,</span>
+                <span class="p">),</span>
+                <span class="n">levels</span><span class="o">=</span><span class="nb">list</span><span class="p">(</span><span class="n">levels</span><span class="p">),</span>
+                <span class="n">fmt</span><span class="o">=</span><span class="sa">f</span><span class="s2">"</span><span class="si">{</span><span class="n">name</span><span class="si">}</span><span class="s2"> %g"</span><span class="p">,</span>
+                <span class="n">color</span><span class="o">=</span><span class="n">color</span><span class="p">,</span>
+                <span class="n">linewidth</span><span class="o">=</span><span class="n">width</span><span class="p">,</span>
+                <span class="n">fontsize</span><span class="o">=</span><span class="s2">"small"</span><span class="p">,</span>
+            <span class="p">)</span>
+    <span class="n">ax</span><span class="o">.</span><span class="n">legend</span><span class="p">(</span><span class="n">fontsize</span><span class="o">=</span><span class="n">report_tokens</span><span class="o">.</span><span class="n">ANNOT_FS</span><span class="p">,</span> <span class="n">ncols</span><span class="o">=</span><span class="mi">2</span><span class="p">)</span>
+    <span class="k">return</span> <span class="n">fig</span></div>
+
+
+
+<span class="nd">@dataclass</span><span class="p">(</span><span class="n">frozen</span><span class="o">=</span><span class="kc">True</span><span class="p">)</span>
+<span class="k">class</span><span class="w"> </span><span class="nc">_SigmaContours</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""σθ on a salinity × θ grid, with its contour interval and levels."""</span>
+
+    <span class="n">salinity</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">theta</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">sigma</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+    <span class="n">interval</span><span class="p">:</span> <span class="nb">float</span>
+    <span class="n">levels</span><span class="p">:</span> <span class="n">np</span><span class="o">.</span><span class="n">ndarray</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_sigma0_contours</span><span class="p">(</span>
+    <span class="n">s_lim</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">t_lim</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">],</span>
+    <span class="n">position</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">float</span><span class="p">,</span> <span class="nb">float</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">,</span>
+    <span class="n">n_grid</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">200</span><span class="p">,</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">_SigmaContours</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Return σθ over the limits at *position*, or None (the deprecated ``sigma0_contours``)."""</span>
+    <span class="kn">from</span><span class="w"> </span><span class="nn">oceanarray.analysis.derived</span><span class="w"> </span><span class="kn">import</span> <span class="n">potential_density_grid</span>
+
+    <span class="n">limits</span> <span class="o">=</span> <span class="n">np</span><span class="o">.</span><span class="n">asarray</span><span class="p">([</span><span class="o">*</span><span class="n">s_lim</span><span class="p">,</span> <span class="o">*</span><span class="n">t_lim</span><span class="p">],</span> <span class="n">dtype</span><span class="o">=</span><span class="nb">float</span><span class="p">)</span> <span class="k">if</span> <span class="n">position</span> <span class="k">else</span> <span class="p">[</span><span class="n">np</span><span class="o">.</span><span class="n">nan</span><span class="p">]</span>
+    <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">all</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">limits</span><span class="p">))</span> <span class="ow">and</span> <span class="n">s_lim</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">s_lim</span><span class="p">[</span><span class="mi">0</span><span class="p">]</span> <span class="ow">and</span> <span class="n">t_lim</span><span class="p">[</span><span class="mi">1</span><span class="p">]</span> <span class="o">&gt;</span> <span class="n">t_lim</span><span class="p">[</span><span class="mi">0</span><span class="p">]:</span>
+        <span class="n">grid</span> <span class="o">=</span> <span class="n">potential_density_grid</span><span class="p">(</span><span class="n">s_lim</span><span class="p">,</span> <span class="n">t_lim</span><span class="p">,</span> <span class="o">*</span><span class="n">position</span><span class="p">,</span> <span class="n">n_grid</span><span class="o">=</span><span class="n">n_grid</span><span class="p">)</span>
+        <span class="k">if</span> <span class="n">np</span><span class="o">.</span><span class="n">isfinite</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="mi">2</span><span class="p">])</span><span class="o">.</span><span class="n">any</span><span class="p">():</span>
+            <span class="k">return</span> <span class="n">_SigmaContours</span><span class="p">(</span>
+                <span class="o">*</span><span class="n">grid</span><span class="p">,</span>
+                <span class="o">*</span><span class="n">ts_panels</span><span class="o">.</span><span class="n">sigma_contour_levels</span><span class="p">(</span>
+                    <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmin</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="mi">2</span><span class="p">])),</span> <span class="nb">float</span><span class="p">(</span><span class="n">np</span><span class="o">.</span><span class="n">nanmax</span><span class="p">(</span><span class="n">grid</span><span class="p">[</span><span class="mi">2</span><span class="p">]))</span>
+                <span class="p">),</span>
+            <span class="p">)</span>
+    <span class="n">logger</span><span class="o">.</span><span class="n">debug</span><span class="p">(</span><span class="s2">"σθ contours not drawn: T-S limits </span><span class="si">%s</span><span class="s2">, </span><span class="si">%s</span><span class="s2">"</span><span class="p">,</span> <span class="n">s_lim</span><span class="p">,</span> <span class="n">t_lim</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draw_sigma0_contours</span><span class="p">(</span>
+    <span class="n">ax</span><span class="p">:</span> <span class="n">plt</span><span class="o">.</span><span class="n">Axes</span><span class="p">,</span> <span class="n">contours</span><span class="p">:</span> <span class="n">_SigmaContours</span> <span class="o">|</span> <span class="kc">None</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">float</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Draw *contours* at their levels, labeled, and return their interval (the deprecated ``draw_sigma0_contours``)."""</span>
+    <span class="k">if</span> <span class="n">contours</span> <span class="ow">is</span> <span class="ow">not</span> <span class="kc">None</span><span class="p">:</span>
+        <span class="n">grid</span> <span class="o">=</span> <span class="p">(</span><span class="n">contours</span><span class="o">.</span><span class="n">salinity</span><span class="p">,</span> <span class="n">contours</span><span class="o">.</span><span class="n">theta</span><span class="p">,</span> <span class="n">contours</span><span class="o">.</span><span class="n">sigma</span><span class="p">)</span>
+        <span class="n">draw_ts_contours</span><span class="p">(</span><span class="n">ax</span><span class="p">,</span> <span class="k">lambda</span> <span class="o">*</span><span class="n">_</span><span class="p">:</span> <span class="n">grid</span><span class="p">,</span> <span class="n">levels</span><span class="o">=</span><span class="n">contours</span><span class="o">.</span><span class="n">levels</span><span class="p">)</span>
+        <span class="k">return</span> <span class="n">contours</span><span class="o">.</span><span class="n">interval</span>
+    <span class="k">return</span> <span class="kc">None</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draw_ts_diagram</span><span class="p">(</span>
+    <span class="n">nc_path</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="o">*</span><span class="p">,</span> <span class="n">flag_sources</span><span class="p">:</span> <span class="nb">tuple</span><span class="p">[</span><span class="nb">str</span><span class="p">,</span> <span class="o">...</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span> <span class="o">=</span> <span class="kc">None</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="n">plt</span><span class="o">.</span><span class="n">Figure</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Adapt the released ``draw_ts_diagram(nc_path)`` call to :func:`fig_ts_diagram`."""</span>
+    <span class="k">return</span> <span class="n">fig_ts_diagram</span><span class="p">(</span>
+        <span class="n">as_dataset</span><span class="p">(</span><span class="n">nc_path</span><span class="p">),</span>
+        <span class="n">flag_sources</span><span class="o">=</span><span class="n">flag_sources</span> <span class="ow">or</span> <span class="n">FLAG_SOURCES</span><span class="p">,</span>
+        <span class="n">full_range</span><span class="o">=</span><span class="kc">True</span><span class="p">,</span>
+        <span class="o">**</span><span class="n">kwargs</span><span class="p">,</span>
+    <span class="p">)</span>
+
+
+<span class="k">def</span><span class="w"> </span><span class="nf">_draw_grid_ts_diagram</span><span class="p">(</span>
+    <span class="n">ds</span><span class="p">:</span> <span class="n">Any</span><span class="p">,</span> <span class="n">n_bins</span><span class="p">:</span> <span class="nb">int</span> <span class="o">=</span> <span class="mi">60</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">:</span> <span class="n">Any</span>
+<span class="p">)</span> <span class="o">-&gt;</span> <span class="nb">tuple</span><span class="p">[</span><span class="n">plt</span><span class="o">.</span><span class="n">Figure</span><span class="p">,</span> <span class="nb">dict</span><span class="p">]</span> <span class="o">|</span> <span class="kc">None</span><span class="p">:</span>
+<span class="w">    </span><span class="sd">"""Adapt the released ``draw_grid_ts_diagram`` (returned ``(fig, bounds)``) to :func:`fig_ts_heatmap`."""</span>
+    <span class="n">bounds</span><span class="p">:</span> <span class="nb">dict</span> <span class="o">=</span> <span class="p">{}</span>
+    <span class="n">fig</span> <span class="o">=</span> <span class="n">fig_ts_heatmap</span><span class="p">(</span><span class="n">ds</span><span class="p">,</span> <span class="n">n_bins</span><span class="o">=</span><span class="n">n_bins</span><span class="p">,</span> <span class="n">record</span><span class="o">=</span><span class="n">bounds</span><span class="p">,</span> <span class="o">**</span><span class="n">kwargs</span><span class="p">)</span>
+    <span class="k">return</span> <span class="kc">None</span> <span class="k">if</span> <span class="n">fig</span> <span class="ow">is</span> <span class="kc">None</span> <span class="k">else</span> <span class="p">(</span><span class="n">fig</span><span class="p">,</span> <span class="n">bounds</span><span class="p">)</span>
+
+
+<span class="c1">#: The released by-deployment names select `fig_ts_by_deployment`'s `show=`.</span>
+<span class="n">_draw_ts_points_by_deployment</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">fig_ts_by_deployment</span><span class="p">,</span> <span class="n">show</span><span class="o">=</span><span class="s2">"points"</span><span class="p">)</span>
+<span class="n">_draw_ts_medians</span> <span class="o">=</span> <span class="n">functools</span><span class="o">.</span><span class="n">partial</span><span class="p">(</span><span class="n">fig_ts_by_deployment</span><span class="p">,</span> <span class="n">show</span><span class="o">=</span><span class="s2">"medians"</span><span class="p">)</span>
+
+
+<span class="c1">#: Released names now private, moved or renamed: each still imports, warning, until 0.8.0.</span>
+<span class="fm">__getattr__</span> <span class="o">=</span> <span class="n">_deprecated</span><span class="o">.</span><span class="n">moved_names</span><span class="p">(</span>
+    <span class="vm">__name__</span><span class="p">,</span>
+    <span class="p">{</span>
+        <span class="s2">"SigmaContours"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_SigmaContours</span><span class="p">,</span>
+        <span class="s2">"sigma0_contours"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_sigma0_contours</span><span class="p">,</span>
+        <span class="s2">"draw_sigma0_contours"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_draw_sigma0_contours</span><span class="p">,</span>
+        <span class="s2">"draw_ts_diagram"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_draw_ts_diagram</span><span class="p">,</span>
+        <span class="s2">"draw_stack_ts_diagram"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">fig_ts_diagram</span><span class="p">,</span>
+        <span class="s2">"draw_grid_ts_diagram"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_draw_grid_ts_diagram</span><span class="p">,</span>
+        <span class="s2">"draw_ts_by_deployment"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">fig_ts_by_deployment</span><span class="p">,</span>
+        <span class="s2">"draw_ts_points_by_deployment"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_draw_ts_points_by_deployment</span><span class="p">,</span>
+        <span class="s2">"draw_ts_medians"</span><span class="p">:</span> <span class="k">lambda</span><span class="p">:</span> <span class="n">_draw_ts_medians</span><span class="p">,</span>
+    <span class="p">},</span>
+    <span class="n">moved</span><span class="o">=</span><span class="nb">dict</span><span class="o">.</span><span class="n">fromkeys</span><span class="p">(</span>
+        <span class="p">(</span>
+            <span class="s2">"SIGMA_LABEL_EDGE"</span><span class="p">,</span>
+            <span class="s2">"SIGMA_LABELS_PER_CONTOUR"</span><span class="p">,</span>
+            <span class="s2">"SIGMA_LABEL_SPACING"</span><span class="p">,</span>
+            <span class="s2">"sigma_contour_levels"</span><span class="p">,</span>
+        <span class="p">),</span>
+        <span class="n">ts_panels</span><span class="p">,</span>
+    <span class="p">),</span>
+<span class="p">)</span>
+</pre></div>
+
+           </div>
+          </div>
+          <footer>
+
+  <hr/>
+
+  <div role="contentinfo">
+    <p>&#169; Copyright 2026, Eleanor Frajka-Williams.</p>
+  </div>
+
+  Built with <a href="https://www.sphinx-doc.org/">Sphinx</a> using a
+    <a href="https://github.com/readthedocs/sphinx_rtd_theme">theme</a>
+    provided by <a href="https://readthedocs.org">Read the Docs</a>.
+   
+
+</footer>
+        </div>
+      </div>
+    </section>
+  </div>
+  <script>
+      jQuery(function () {
+          SphinxRtdTheme.Navigation.enable(true);
+      });
+  </script> 
+
+</body>
+</html>
