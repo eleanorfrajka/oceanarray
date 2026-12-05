@@ -241,7 +241,6 @@ def plot_ts_profiles(
     legend_labels: Sequence[str] | None = None,
     linewidth: float | None = None,
     alpha: float | None = None,
-    solid_capstyle: str | None = None,
     zorder: float | None = None,
     xlabel: str | None = None,
     ylabel: str | None = None,
@@ -260,8 +259,6 @@ def plot_ts_profiles(
         Color, line style and legend entry per profile.
     linewidth, alpha : float, optional
         Line width (points) and opacity; default matplotlib's.
-    solid_capstyle : str, optional
-        Line ends, as in ``Line2D``; default matplotlib's.
     zorder : float, optional
         Drawing order; default matplotlib's.
     xlabel, ylabel : str, optional
@@ -278,7 +275,6 @@ def plot_ts_profiles(
     given = {
         "linewidth": linewidth,
         "alpha": alpha,
-        "solid_capstyle": solid_capstyle,
         "zorder": zorder,
     }
     style = {k: v for k, v in given.items() if v is not None}

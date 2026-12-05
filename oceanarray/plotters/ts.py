@@ -912,7 +912,6 @@ def draw_ts_by_deployment(
             linestyles=[style["ls"]],
             linewidth=1.8,
             alpha=0.5,
-            solid_capstyle="round",
             zorder=4,
         )
         plot_ts_medians(
