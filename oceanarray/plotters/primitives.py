@@ -246,6 +246,7 @@ def square_axes_grid(
     wgap_in: float | None = None,
     cbar_txt_in: float | None = None,
     left_in: float | None = None,
+    right_in: float | None = None,
 ) -> tuple[plt.Figure, np.ndarray, Any]:
     """Lay out an ``nrows × ncols`` grid of square axes, placed in inches.
 
@@ -274,6 +275,8 @@ def square_axes_grid(
         Width (inches) reserved for colorbar labels.
     left_in : float, optional
         Left margin (inches) for y labels; see :func:`ytick_reserve_in`.
+    right_in : float, optional
+        Right margin (inches) without a colorbar; default as *left_in*'s.
 
     Returns
     -------
@@ -299,8 +302,9 @@ def square_axes_grid(
         avail_w = fig_w - ncols * per_cell_fixed - (ncols - 1) * _wgap
     else:
         _wgap = wgap_in if wgap_in is not None else _SQ_WGAP_IN
-        right_in = _cbar_reserve if colorbar else _SQ_LABEL_IN
-        avail_w = fig_w - _left - right_in - (ncols - 1) * _wgap
+        _right = _SQ_LABEL_IN if right_in is None else right_in
+        avail_w = fig_w - _left - (_cbar_reserve if colorbar else _right)
+        avail_w -= (ncols - 1) * _wgap
     side = max(avail_w / ncols, 0.5)  # square panel side (inches)
     grid_h = nrows * side + (nrows - 1) * _SQ_HGAP_IN
     bottom_in = _SQ_XTICK_IN + bottom_pad_in

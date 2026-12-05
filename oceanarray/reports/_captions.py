@@ -797,8 +797,7 @@ def grid_captions(c: Any) -> dict[str, str]:  # noqa: C901
             )
             if interval:
                 text += (
-                    f" Dashed lines: potential density σθ, every {interval:g} "
-                    f"{density}."
+                    f" Thin lines: potential density σθ, every {interval:g} {density}."
                 )
         else:
             text = (
@@ -1274,7 +1273,7 @@ def stack_captions(
         text += " A third panel is coloured by oxygen saturation."
     if ts.get("sigma_interval"):
         text += (
-            f" Dashed lines: potential density σθ, every {ts['sigma_interval']:g} "
+            f" Thin lines: potential density σθ, every {ts['sigma_interval']:g} "
             f"{labels.variable_unit_text(ds, 'potential_density')}."
         )
     out["ts_diagram"] = f"{text} {flags['ts_diagram']}"

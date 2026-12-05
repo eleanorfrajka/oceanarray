@@ -25,6 +25,7 @@ from .helpers import (
 )
 from .primitives import date_axis, pcolormesh_panel
 from .timeseries import _label_line_ends, _mark_deployments
+from .ts import ts_axes
 from .ts_panels import draw_ts_contours, plot_ts_profiles
 
 if TYPE_CHECKING:
@@ -410,14 +411,12 @@ def draw_site_ts(
     matplotlib.figure.Figure or None
         None when no deployment has both θ and S.
     """
-    import matplotlib.pyplot as plt
-
     from oceanarray.analysis.derived import potential_density_grid
 
     ok = np.isfinite(theta) & np.isfinite(salinity)
     if not ok.any():
         return None
-    fig, ax = plt.subplots(figsize=(width_in, width_in * 0.9), layout="constrained")
+    fig, (ax,), _ = ts_axes(width_in, colorbar=False)
     # The full range of the medians, so a bad record stays in view.
     s_lo, s_hi = float(salinity[ok].min()), float(salinity[ok].max())
     t_lo, t_hi = float(theta[ok].min()), float(theta[ok].max())
@@ -462,10 +461,11 @@ def draw_site_ts(
                     mew=0.4,
                     zorder=4,
                 )
-    # σ0 dashed and σ2 solid: on a T-S diagram they cross, so they must differ.
-    for levels, reference, style, name in (
-        (sigma2_levels, 2000, "solid", r"$\sigma_2$"),
-        (sigma0_levels, 0, "dashed", r"$\sigma_0$"),
+    # σ0 thin and dark, σ2 thick and light: on a T-S diagram they cross, so they
+    # must differ. Each entry: levels, reference (dbar), color, line width, name.
+    for levels, reference, color, width, name in (
+        (sigma2_levels, 2000, "0.7", 1.2, r"$\sigma_2$"),
+        (sigma0_levels, 0, "0.4", 0.6, r"$\sigma_0$"),
     ):
         if levels and known:
             draw_ts_contours(
@@ -479,10 +479,9 @@ def draw_site_ts(
                 ),
                 levels=list(levels),
                 fmt=f"{name} %g",
-                color="0.4",
-                linestyle=style,
+                color=color,
+                linewidth=width,
                 fontsize="small",
-                zorder=2,
             )
     ax.legend(fontsize=report_tokens.ANNOT_FS, ncols=2)
     return fig

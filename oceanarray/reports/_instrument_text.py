@@ -774,7 +774,7 @@ def ts_caption(ds: Any, record: Mapping[str, Any], counts: Mapping[int, int]) ->
     interval = record.get("sigma_interval")
     if interval:
         unit = labels.variable_unit_text(ds, "potential_density")
-        text += f" Dashed: σθ every {interval:g} {unit}."
+        text += f" Thin lines: σθ every {interval:g} {unit}."
     return f"{text} {marker_sentence(ds, ['temperature', 'salinity'], counts=counts)}"
 
 

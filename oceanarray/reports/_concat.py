@@ -110,7 +110,7 @@ def _sigma(record: dict, ds: Any) -> str:
     if not interval:
         return ""
     unit = labels.variable_unit_text(ds, "potential_density")
-    return f" Dashed: σθ every {interval:g} {unit}, labelled."
+    return f" Thin lines: σθ every {interval:g} {unit}, labelled."
 
 
 def _left_out(short: dict[str, list[str]], family: str) -> str:

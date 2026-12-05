@@ -174,8 +174,8 @@ def _captions(
             "time are left out. Axes span the full range of the medians. Circles: each "
             "deployment's instruments measuring both T and S, at their mean "
             "pressure, so the curve between circles is the grid's interpolation. "
-            f"Contours: σ₀ {s0} dashed and σ₂ {s2} solid {density} (they cross on "
-            "this diagram, so they are drawn differently)."
+            f"Contours: σ₀ {s0} thin and dark, σ₂ {s2} thick and light {density} "
+            "(they cross on this diagram, so they are drawn differently)."
             if positioned
             else f"Median in-situ temperature and salinity ({psu}) at each grid level, "
             "one line per deployment. Circles: each deployment's instruments "

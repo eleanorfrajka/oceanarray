@@ -7,6 +7,7 @@ from typing import Any
 
 import matplotlib
 import matplotlib.colors as mcolors
+import matplotlib.contour as mcontour
 import matplotlib.ticker as mticker
 import numpy as np
 
@@ -16,8 +17,11 @@ from oceanarray.reports._vendored import design_tokens as report_tokens
 COLORBAR_PERCENTILES: tuple[float, float] = (5, 95)
 
 
-def masked_white_cmap(name: str) -> mcolors.Colormap:
-    """Return the named colormap with masked (empty) values drawn white.
+def clear_bad_cmap(name: str) -> mcolors.Colormap:
+    """Return the named colormap with masked (empty) values drawn clear.
+
+    A transparent "bad" colour lets whatever is behind (e.g. σθ contours) show
+    through empty cells.
 
     Parameters
     ----------
@@ -28,7 +32,7 @@ def masked_white_cmap(name: str) -> mcolors.Colormap:
     -------
     matplotlib.colors.Colormap
     """
-    return matplotlib.colormaps[name].with_extremes(bad="white")
+    return matplotlib.colormaps[name].with_extremes(bad="none")
 
 
 def unit_colorbar(
@@ -38,8 +42,11 @@ def unit_colorbar(
     unit: str = "",
     ticks: np.ndarray | None = None,
     ticklabels: list[str] | None = None,
+    extend: str | None = None,
 ) -> Any:
     """Draw *mappable*'s colorbar in *cax* with the unit as a title above the bar.
+
+    End triangles mark the ends where the mapped values pass the color limits.
 
     Parameters
     ----------
@@ -53,12 +60,19 @@ def unit_colorbar(
         Tick positions.
     ticklabels : list of str, optional
         Tick labels, one per tick.
+    extend : {"neither", "min", "max", "both"}, optional
+        Colorbar ends; default from the mapped values (:func:`colorbar_extend`).
 
     Returns
     -------
     matplotlib.colorbar.Colorbar
+        The colorbar.
     """
-    cb = cax.figure.colorbar(mappable, cax=cax, ticks=ticks)
+    if extend is None and not isinstance(mappable, mcontour.ContourSet):
+        norm = mappable.norm
+        extend = colorbar_extend(mappable.get_array(), norm.vmin, norm.vmax)
+    kwargs = {} if extend is None else {"extend": extend}
+    cb = cax.figure.colorbar(mappable, cax=cax, ticks=ticks, **kwargs)
     if ticklabels is not None:
         if ticks is None or len(ticklabels) != len(ticks):
             raise ValueError("ticklabels must match ticks in length")
@@ -69,6 +83,31 @@ def unit_colorbar(
     if unit:
         cax.set_title(unit, fontsize=report_tokens.ANNOT_FS)
     return cb
+
+
+def colorbar_extend(values: Any, vmin: float | None, vmax: float | None) -> str:
+    """Return the colorbar ends to mark: where finite *values* pass the limits.
+
+    Parameters
+    ----------
+    values : array_like or None
+        The mapped values; NaN and masked values are ignored.
+    vmin, vmax : float or None
+        The color limits.
+
+    Returns
+    -------
+    str
+        ``"neither"``, ``"min"``, ``"max"`` or ``"both"``.
+    """
+    data = np.ma.masked_invalid(np.ma.asarray(values, dtype=float)).compressed()
+    if data.size == 0 or vmin is None or vmax is None:
+        return "neither"
+    low = bool((data < vmin).any())
+    high = bool((data > vmax).any())
+    return {(False, False): "neither", (True, False): "min", (False, True): "max"}.get(
+        (low, high), "both"
+    )
 
 
 def nice_colorbar_bounds(vmin: float, vmax: float, n: int = 20) -> np.ndarray:

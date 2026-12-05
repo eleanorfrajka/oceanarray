@@ -93,7 +93,7 @@ GRID_CAPTIONS: dict[str, str] = {
     "ts_diagram": (
         f"Potential temperature against salinity ({_PSU}) for every grid cell "
         "(interpolated values included), as the number of values in each bin (log "
-        "scale). Dashed lines: potential density σθ."
+        "scale). Thin lines: potential density σθ."
     ),
     "vel_stacked": (
         "Eastward, northward and upward velocity, current speed, and the direction "

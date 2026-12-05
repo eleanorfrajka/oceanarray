@@ -9,8 +9,8 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Added
 
-- `plotters.colorbars` holds the colorbar helpers (`colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks`, `unit_colorbar`); `colorbar_norm(percentiles=)` sets the data percentiles (#NNN).
-- Developer guide: `fig_`, `plot_` and `draw_` names for figures, panels and elements, and the argument names of panel functions (#NNN).
+- `plotters.colorbars` holds the colorbar helpers (`colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks`, `unit_colorbar`); `colorbar_norm(percentiles=)` sets the data percentiles (#187).
+- Developer guide: `fig_`, `plot_` and `draw_` names for figures, panels and elements, and the argument names of panel functions (#187).
 - The API page lists `oa.concat` and the public modules several subpackages import (`pipeline.concat`, `mask_rules`, `pipeline.sensors`, `provenance`, …) (#180).
 - Developer guide: the one or two things a function works on are positional, options keyword-only; plain values over classes (#180).
 - The CLI takes a `*.paths.yaml` right after the command (`process`, `run`, `report`, `export`, `validate`): moorings by name, folders from the file, a folder flag beating the file (#179).
@@ -25,8 +25,14 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Changed
 
-- The T-S figures are built from panel functions in `plotters.ts_panels` (#NNN).
-- The σθ contour labels on the T-S figures now follow the lines' angle (#NNN).
+- Colorbars drawn by `plotters.colorbars.unit_colorbar` get end triangles only where the plotted values pass the color limits (`colorbar_extend`) (#189).
+- T-S figures share one layout, `plotters.ts.ts_axes`: square panels, colorbar strips on the right, top and right axes off (#189).
+- T-S figures: σ contours solid and thin, behind the data; empty heat-map bins are clear so the contours show through; captions say "Thin lines" (#189).
+- `draw_site_ts`: σ₀ thin and dark, σ₂ thicker and lighter (gray 0.7, 1.2 pt), both solid; `draw_ts_contours` takes `linewidth=` (#189).
+- The stack page's T-S oxygen panel uses `BrBG`, as the instrument page does (#189).
+- `square_axes_grid` takes `right_in=`, the right margin without a colorbar (#189).
+- The T-S figures are built from panel functions in `plotters.ts_panels` (#187).
+- The σθ contour labels on the T-S figures now follow the lines' angle (#187).
 - Importing oceanarray no longer sets the `oceanarray` logger to DEBUG; it lowers the level only while its own console or stage log is attached, then restores yours (#181).
 - `run`, `process`, `report` and `export` take `(mooring_path, paths)`, every folder from the `oa.Paths`, and `mooring.load`/`check` take `mooring_path`, with the CLI unchanged.
 - `check_people_block`, `check_source_block` and their key lists moved from `pipeline.attribution` to `oceanarray.mooring.blocks`; every name moved without an old path is on the 0.7.0 migration page.
@@ -53,8 +59,8 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Deprecated
 
-- `plotters.ts.sigma0_contours`, `draw_sigma0_contours`, `sigma_contour_levels` and `SIGMA_LABEL_*` (now in `ts_panels`) and `config.parameters.COLORBAR_PLOW`/`PHIGH` warn until 0.8.0 (#NNN).
-- `colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks` and `unit_colorbar` warn when imported from `plotters.primitives`; import them from `plotters.colorbars` (#NNN).
+- `plotters.ts.sigma0_contours`, `draw_sigma0_contours`, `sigma_contour_levels` and `SIGMA_LABEL_*` (now in `ts_panels`) and `config.parameters.COLORBAR_PLOW`/`PHIGH` warn until 0.8.0 (#187).
+- `colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks` and `unit_colorbar` warn when imported from `plotters.primitives`; import them from `plotters.colorbars` (#187).
 - `config.parameters.vlabel`, `vunit` and `config.unit_tables.var_unit_label` warn until 0.8.0; use `config.labels.label_text`, `variable_unit_text`, `registry_label` or `registry_unit` (#185).
 - `logger.with_stage_handlers` warns until 0.8.0; use `StageLog` as a `with` block (#181).
 - Internal names that only oceanarray uses start with `_` (old names warn until 0.8.0): `pipeline.attribution`, `cli.cmd_*` and 25 helpers and classes (#180).
@@ -71,7 +77,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Fixed
 
-- An OceanSITES `HEADING` that carries the attributes of `PRES` loses the pressure `standard_name` and `long_name` along with its units, so a site stack with it grids (#NNN).
+- An OceanSITES `HEADING` that carries the attributes of `PRES` loses the pressure `standard_name` and `long_name` along with its units, so a site stack with it grids (#188).
 - Instrument report: an analog channel stored as integers appears in the analog panel; only float channels were shown, so an integer `analog_input` was silently omitted (#186).
 - Figure labels and captions show the unit the data carry, not the registry's: an imported record in cm/s or turbidity in FTU no longer reads m/s or NTU (#185).
 - `oceanarray stamp` on a missing file reports it instead of creating an empty file (#161).

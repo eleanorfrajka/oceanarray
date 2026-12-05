@@ -162,14 +162,15 @@ def test_isopycnal_labels_name_their_reference(flmb_site):
     )
     labels = [t.get_text() for t in fig.axes[0].texts]
     assert labels, "no isopycnal in range: pick levels inside the FLMB T-S range"
-    # Each label names its reference: σ₀ dashed, σ₂ solid (they cross on a T-S).
+    # Each label names its reference: σ₀ thin and dark, σ₂ thick and light (they
+    # cross on a T-S).
     assert all(re.fullmatch(r"\$\\sigma_[02]\$ \d+(\.\d+)?", t) for t in labels), labels
     styles = {
-        c.get_linestyle()[0][1] is None
+        (float(c.get_linewidth()[0]), tuple(c.get_edgecolor()[0]))
         for c in fig.axes[0].collections
         if c.get_array() is not None
     }
-    assert styles == {True, False}
+    assert len(styles) == 2
     plt.close(fig)
 
 

@@ -14,8 +14,8 @@ from matplotlib import colors as mcolors
 from numpy.lib.stride_tricks import sliding_window_view
 
 from oceanarray.plotters.colorbars import (
+    clear_bad_cmap,
     colorbar_norm,
-    masked_white_cmap,
     nice_colorbar_ticks,
     unit_colorbar,
 )
@@ -179,7 +179,7 @@ def plot_ts_heatmap(
     ylabel: str | None = None,
     cbar_label: str | None = _COUNT_LABEL,
 ) -> Any:
-    """Draw log₁₀ of the T-S points per bin over the axes limits, empty bins white.
+    """Draw log₁₀ of the T-S points per bin over the axes limits, empty bins clear.
 
     Parameters
     ----------
@@ -221,7 +221,8 @@ def plot_ts_heatmap(
         x_edges,
         y_edges,
         log_counts,
-        cmap=masked_white_cmap(cmap),
+        # Empty bins clear, so the contours behind show through them.
+        cmap=clear_bad_cmap(cmap),
         norm=norm,
         shading="flat",
     )
@@ -468,9 +469,10 @@ def draw_ts_contours(
     levels: Sequence[float] | None = None,
     fmt: str | None = None,
     color: Any = "0.35",
-    linestyle: Any = "--",
+    linestyle: Any = "solid",
+    linewidth: float = 0.6,
     fontsize: Any = None,
-    zorder: float = 1,
+    zorder: float = 0,
 ) -> float | None:
     """Draw one labeled contour set (σ0, σ2, …) over the axes limits, once they are set.
 
@@ -487,10 +489,12 @@ def draw_ts_contours(
         default each level's digits, at even steps along each contour.
     color, linestyle : optional
         Line color and style.
+    linewidth : float, optional
+        Line width (points).
     fontsize : optional
         Label size.
     zorder : float, optional
-        Drawing order.
+        Drawing order; the default puts the lines behind the data.
 
     Returns
     -------
@@ -511,7 +515,7 @@ def draw_ts_contours(
         value,
         levels=levels,
         colors=color,
-        linewidths=0.6,
+        linewidths=linewidth,
         linestyles=linestyle,
         zorder=zorder,
     )

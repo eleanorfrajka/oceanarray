@@ -17,8 +17,8 @@ from oceanarray.reports._vendored import design_tokens as report_tokens
 from ..config import labels
 from . import ts_panels
 from .colorbars import (
+    clear_bad_cmap,
     colorbar_norm,
-    masked_white_cmap,
     nice_colorbar_ticks,
     unit_colorbar,
 )
@@ -196,6 +196,55 @@ def _draw_sigma(
     return None, reason
 
 
+#: Height (inches) of one row of a deployment legend below a T-S panel.
+_LEGEND_ROW_IN: float = 0.22
+#: Right margin (inches) of T-S panels without a colorbar: half the last tick label.
+_RIGHT_IN: float = 0.25
+
+
+def ts_axes(
+    width_in: float,
+    ncols: int = 1,
+    *,
+    colorbar: bool = True,
+    cbar_txt_in: float | None = None,
+    legend_rows: int = 0,
+) -> tuple[plt.Figure, np.ndarray, np.ndarray | None]:
+    """Lay out a row of square T-S panels, top and right axes off.
+
+    Parameters
+    ----------
+    width_in : float
+        Figure width (inches).
+    ncols : int, optional
+        Panels side by side.
+    colorbar : bool, optional
+        A colorbar strip right of each panel, reserved so the panels keep their size.
+    cbar_txt_in : float, optional
+        Width (inches) of each strip's labels.
+    legend_rows : int, optional
+        Rows of a legend below the panels, room reserved.
+
+    Returns
+    -------
+    tuple of (matplotlib.figure.Figure, numpy.ndarray, numpy.ndarray or None)
+        The figure, the axes and the colorbar axes (None without *colorbar*).
+    """
+    fig, axes, caxes = square_axes_grid(
+        width_in,
+        1,
+        ncols,
+        colorbar=colorbar,
+        per_panel_colorbar=colorbar,
+        cbar_txt_in=cbar_txt_in,
+        bottom_pad_in=legend_rows * _LEGEND_ROW_IN,
+        right_in=_RIGHT_IN,
+    )
+    for ax in axes[0]:
+        ax.spines[["top", "right"]].set_visible(False)
+    return fig, axes[0], None if caxes is None else caxes[0]
+
+
 def _set_limits(
     axes: Iterable[plt.Axes], s_lim: tuple[float, float], t_lim: tuple[float, float]
 ) -> None:
@@ -333,11 +382,9 @@ def draw_ts_diagram(
     from matplotlib.colors import Normalize
 
     ncols = 3 if has_sat else 2
-    # Square panels with per-panel height-matched colorbars (shared deterministic
-    # layout — same path as the hodographs/trajectories).
-    fig, _ax, _cax = square_axes_grid(width_in, 1, ncols, per_panel_colorbar=True)
-    ax_l, ax_r = _ax[0, 0], _ax[0, 1]
-    ax_sat = _ax[0, 2] if has_sat else None
+    fig, _ax, _cax = ts_axes(width_in, ncols)
+    ax_l, ax_r = _ax[0], _ax[1]
+    ax_sat = _ax[2] if has_sat else None
     # Shared T-S axis limits (the dot plot's data range) so the heatmap and O₂
     # panels use identical axes, and one σθ grid over them.
     _sf, _tf = S[finite], T[finite]
@@ -345,7 +392,7 @@ def draw_ts_diagram(
     _tp = 0.02 * (float(np.nanmax(_tf) - np.nanmin(_tf)) + 1e-9)
     _s_lim = (float(np.nanmin(_sf)) - _sp, float(np.nanmax(_sf)) + _sp)
     _t_lim = (float(np.nanmin(_tf)) - _tp, float(np.nanmax(_tf)) + _tp)
-    _set_limits(_ax[0], _s_lim, _t_lim)
+    _set_limits(_ax, _s_lim, _t_lim)
     axis_labels = {"xlabel": SALINITY_LABEL, "ylabel": t_label}
 
     # Panel 1: T-S scatter colored by pressure (every value; flagged ones marked)
@@ -356,7 +403,7 @@ def draw_ts_diagram(
         S[finite],
         T[finite],
         c=C[finite],
-        cax=_cax[0, 0],
+        cax=_cax[0],
         cmap=cmap_sc,
         norm=Normalize(vmin, vmax),
         zorder=2,
@@ -364,12 +411,12 @@ def draw_ts_diagram(
         **axis_labels,
     )
     if _cbar_unit:
-        _cax[0, 0].invert_yaxis()  # shallow at the top
+        _cax[0].invert_yaxis()  # shallow at the top
     _mark_flagged(ax_l, S, T, {"suspect": suspect_mask, "bad": bad_mask})
     plot_title(ax_l, f"T-S (colour = {'pressure' if _cbar_unit else 'sample'})")
 
     # Panel 2: count heatmap (shares the dot plot's limits + matched colorbar)
-    plot_ts_heatmap(ax_r, S[finite], T[finite], cax=_cax[0, 1], **axis_labels)
+    plot_ts_heatmap(ax_r, S[finite], T[finite], cax=_cax[1], **axis_labels)
     plot_title(ax_r, "T-S heat map")
 
     # Panel 3: T-S scatter colored by O2 saturation (when available)
@@ -380,7 +427,7 @@ def draw_ts_diagram(
         if oxygen:
             _draw_oxygen_dots(
                 ax_sat,
-                _cax[0, 2],
+                _cax[2],
                 S[sat_finite],
                 T[sat_finite],
                 sat_data[sat_finite],
@@ -483,16 +530,13 @@ def draw_stack_ts_diagram(
     has_sat = sat is not None and np.isfinite(sat).any()
     ncols = 3 if has_sat else 2
     # The count colorbar's label ("log10(count)") is wider than the standard reserve.
-    fig, _ax, _cax = square_axes_grid(
-        width_in, 1, ncols, per_panel_colorbar=True, cbar_txt_in=0.42
-    )
-
-    ax_scatter, ax_heat = _ax[0, 0], _ax[0, 1]
+    fig, _ax, _cax = ts_axes(width_in, ncols, cbar_txt_in=0.42)
+    ax_scatter, ax_heat = _ax[0], _ax[1]
     # Shared limits (1/99 percentiles unless full_range, padded and rounded outward);
     # the heatmap matches, and one σθ grid covers them.
     pct = {"plow": 0.0, "phigh": 100.0} if full_range else {}
     _set_limits(
-        _ax[0],
+        _ax,
         _nice_axis_limits(S_flat[finite], **pct),
         _nice_axis_limits(T_flat[finite], **pct),
     )
@@ -510,7 +554,7 @@ def draw_stack_ts_diagram(
             S_flat[finite],
             T_flat[finite],
             c=pv,
-            cax=_cax[0, 0],
+            cax=_cax[0],
             cmap="viridis_r",
             norm=norm_p,
             s=2,
@@ -519,36 +563,34 @@ def draw_stack_ts_diagram(
             cbar_label=labels.variable_unit_text(ds, "pressure"),
             **axis_labels,
         )
-        _cax[0, 0].invert_yaxis()  # shallow at the top
+        _cax[0].invert_yaxis()  # shallow at the top
     else:
-        _cax[0, 0].set_visible(False)  # no pressure → no colorbar
+        _cax[0].set_visible(False)  # no pressure → no colorbar
         plot_ts_scatter(
             ax_scatter, S_flat[finite], T_flat[finite], s=2, alpha=0.4, **axis_labels
         )
     plot_title(ax_scatter, "T-S (colour = pressure)")
 
     # --- Middle panel: count heatmap (shares the scatter's limits) ---
-    plot_ts_heatmap(
-        ax_heat, S_flat[finite], T_flat[finite], cax=_cax[0, 1], **axis_labels
-    )
+    plot_ts_heatmap(ax_heat, S_flat[finite], T_flat[finite], cax=_cax[1], **axis_labels)
     plot_title(ax_heat, "T-S heat map")
 
     # --- Right panel: T-S scatter colored by O2 saturation ---
     if has_sat:
         sat_finite = finite & np.isfinite(sat)
         _draw_oxygen_dots(
-            _ax[0, 2],
-            _cax[0, 2],
+            _ax[2],
+            _cax[2],
             S_flat[sat_finite],
             T_flat[sat_finite],
             sat[sat_finite],
             axis_labels,
-            cmap="YlGnBu",
+            cmap="BrBG",
             s=2,
             alpha=0.5,
         )
-        plot_title(_ax[0, 2], "T-S (colour = O₂ sat.)")
-    interval, no_sigma = _draw_sigma(_ax[0], ds, derived, position)
+        plot_title(_ax[2], "T-S (colour = O₂ sat.)")
+    interval, no_sigma = _draw_sigma(_ax, ds, derived, position)
     if record is not None:
         record.update(
             theta=position is not None,
@@ -621,13 +663,8 @@ def draw_grid_ts_diagram(
     has_o2 = has_o2 and o2_valid.any()
 
     ncols = 2 if has_o2 else 1
-    fig, _ax, _cax = square_axes_grid(
-        width_in,
-        1,
-        ncols,
-        per_panel_colorbar=True,
-    )
-    axes = list(_ax[0])
+    fig, _ax, _cax = ts_axes(width_in, ncols)
+    axes = list(_ax)
     _set_limits(axes[:1], (s_lo, s_hi), (t_lo, t_hi))
 
     # Panel 1: count heatmap (shares the data limits + matched colorbar)
@@ -636,7 +673,7 @@ def draw_grid_ts_diagram(
         S[finite],
         T[finite],
         bins=n_bins,
-        cax=_cax[0, 0],
+        cax=_cax[0],
         xlabel=SALINITY_LABEL,
         ylabel=t_label,
     )
@@ -666,7 +703,7 @@ def draw_grid_ts_diagram(
             o2_vmax = float(np.nanpercentile(valid_vals, 98))
             ts_bounds["o2_lim"] = (o2_vmin, o2_vmax)
             bounds, norm = colorbar_norm(vmin=o2_vmin, vmax=o2_vmax, n=11)
-            cmap = masked_white_cmap("BrBG")
+            cmap = clear_bad_cmap("BrBG")
             _set_limits(axes[1:], (s_lo, s_hi), (t_lo, t_hi))
             pc = axes[1].pcolormesh(
                 s_edges,
@@ -677,7 +714,7 @@ def draw_grid_ts_diagram(
                 shading="flat",
             )
             unit_colorbar(
-                _cax[0, 1],
+                _cax[1],
                 pc,
                 unit="%",
                 ticks=nice_colorbar_ticks(float(bounds[0]), float(bounds[-1])),
@@ -758,6 +795,11 @@ def _concat_ts(ds: xr.Dataset, derived: DerivedFields | None) -> tuple | None:
     return S, T, position, t_label, names, ds["cell_deployment"].values
 
 
+def _legend_rows(used: Iterable[int]) -> int:
+    """Return the rows of a deployment legend below the axes (six to a row)."""
+    return -(-len(set(used)) // 6)
+
+
 def _deployment_handles(names: list[str], used: Iterable[int], **style: Any) -> list:
     """Return a legend handle per deployment in *used*: its marker, color and line style, then *style*."""
     from matplotlib.lines import Line2D
@@ -802,8 +844,6 @@ def draw_ts_by_deployment(
     plt.Figure or None
         None when no level has enough data.
     """
-    import matplotlib.pyplot as plt
-
     from .helpers import (
         deployment_color,
         deployment_line,
@@ -840,7 +880,9 @@ def draw_ts_by_deployment(
     s_lim = _cover(_nice_axis_limits(s_all, plow=0.0, phigh=100.0), s_med)
     t_lim = _cover(_nice_axis_limits(t_all, plow=0.0, phigh=100.0), t_med)
 
-    fig, ax = plt.subplots(figsize=(width_in, width_in), layout="constrained")
+    fig, (ax,), _ = ts_axes(
+        width_in, colorbar=False, legend_rows=_legend_rows({c[0] for c in cells})
+    )
     _set_limits([ax], s_lim, t_lim)
     outlines = len(cells) <= TS_MAX_OUTLINES
     if outlines:
@@ -917,8 +959,6 @@ def draw_ts_points_by_deployment(
     plt.Figure or None
         None with no value left.
     """
-    import matplotlib.pyplot as plt
-
     from .helpers import deployment_color, deployment_marker, legend_below
 
     got = _concat_ts(ds, derived)
@@ -942,7 +982,9 @@ def draw_ts_points_by_deployment(
         return None
     k_all = np.concatenate(k_pts)
     order = rng.permutation(s_all.size)
-    fig, ax = plt.subplots(figsize=(width_in, width_in), layout="constrained")
+    fig, (ax,), _ = ts_axes(
+        width_in, colorbar=False, legend_rows=_legend_rows(np.unique(k_all))
+    )
     _set_limits(
         [ax],
         _nice_axis_limits(s_all, plow=0.0, phigh=100.0),
@@ -998,7 +1040,6 @@ def draw_ts_medians(
     plt.Figure or None
         None when no level has both temperature and salinity.
     """
-    import matplotlib.pyplot as plt
     from matplotlib.ticker import FormatStrFormatter, MaxNLocator
 
     from .helpers import deployment_color, deployment_marker
@@ -1026,7 +1067,7 @@ def draw_ts_medians(
         return None
     all_s = np.concatenate([[r[1][0], r[1][2]] for r in rows])
     all_t = np.concatenate([[r[2][0], r[2][2]] for r in rows])
-    fig, ax = plt.subplots(figsize=(width_in, width_in), layout="constrained")
+    fig, (ax,), _ = ts_axes(width_in, colorbar=False)
     _set_limits(
         [ax],
         _nice_axis_limits(all_s, plow=0.0, phigh=100.0),
