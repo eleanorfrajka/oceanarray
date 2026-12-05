@@ -586,6 +586,14 @@ Tier-1 data-agnostic plot primitives (array-in / Figure-out).
    :members:
    :undoc-members:
 
+colorbars
+^^^^^^^^^
+Discrete colorbar bounds and ticks, and a colorbar with its unit above.
+
+.. automodule:: oceanarray.plotters.colorbars
+   :members:
+   :undoc-members:
+
 helpers
 ^^^^^^^
 Shared colormap, normalisation, and style helpers used across Tier-2 modules.
@@ -637,9 +645,17 @@ Power spectra and rotary spectrum figures.
 
 ts
 ^^
-T-S scatter and density-coloured scatter figures.
+T-S scatter and density-colored scatter figures.
 
 .. automodule:: oceanarray.plotters.ts
+   :members:
+   :undoc-members:
+
+ts_panels
+^^^^^^^^^
+T-S panels (``plot_ts_*``) and elements (``draw_ts_*``) the T-S figures are built from.
+
+.. automodule:: oceanarray.plotters.ts_panels
    :members:
    :undoc-members:
 

@@ -9,6 +9,8 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Added
 
+- `plotters.colorbars` holds the colorbar helpers (`colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks`, `unit_colorbar`); `colorbar_norm(percentiles=)` sets the data percentiles (#NNN).
+- Developer guide: `fig_`, `plot_` and `draw_` names for figures, panels and elements, and the argument names of panel functions (#NNN).
 - The API page lists `oa.concat` and the public modules several subpackages import (`pipeline.concat`, `mask_rules`, `pipeline.sensors`, `provenance`, …) (#180).
 - Developer guide: the one or two things a function works on are positional, options keyword-only; plain values over classes (#180).
 - The CLI takes a `*.paths.yaml` right after the command (`process`, `run`, `report`, `export`, `validate`): moorings by name, folders from the file, a folder flag beating the file (#179).
@@ -23,6 +25,8 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Changed
 
+- The T-S figures are built from panel functions in `plotters.ts_panels` (#NNN).
+- The σθ contour labels on the T-S figures now follow the lines' angle (#NNN).
 - Importing oceanarray no longer sets the `oceanarray` logger to DEBUG; it lowers the level only while its own console or stage log is attached, then restores yours (#181).
 - `run`, `process`, `report` and `export` take `(mooring_path, paths)`, every folder from the `oa.Paths`, and `mooring.load`/`check` take `mooring_path`, with the CLI unchanged.
 - `check_people_block`, `check_source_block` and their key lists moved from `pipeline.attribution` to `oceanarray.mooring.blocks`; every name moved without an old path is on the 0.7.0 migration page.
@@ -49,6 +53,8 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Deprecated
 
+- `plotters.ts.sigma0_contours`, `draw_sigma0_contours`, `sigma_contour_levels` and `SIGMA_LABEL_*` (now in `ts_panels`) and `config.parameters.COLORBAR_PLOW`/`PHIGH` warn until 0.8.0 (#NNN).
+- `colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks` and `unit_colorbar` warn when imported from `plotters.primitives`; import them from `plotters.colorbars` (#NNN).
 - `config.parameters.vlabel`, `vunit` and `config.unit_tables.var_unit_label` warn until 0.8.0; use `config.labels.label_text`, `variable_unit_text`, `registry_label` or `registry_unit` (#185).
 - `logger.with_stage_handlers` warns until 0.8.0; use `StageLog` as a `with` block (#181).
 - Internal names that only oceanarray uses start with `_` (old names warn until 0.8.0): `pipeline.attribution`, `cli.cmd_*` and 25 helpers and classes (#180).

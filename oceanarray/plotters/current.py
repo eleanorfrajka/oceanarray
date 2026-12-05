@@ -25,6 +25,11 @@ from oceanarray.config.unit_tables import unit_label, warn_if_not_canonical
 from oceanarray.physics import flow_direction, speed_direction
 from oceanarray.pipeline import masking
 from oceanarray.plotters import helpers
+from oceanarray.plotters.colorbars import (
+    colorbar_norm,
+    nice_colorbar_bounds,
+    unit_colorbar,
+)
 from oceanarray.plotters.helpers import (
     _rose_ax,
     _velocity_panel_style,
@@ -32,17 +37,14 @@ from oceanarray.plotters.helpers import (
     tukey_smooth,
 )
 from oceanarray.plotters.primitives import (
-    colorbar_norm,
     date_axis,
     date_offset_left,
     draw_trajectory,
     figure_title,
     hodograph_panel,
-    nice_colorbar_bounds,
     plot_title,
     square_axes_grid,
     square_limits,
-    unit_colorbar,
     ytick_reserve_in,
 )
 from oceanarray.reports._vendored import design_tokens as report_tokens

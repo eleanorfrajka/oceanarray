@@ -76,7 +76,8 @@ Package layout
    │   │   └── spectral.py            # spectra of time series
    │   │
    │   ├── plotters/                  # draw_* functions returning a matplotlib Figure
-   │   │   ├── primitives.py          # data-agnostic plotting primitives, colorbar bounds
+   │   │   ├── primitives.py          # data-agnostic plotting primitives
+   │   │   ├── colorbars.py           # colorbar bounds, ticks and units
    │   │   ├── current.py             # currents and velocity
    │   │   ├── diagnostic.py          # knockdown, clock-offset and QC diagnostics
    │   │   ├── flags.py               # quality-flag strip
@@ -85,6 +86,7 @@ Package layout
    │   │   ├── site.py                # a site's record over the years
    │   │   ├── spectrum.py            # spectral diagnostics
    │   │   ├── ts.py                  # T-S diagrams
+   │   │   ├── ts_panels.py           # T-S panels and elements
    │   │   ├── animation.py           # animations
    │   │   ├── helpers.py             # styles, roses, labels (to be split by content)
    │   │   └── _cli_legacy.py         # old CLI plots (removed with the `oceanarray plot` redesign)

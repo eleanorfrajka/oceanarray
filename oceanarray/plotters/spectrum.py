@@ -13,14 +13,15 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from oceanarray import _deprecated
-from oceanarray.plotters.primitives import nice_colorbar_bounds, period_axis_ticks
+from oceanarray.plotters.colorbars import nice_colorbar_bounds, unit_colorbar
+from oceanarray.plotters.primitives import period_axis_ticks
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
 from ..analysis.spectral import gonella_rotary_spectrum
 from ..config import labels
 from ..config.unit_tables import unit_label, warn_if_not_canonical
 from .helpers import duration_words, grid_despine
-from .primitives import plot_title, square_axes_grid, unit_colorbar
+from .primitives import plot_title, square_axes_grid
 
 
 def _mark_frequency_line(ax: plt.Axes, period: float, color: str) -> None:

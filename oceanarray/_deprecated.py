@@ -296,6 +296,38 @@ RENAMED_NEXT: dict[str, str] = {
         "keyword arguments: mooring_name=, product="
     ),
     "oceanarray.paths.product_file(name=)": "the mooring_name= keyword",
+    "oceanarray.plotters.ts.sigma0_contours": "oceanarray.plotters.ts_panels.draw_ts_contours",
+    "oceanarray.plotters.ts.draw_sigma0_contours": (
+        "oceanarray.plotters.ts_panels.draw_ts_contours"
+    ),
+    "oceanarray.plotters.ts.SIGMA_LABEL_EDGE": "oceanarray.plotters.ts_panels.SIGMA_LABEL_EDGE",
+    "oceanarray.plotters.ts.SIGMA_LABELS_PER_CONTOUR": (
+        "oceanarray.plotters.ts_panels.SIGMA_LABELS_PER_CONTOUR"
+    ),
+    "oceanarray.plotters.ts.SIGMA_LABEL_SPACING": (
+        "oceanarray.plotters.ts_panels.SIGMA_LABEL_SPACING"
+    ),
+    "oceanarray.plotters.ts.sigma_contour_levels": (
+        "oceanarray.plotters.ts_panels.sigma_contour_levels"
+    ),
+    "oceanarray.plotters.primitives.colorbar_norm": (
+        "oceanarray.plotters.colorbars.colorbar_norm"
+    ),
+    "oceanarray.plotters.primitives.nice_colorbar_bounds": (
+        "oceanarray.plotters.colorbars.nice_colorbar_bounds"
+    ),
+    "oceanarray.plotters.primitives.nice_colorbar_ticks": (
+        "oceanarray.plotters.colorbars.nice_colorbar_ticks"
+    ),
+    "oceanarray.plotters.primitives.unit_colorbar": (
+        "oceanarray.plotters.colorbars.unit_colorbar"
+    ),
+    "oceanarray.config.parameters.COLORBAR_PLOW": (
+        "oceanarray.plotters.colorbars.colorbar_norm(percentiles=...)"
+    ),
+    "oceanarray.config.parameters.COLORBAR_PHIGH": (
+        "oceanarray.plotters.colorbars.colorbar_norm(percentiles=...)"
+    ),
 }
 
 _F = TypeVar("_F", bound=Callable[..., Any])

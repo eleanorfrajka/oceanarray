@@ -18,6 +18,7 @@ from oceanarray import _deprecated, mask_rules
 from oceanarray.config.unit_tables import unit_label
 from oceanarray.pipeline import _stage, masking
 from oceanarray.pipeline._stage import normalize_identity_names
+from oceanarray.plotters.colorbars import colorbar_norm
 
 if TYPE_CHECKING:
     from pathlib import Path
@@ -507,8 +508,6 @@ def _velocity_panel_style(
     # div_abs_max is the caller's 2nd/98th-percentile magnitude across all ENU
     # components; finite_vals sets the seq bounds only (pass [] for div/cyc).
     import matplotlib.colors as mcolors
-
-    from .primitives import colorbar_norm
 
     if var in ("east_velocity", "north_velocity", "up_velocity", "error_velocity"):
         bounds, norm = colorbar_norm(vmin=-div_abs_max, vmax=div_abs_max)

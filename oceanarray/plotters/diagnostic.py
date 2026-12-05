@@ -431,7 +431,7 @@ def draw_knockdown_displacement(
 
     from oceanarray.config import parameters as params
     from oceanarray.physics import depth_from_pressure
-    from oceanarray.plotters.primitives import nice_colorbar_bounds
+    from oceanarray.plotters.colorbars import nice_colorbar_bounds
 
     waterdepth = kd.waterdepth
     records = kd.records

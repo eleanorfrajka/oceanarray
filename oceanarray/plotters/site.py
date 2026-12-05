@@ -7,6 +7,7 @@ Figure (or None when there is nothing to draw).
 
 from __future__ import annotations
 
+import functools
 from collections.abc import Sequence
 from typing import TYPE_CHECKING, Any
 
@@ -24,6 +25,7 @@ from .helpers import (
 )
 from .primitives import date_axis, pcolormesh_panel
 from .timeseries import _label_line_ends, _mark_deployments
+from .ts_panels import draw_ts_contours, plot_ts_profiles
 
 if TYPE_CHECKING:
     import matplotlib.pyplot as plt
@@ -64,7 +66,7 @@ def symmetric_limit(*fields: np.ndarray) -> float:
     return max(abs(float(lo)), abs(float(hi)), 1e-6)
 
 
-#: The lines marking each instrument's pressure on a section: grey, a little
+#: The lines marking each instrument's pressure on a section: gray, a little
 #: darker and wider than a hairline so they read over both ends of a colormap.
 INSTRUMENT_LINE: dict = {"color": "0.55", "lw": 0.6}
 
@@ -88,7 +90,7 @@ def _contour_by_deployment(
 ) -> None:
     """Contour *field* within each deployment's bins, so no line runs across a change.
 
-    Black lines with a thin white edge, so they read on dark colours.
+    Black lines with a thin white edge, so they read on dark colors.
     """
     from matplotlib import patheffects
 
@@ -111,7 +113,7 @@ def _contour_by_deployment(
 def _isopycnal_ends(
     pressure: np.ndarray, field: np.ndarray, levels: Sequence[float], name: str
 ) -> dict[str, float]:
-    """Return each level's pressure in the last time bin with values, labelled by *name*."""
+    """Return each level's pressure in the last time bin with values, labeled by *name*."""
     cols = np.flatnonzero(np.isfinite(field).any(axis=1))
     if not cols.size:
         return {}
@@ -178,9 +180,9 @@ def draw_site_sections(
     Turnarounds are shaded, each deployment's start is a thin dotted line
     marked by a ▼ above the top panel, and each deployment is named along the
     top; there are no horizontal gridlines, and the instruments measuring the
-    panel's variable are grey lines at their pressures (:data:`INSTRUMENT_LINE`);
+    panel's variable are gray lines at their pressures (:data:`INSTRUMENT_LINE`);
     isopycnals are black contours drawn within each deployment (no line runs
-    across a change), labelled in the right margin at each level's last depth.
+    across a change), labeled in the right margin at each level's last depth.
 
     Parameters
     ----------
@@ -384,35 +386,24 @@ def draw_site_ts(
     pins: Sequence[Sequence[float]] | None = None,
     width_in: float = report_tokens.W_HALF,
 ) -> plt.Figure | None:
-    """θ-S of each deployment's median profile, one line per deployment; return a Figure.
-
-    Potential temperature, so the σ₀ (dashed) and σ₂ (solid) contours, computed
-    from it at the site's position, hold at every depth. The axes span the full
-    range of the medians. With *pressure* and *pins*, a small circle in the
-    deployment's color marks the curve at each T-and-S instrument's mean
-    pressure: where the curve is pinned by data rather than filled by the grid.
-    An instrument up to half a grid step beyond the curve's shallowest or deepest
-    level (its own level's median sits there) is marked at that end.
+    """θ-S of each deployment's median profile, with σ₀ and σ₂ contours and instrument pins.
 
     Parameters
     ----------
     theta, salinity : numpy.ndarray
-        Median potential temperature (°C) and Practical Salinity per deployment
-        and level, ``(deployment, pressure)``.
+        Median θ (°C) and salinity, ``(deployment, pressure)``.
     names : sequence of str
-        The deployments' names, in time order.
+        Deployment names.
     longitude, latitude : float or None
-        The site's position, for Absolute Salinity. None when unknown: *theta* is
-        then in-situ temperature, labeled so, and no isopycnals are drawn.
+        Site position; None: in-situ temperature, no contours.
     sigma0_levels, sigma2_levels : sequence of float, optional
-        The isopycnals to draw (kg m⁻³).
+        Isopycnals (kg m⁻³).
     pressure : numpy.ndarray, optional
-        The grid's pressure levels (dbar), the second axis of *theta*.
+        Grid pressure levels (dbar).
     pins : sequence of sequence of float, optional
-        Per deployment, the mean pressures of its T-and-S instruments (see
-        :func:`oceanarray.analysis.site.instrument_mean_pressures`).
+        Instrument mean pressures per deployment, circled.
     width_in : float, optional
-        Figure width in inches (the report slot's).
+        Figure width (inches).
 
     Returns
     -------
@@ -427,67 +418,71 @@ def draw_site_ts(
     if not ok.any():
         return None
     fig, ax = plt.subplots(figsize=(width_in, width_in * 0.9), layout="constrained")
-    for k in range(theta.shape[0]):
-        if ok[k].any():
-            ax.plot(
-                np.where(ok[k], salinity[k], np.nan),
-                np.where(ok[k], theta[k], np.nan),
-                lw=1.3,
-                label=names[k],
-                **deployment_line(k, len(names)),
-            )
-            if pins is not None and pressure is not None and k < len(pins):
-                p_all = np.asarray(pressure, dtype=float)
-                p_ok = p_all[ok[k]]
-                half = 0.5 * float(np.median(np.diff(p_all))) if p_all.size > 1 else 0.0
-                at = [
-                    float(np.clip(x, p_ok.min(), p_ok.max()))
-                    for x in pins[k]
-                    if p_ok.size and p_ok.min() - half <= x <= p_ok.max() + half
-                ]
-                if at:
-                    ax.plot(
-                        np.interp(at, p_ok, salinity[k][ok[k]]),
-                        np.interp(at, p_ok, theta[k][ok[k]]),
-                        ls="none",
-                        marker="o",
-                        ms=4,
-                        color=deployment_color(k, len(names)),
-                        mec="black",
-                        mew=0.4,
-                        zorder=4,
-                    )
     # The full range of the medians, so a bad record stays in view.
     s_lo, s_hi = float(salinity[ok].min()), float(salinity[ok].max())
     t_lo, t_hi = float(theta[ok].min()), float(theta[ok].max())
     s_pad = max(0.1 * (s_hi - s_lo), 0.01)
     t_pad = max(0.1 * (t_hi - t_lo), 0.05)
-    s_lim = (s_lo - s_pad, s_hi + s_pad)
-    t_lim = (t_lo - t_pad, t_hi + t_pad)
+    ax.set_xlim(s_lo - s_pad, s_hi + s_pad)
+    ax.set_ylim(t_lo - t_pad, t_hi + t_pad)
     known = longitude is not None and latitude is not None
+    styles = [deployment_line(k, len(names)) for k in range(theta.shape[0])]
+    plot_ts_profiles(
+        ax,
+        salinity,
+        theta,
+        colors=[st["color"] for st in styles],
+        linestyles=[st["ls"] for st in styles],
+        legend_labels=list(names),
+        linewidth=1.3,
+        xlabel=labels.registry_label("salinity"),
+        ylabel=labels.registry_label(
+            "potential_temperature" if known else "temperature"
+        ),
+    )
+    if pins is not None and pressure is not None:
+        p_all = np.asarray(pressure, dtype=float)
+        half = 0.5 * float(np.median(np.diff(p_all))) if p_all.size > 1 else 0.0
+        for k in np.flatnonzero(ok.any(axis=1)):
+            p_ok = p_all[ok[k]]
+            at = [
+                float(np.clip(x, p_ok.min(), p_ok.max()))
+                for x in (pins[k] if k < len(pins) else ())
+                if p_ok.min() - half <= x <= p_ok.max() + half
+            ]
+            if at:
+                ax.plot(
+                    np.interp(at, p_ok, salinity[k][ok[k]]),
+                    np.interp(at, p_ok, theta[k][ok[k]]),
+                    ls="none",
+                    marker="o",
+                    ms=4,
+                    color=deployment_color(k, len(names)),
+                    mec="black",
+                    mew=0.4,
+                    zorder=4,
+                )
     # σ0 dashed and σ2 solid: on a T-S diagram they cross, so they must differ.
     for levels, reference, style, name in (
         (sigma2_levels, 2000, "solid", r"$\sigma_2$"),
         (sigma0_levels, 0, "dashed", r"$\sigma_0$"),
     ):
         if levels and known:
-            sg, tg, sigma = potential_density_grid(
-                s_lim, t_lim, latitude, longitude, n_grid=100, reference_dbar=reference
-            )
-            cs = ax.contour(
-                sg,
-                tg,
-                sigma,
+            draw_ts_contours(
+                ax,
+                functools.partial(
+                    potential_density_grid,
+                    latitude=latitude,
+                    longitude=longitude,
+                    n_grid=100,
+                    reference_dbar=reference,
+                ),
                 levels=list(levels),
-                colors="0.4",
-                linewidths=0.6,
-                linestyles=style,
+                fmt=f"{name} %g",
+                color="0.4",
+                linestyle=style,
+                fontsize="small",
+                zorder=2,
             )
-            ax.clabel(cs, fontsize="small", fmt=lambda v, n=name: f"{n} {v:g}")
-    ax.set_xlim(*s_lim)
-    ax.set_ylim(*t_lim)
-    t_var = "potential_temperature" if known else "temperature"
-    ax.set_xlabel(labels.registry_label("salinity"))
-    ax.set_ylabel(labels.registry_label(t_var))
     ax.legend(fontsize=report_tokens.ANNOT_FS, ncols=2)
     return fig

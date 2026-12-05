@@ -1,0 +1,185 @@
+"""Colorbars: discrete bounds and round ticks for a range, and a colorbar with its unit above."""
+
+from __future__ import annotations
+
+import math
+from typing import Any
+
+import matplotlib
+import matplotlib.colors as mcolors
+import matplotlib.ticker as mticker
+import numpy as np
+
+from oceanarray.reports._vendored import design_tokens as report_tokens
+
+#: Percentiles of the data giving a colorbar's limits when none are given.
+COLORBAR_PERCENTILES: tuple[float, float] = (5, 95)
+
+
+def masked_white_cmap(name: str) -> mcolors.Colormap:
+    """Return the named colormap with masked (empty) values drawn white.
+
+    Parameters
+    ----------
+    name : str
+        A registered colormap name, e.g. ``"YlOrRd"``.
+
+    Returns
+    -------
+    matplotlib.colors.Colormap
+    """
+    return matplotlib.colormaps[name].with_extremes(bad="white")
+
+
+def unit_colorbar(
+    cax: Any,
+    mappable: Any,
+    *,
+    unit: str = "",
+    ticks: np.ndarray | None = None,
+    ticklabels: list[str] | None = None,
+) -> Any:
+    """Draw *mappable*'s colorbar in *cax* with the unit as a title above the bar.
+
+    Parameters
+    ----------
+    cax : matplotlib.axes.Axes
+        Pre-placed colorbar axes (from :func:`square_axes_grid`).
+    mappable : matplotlib.cm.ScalarMappable
+        The artist to map.
+    unit : str, optional
+        Unit above the bar; empty for none.
+    ticks : numpy.ndarray, optional
+        Tick positions.
+    ticklabels : list of str, optional
+        Tick labels, one per tick.
+
+    Returns
+    -------
+    matplotlib.colorbar.Colorbar
+    """
+    cb = cax.figure.colorbar(mappable, cax=cax, ticks=ticks)
+    if ticklabels is not None:
+        if ticks is None or len(ticklabels) != len(ticks):
+            raise ValueError("ticklabels must match ticks in length")
+        # Pin the locator to the given ticks so the labels can't drift onto
+        # auto-placed positions (FixedLocator/FixedFormatter must agree).
+        cax.yaxis.set_major_locator(mticker.FixedLocator(list(ticks)))
+        cax.set_yticklabels(ticklabels)
+    if unit:
+        cax.set_title(unit, fontsize=report_tokens.ANNOT_FS)
+    return cb
+
+
+def nice_colorbar_bounds(vmin: float, vmax: float, n: int = 20) -> np.ndarray:
+    """Return the boundaries of a discrete colorbar with about *n* levels (for ``BoundaryNorm``).
+
+    Parameters
+    ----------
+    vmin, vmax : float
+        Data range to cover.
+    n : int, optional
+        Target number of levels.
+
+    Returns
+    -------
+    numpy.ndarray
+        Even steps from at or below *vmin* to at or above *vmax*; ``vmin ± 1`` for an
+        empty range.
+
+    Examples
+    --------
+    >>> nice_colorbar_bounds(0.87, 7.23)[[0, 1, -1]]
+    array([0.75, 1.  , 7.25])
+    """
+    # Snap the step to the 1/2/2.5/5 family (as MaxNLocator does) and align bounds to
+    # integer multiples of it spanning [vmin, vmax], so round tick labels (0.2, 100)
+    # land on color-step boundaries rather than between them (as a 0.03 or 30 step
+    # would). E.g. T 0.87-7.23 -> step 0.25, bounds 0.75-7.25; S 34.782-35.139 ->
+    # step 0.02, bounds 34.78-35.14.
+    span = vmax - vmin
+    if span <= 0:
+        return np.linspace(vmin - 1, vmin + 1, n + 1)
+    raw_step = span / n
+    mag = 10.0 ** math.floor(math.log10(raw_step))
+    frac = raw_step / mag  # in [1, 10)
+    nice_frac = min((1.0, 2.0, 2.5, 5.0, 10.0), key=lambda c: abs(c - frac))
+    nice_step = nice_frac * mag
+    lo = math.floor(vmin / nice_step) * nice_step
+    hi = math.ceil(vmax / nice_step) * nice_step
+    n_steps = int(round((hi - lo) / nice_step))
+    return lo + nice_step * np.arange(n_steps + 1)
+
+
+def nice_colorbar_ticks(vmin: float, vmax: float, *, max_ticks: int = 6) -> np.ndarray:
+    """Return at most *max_ticks* round tick positions in ``[vmin, vmax]``, apart from the color levels.
+
+    Parameters
+    ----------
+    vmin, vmax : float
+        Colorbar range.
+    max_ticks : int, optional
+        Most ticks.
+
+    Returns
+    -------
+    numpy.ndarray
+    """
+    ticks = mticker.MaxNLocator(nbins=max_ticks, steps=[1, 2, 2.5, 5, 10]).tick_values(
+        vmin, vmax
+    )
+    return ticks[(ticks >= vmin) & (ticks <= vmax)]
+
+
+def colorbar_norm(
+    data: np.ndarray | None = None,
+    *,
+    vmin: float | None = None,
+    vmax: float | None = None,
+    n: int = 20,
+    symmetric: bool = False,
+    percentiles: tuple[float, float] = COLORBAR_PERCENTILES,
+) -> tuple[np.ndarray, mcolors.BoundaryNorm]:
+    """Return ``(bounds, norm)`` for a discrete colorbar, from *vmin*/*vmax* or percentiles of *data*.
+
+    Parameters
+    ----------
+    data : numpy.ndarray, optional
+        Values for the percentile limits not given.
+    vmin, vmax : float, optional
+        Explicit limits.
+    n : int, optional
+        Target number of levels.
+    symmetric : bool, optional
+        Make the range symmetric about zero.
+    percentiles : tuple of float, optional
+        Percentiles of *data* for the limits not given.
+
+    Returns
+    -------
+    bounds : numpy.ndarray
+    norm : matplotlib.colors.BoundaryNorm
+
+    Raises
+    ------
+    ValueError
+        Neither *data* nor both limits given.
+    """
+    if vmin is None or vmax is None:
+        if data is None:
+            raise ValueError("Provide either data or both vmin and vmax.")
+        finite = data[np.isfinite(data)]
+        if finite.size == 0:
+            vmin = vmin if vmin is not None else 0.0
+            vmax = vmax if vmax is not None else 1.0
+        else:
+            if vmin is None:
+                vmin = float(np.nanpercentile(finite, percentiles[0]))
+            if vmax is None:
+                vmax = float(np.nanpercentile(finite, percentiles[1]))
+    if symmetric:
+        abs_max = max(abs(float(vmin)), abs(float(vmax)), 1e-9)
+        vmin, vmax = -abs_max, abs_max
+    bounds = nice_colorbar_bounds(float(vmin), float(vmax), n=n)
+    norm = mcolors.BoundaryNorm(bounds, ncolors=256)
+    return bounds, norm

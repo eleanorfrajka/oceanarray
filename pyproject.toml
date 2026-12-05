@@ -299,3 +299,14 @@ forbidden_modules = ["oceanarray.reports"]
 # package root (provenance reads the package version there).
 allow_indirect_imports = true
 ignore_imports = ["oceanarray.plotters.** -> oceanarray.reports._vendored.**"]
+
+[[tool.importlinter.contracts]]
+name = "T-S panels and colorbars import only numpy, matplotlib, each other and the shared report layer"
+type = "forbidden"
+source_modules = ["oceanarray.plotters.ts_panels", "oceanarray.plotters.colorbars"]
+# "oceanarray" itself would not do: it holds the sources, so the check would be skipped.
+forbidden_modules = ["oceanarray.*", "oceanarray.plotters.*"]
+ignore_imports = [
+  "oceanarray.plotters.ts_panels -> oceanarray.plotters.colorbars",
+  "oceanarray.plotters.** -> oceanarray.reports._vendored.**",
+]

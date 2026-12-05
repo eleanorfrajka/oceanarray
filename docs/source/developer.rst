@@ -134,8 +134,8 @@ the code (analytic case, invariant, a ``gsw`` cross-check).
        written back to a product.
    * - Plotters
      - ``plotters/``
-     - ``draw_<what>`` functions returning a matplotlib Figure. Know nothing about
-       HTML.
+     - Figure functions returning a matplotlib Figure, built from panels and
+       elements (3.7). Know nothing about HTML.
    * - Reports
      - ``reports/``
      - Pages: context builders, panel registries, captions, templates. The shared
@@ -414,9 +414,12 @@ read for a label. User-facing text says "depth", never "slot" or an index.
 3.7 Figures
 ~~~~~~~~~~~
 
-**Rule.** ``draw_<what>(ds, …, width_in=W) -> Figure | None`` in ``plotters/``:
+**Rule.** ``fig_<what>(ds, …, width_in=W) -> Figure | None`` in ``plotters/``:
 drawn at the width of its place on the page, never resized after; ``None`` means
-"not applicable to this file". The report adapter ``_make_<what>_b64`` calls
+"not applicable to this file". It picks the data (masking, θ) and builds the figure
+from ``plot_<what>`` panels and ``draw_<what>`` elements (section 5). Figure
+functions written before this rule are still named ``draw_<what>``; each family is
+renamed when it moves onto panels (T-S first). The report adapter ``_make_<what>_b64`` calls
 ``render_b64``, which applies the report style, encodes and closes the figure. A
 plotter may use pyplot (``plt.subplots``); ``render_b64`` closes every figure it
 encodes, and the test suite checks that none is left open. A plotter does not call
@@ -425,10 +428,43 @@ per page and passed in. Choices the caption must state (levels, windows, limits)
 are made once, in the page context, and passed to both the figure and its caption;
 the caption never recomputes them.
 
-**Why two steps.** ``draw_*`` knows nothing about where the figure goes; the
-``_b64`` adapter embeds it in the page, so a report is one HTML file that can be
+**Why two steps.** The figure function knows nothing about where the figure goes;
+the ``_b64`` adapter embeds it in the page, so a report is one HTML file that can be
 passed around whole. Writing PNG files instead is another adapter around the same
-``draw_*`` functions.
+figure functions.
+
+**Panel arguments.** A ``plot_`` or ``draw_`` function takes the axes and its data by
+position (``ax, x, y``), as matplotlib does, and every option after them by keyword
+(an exception to the arguments rule of section 5). Each name has one meaning,
+matplotlib's word where it has one:
+
+.. list-table::
+   :header-rows: 1
+   :widths: 30 70
+
+   * - Argument
+     - Meaning
+   * - ``c`` / ``color`` / ``colors``
+     - Values mapped through ``cmap`` (or their name in ``data``); one fixed color;
+       one fixed color per point, line or group. ``c`` is never a color.
+   * - ``s`` / ``markersize``
+     - Dot area in points² (``scatter``); marker size in points (``plot``).
+   * - ``linewidth``
+     - Line width in points.
+   * - ``fontsize``
+     - Label text size.
+   * - ``label`` / ``legend_labels``
+     - One legend entry, where a panel draws one group; one entry per line or group.
+   * - ``xlabel`` / ``ylabel`` / ``cbar_label``
+     - Ready axis and colorbar titles; ``None`` sets none. A panel does not build a
+       title from units.
+   * - ``bins``
+     - An int, or one per axis, as ``numpy.histogram2d``.
+   * - ``levels``
+     - Contour values, on contour functions only.
+   * - ``xerr`` / ``yerr``
+     - Whisker lengths below and above each point, shape ``(2, n)``, as
+       ``Axes.errorbar``.
 
 **One masking rule.** Every figure hides flagged values through
 ``pipeline/masking.py`` (default: flag 4 hidden, suspect kept), so the pages, the
@@ -453,7 +489,7 @@ figure that drops flags itself. Planned: ``plotters/helpers.py``,
 ``reports/_read.py`` still drop ``QC_BAD_FLAGS`` (3, 4, 9) directly; the fix moves
 them to ``masking`` and retires ``QC_BAD_FLAGS``.
 
-*Planned:* ``draw_*`` returns the figure plus a small record of what it drew, and
+*Planned:* a figure function returns the figure plus a small record of what it drew, and
 captions read that record.
 
 3.8 Pages
@@ -542,7 +578,8 @@ defaults to ``None`` and reads the constant, rather than repeating its value.
        ...
 
 Environment switches (:ref:`dev-debug`) are read when they are used, never at
-import.
+import. ``COLORBAR_PERCENTILES`` lives in ``plotters/colorbars.py``, not here,
+because that module may import nothing else from oceanarray.
 
 **Not.** A literal default in a function signature that duplicates a constant;
 defaults in a second table; reassigning a parameter to change one call's behavior.
@@ -810,7 +847,7 @@ The rest:
      - ``QC_GROSS_RANGE``
    * - slot
      - The width class of a figure on a page (``W_FULL``, ``slot-half``). Never a
-       depth. There is no matching height class: each ``draw_*`` sets the
+       depth. There is no matching height class: each figure function sets the
        height from its content (number of levels or panels), within
        ``MIN_SECTION_H``/``MAX_SECTION_H`` for depth sections.
      - ``reports/_slots.py``
@@ -868,8 +905,14 @@ The rest:
        - ``check_<what>``, returning a list of problems
        - ``mooring.check``
      * - a figure
-       - ``draw_<what>``, returning a Figure or None
-       - ``draw_instrument_rose``
+       - ``fig_<what>(…)``, returning ``Figure | None``
+       - ``fig_ts_medians`` (planned)
+     * - one complete panel
+       - ``plot_<what>(ax, x, y, …)``, returning the mappable or ``None``
+       - ``plot_ts_scatter``
+     * - one element added to a panel
+       - ``draw_<what>(ax, …)``, returning what it added
+       - ``draw_ts_contours``
      * - a page
        - ``generate_<what>_page``
        - ``generate_gridcat_page``
@@ -916,7 +959,8 @@ The rest:
   A private helper is used inside its own subpackage only (section 2).
 - **Arguments**: the one or two things a function works on are positional; every
   option is keyword-only, after ``*``: ``process(mooring_path, paths, *,
-  stage=None, force=False)``. Applied when a function's logic or signature is
+  stage=None, force=False)``. The exception: ``plot_`` and ``draw_`` functions take
+  the axes and their data by position (``ax, x, y``), as matplotlib does. Applied when a function's logic or signature is
   changed on purpose, not for a mechanical rename; a released function keeps its
   old positional calls, with a warning, until the next removal release.
 - **Plain values over classes.** A function returns plain values, a tuple, a dict
@@ -976,8 +1020,11 @@ The rest:
 ``compute_*`` and ``calc_*`` become bare nouns (``compute_adcp_bin_pressure``,
 ``calc_psal``); ``format_*`` and ``*_label`` display helpers become ``*_text``
 (``format_ddm``, ``format_durations``, ``unit_label``, ``cruise_label``);
-``generate_*_report`` becomes ``generate_*_page`` (array); ``plot_title``,
-``plot_climatology`` and ``plot_deployment_boundaries`` become ``draw_*``; the
+``generate_*_report`` becomes ``generate_*_page`` (array); the figure functions
+``draw_<what>(ds, …)`` become ``fig_<what>``; ``plot_title`` and
+``plot_climatology`` become ``draw_title`` and ``draw_climatology``, because they
+add an element; ``plot_deployment_boundaries`` makes a figure and becomes
+``fig_deployment_boundaries``; the
 ``_s`` and ``_pct`` suffixes become ``_seconds`` and ``_percent``
 (``dt_s``, ``offset_s``, ``oxygen_saturation_pct``, …).
 

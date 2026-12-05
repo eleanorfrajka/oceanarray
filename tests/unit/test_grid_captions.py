@@ -460,10 +460,16 @@ def test_sigma_contours_skip_all_nan_limits(stack, caplog):
     from oceanarray.plotters import ts
 
     lat, lon = derived_fields(stack).latitude, derived_fields(stack).longitude
+    with pytest.warns(DeprecationWarning, match="ts_panels.draw_ts_contours"):
+        sigma0_contours, draw_sigma0_contours = (
+            ts.sigma0_contours,
+            ts.draw_sigma0_contours,
+        )
     with caplog.at_level(logging.DEBUG, logger="oceanarray.plotters.ts"):
-        assert ts.sigma0_contours((np.nan, np.nan), (2.0, 8.0), (lat, lon)) is None
+        assert sigma0_contours((np.nan, np.nan), (2.0, 8.0), (lat, lon)) is None
     assert "σθ contours not drawn" in caplog.text
-    assert ts.draw_sigma0_contours(None, None) is None
+    assert draw_sigma0_contours(None, None) is None
+    assert sigma0_contours(None, None, None) is None
 
 
 def test_every_sigma_contour_keeps_a_label_under_the_report_style(stack):

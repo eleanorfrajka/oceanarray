@@ -25,7 +25,7 @@ from oceanarray.pipeline.gridders.rapid_interp import (
     get_dims,
     get_time_key,
 )
-from oceanarray.plotters.primitives import nice_colorbar_bounds, nice_colorbar_ticks
+from oceanarray.plotters.colorbars import nice_colorbar_bounds, nice_colorbar_ticks
 from oceanarray.writers.dtypes import find_best_dtype
 
 

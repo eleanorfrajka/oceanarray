@@ -22,8 +22,8 @@ import numpy as np
 import xarray as xr
 
 from oceanarray.config import labels
+from oceanarray.plotters.colorbars import nice_colorbar_bounds
 from oceanarray.plotters.helpers import tukey_smooth
-from oceanarray.plotters.primitives import nice_colorbar_bounds
 
 log = logging.getLogger(__name__)
 

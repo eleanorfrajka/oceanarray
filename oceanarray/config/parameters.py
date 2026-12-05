@@ -49,12 +49,9 @@ FIGURE_SIZE_WIDE = (14, 6)  # multi-instrument overview (scatter / line)
 DOWNSAMPLE_SECONDS = 120  # default resample interval for mooring plots
 
 # ---------------------------------------------------------------------------
-# Colormaps and colorbar clipping
-# (these have no mplstyle equivalent)
+# Colormaps (no mplstyle equivalent)
 # ---------------------------------------------------------------------------
 DEFAULT_COLORMAP = "RdBu_r"  # red (warm) → blue (cold); good for temperature
-COLORBAR_PLOW = 5  # lower percentile for vmin
-COLORBAR_PHIGH = 95  # upper percentile for vmax
 
 #: Time step of the stack, in seconds: used when neither the call (or
 #: --dt-seconds) nor the mooring YAML's ``stack: dt_seconds`` gives one.
@@ -892,10 +889,14 @@ def var_color(var: str) -> str:
     return VAR_COLORS.get(var, VAR_COLOR_DEFAULT)
 
 
-#: 0.6.2 names now built in :mod:`oceanarray.config.labels`, which imports this module.
+#: 0.6.2 names now built in :mod:`oceanarray.config.labels`, which imports this module,
+#: and the colorbar percentiles, now ``colorbar_norm(percentiles=)`` in ``plotters.colorbars``.
 _MOVED = {
     "vlabel": lambda: importlib.import_module("oceanarray.config.labels")._vlabel,
     "vunit": lambda: importlib.import_module("oceanarray.config.labels").registry_unit,
+    # config sits below plotters, so it cannot read COLORBAR_PERCENTILES: same values.
+    "COLORBAR_PLOW": lambda: 5,
+    "COLORBAR_PHIGH": lambda: 95,
 }
 
 __getattr__ = _deprecated.moved_names(__name__, _MOVED)

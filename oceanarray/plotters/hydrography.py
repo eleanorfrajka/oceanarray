@@ -23,8 +23,9 @@ from oceanarray.reports._vendored import design_tokens as report_tokens
 from ..config import labels
 from ..config import parameters as params
 from ..config.unit_tables import unit_label, warn_if_not_canonical
+from .colorbars import colorbar_norm
 from .helpers import grid_despine, ordered_line_colors
-from .primitives import colorbar_norm, date_axis, plot_title
+from .primitives import date_axis, plot_title
 
 #: Isopycnal coverage (% of time steps) at or above which a σ₀ bar is green; the
 #: dashed reference line of the coverage panel.

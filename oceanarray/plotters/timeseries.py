@@ -33,12 +33,12 @@ if TYPE_CHECKING:
     from oceanarray.analysis.derived import DerivedFields
 
 from oceanarray.pipeline.masking import masked
-from oceanarray.plotters.primitives import nice_colorbar_ticks
 from oceanarray.reports._vendored import design_tokens as report_tokens
 
 from ..config import labels
 from ..config import parameters as params
 from ..config.unit_tables import unit_label
+from .colorbars import colorbar_norm, nice_colorbar_ticks
 from .helpers import (
     DEPLOYMENT_BOUNDARY,
     OKABE_ITO,
@@ -51,7 +51,6 @@ from .primitives import (
     SECTION_AXES_IN,
     _SectionScale,
     apply_section_scale,
-    colorbar_norm,
     date_axis,
     date_offset_left,
     figure_title,

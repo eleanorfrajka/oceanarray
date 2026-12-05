@@ -21,6 +21,7 @@ import xarray as xr
 
 from oceanarray import paths
 from oceanarray.config import parameters as params
+from oceanarray.plotters.colorbars import COLORBAR_PERCENTILES
 from oceanarray.plotters.helpers import nominal_depth_text, serial_text
 
 log = logging.getLogger(__name__)
@@ -261,11 +262,12 @@ def draw_mooring_timeseries(  # noqa: C901
     # ------------------------------------------------------------------
     # Compute colour limits from combined 5th–95th percentile
     # ------------------------------------------------------------------
+    plow, phigh = COLORBAR_PERCENTILES
     if scatter_mode:
         all_c = np.concatenate([c for _, _, _, c in segments if c is not None])
         all_c = all_c[np.isfinite(all_c)]
-        vmin = float(np.percentile(all_c, params.COLORBAR_PLOW))
-        vmax = float(np.percentile(all_c, params.COLORBAR_PHIGH))
+        vmin = float(np.percentile(all_c, plow))
+        vmax = float(np.percentile(all_c, phigh))
 
     # ------------------------------------------------------------------
     # Draw
@@ -306,9 +308,7 @@ def draw_mooring_timeseries(  # noqa: C901
 
     title_parts = [mooring, f"dt={dt_s}s"]
     if scatter_mode:
-        title_parts.append(
-            f"colour: {var_color}  [{params.COLORBAR_PLOW}–{params.COLORBAR_PHIGH}th pct]"
-        )
+        title_parts.append(f"colour: {var_color}  [{plow}–{phigh}th pct]")
     ax.set_title("  |  ".join(title_parts))
 
     plt.tight_layout()
