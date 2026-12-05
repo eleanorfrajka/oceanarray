@@ -349,9 +349,13 @@ def read_oceansites(path: str | Path) -> xr.Dataset:  # noqa: C901
         if name in ("heading", "pitch", "roll") and attrs.get("units") not in (
             _ANGLE_UNITS
         ):
-            # One originator file gives HEADING the attributes of PRES.
+            # Some originator files give HEADING the attributes of PRES; the
+            # registry supplies the angle's standard_name and long_name.
             stated = attrs.get("units")
             log.warning(f"  {path.name}: {code} units {stated!r} → degree")
+            if attrs.get("standard_name") == "sea_water_pressure":
+                attrs.pop("standard_name")
+                attrs.pop("long_name", None)
             attrs |= {
                 "units": "degree",
                 "comment": f"units corrected to degree from the file's {stated!r}",

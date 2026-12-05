@@ -31,6 +31,7 @@ RODB_MICROCAT = OSNAP / "rtwb1_01_2014_001.microcat"
 RODB_EDT = OSNAP / "rtwb1_01_2014_11021.edt"
 WHOI_ADCP = OSNAP / "OS_OSNAP_CF1_202007_ADCP_173m_cut.nc"
 UMM2_ADCP = OSNAP / "OS_OSNAP-UMM2_201407_ADCP_300m_cut.nc"
+CF2_2014_ADCP = OSNAP / "OS_OSNAP-cf2_201408_ADCP_179m_cut.nc"
 
 
 def test_oceansites_current_meter_is_enu_with_originator_declination():
@@ -576,3 +577,15 @@ def test_rodb_bins_refusals(tmp_path, change, match):
         paths[1] = paths[1].rename(paths[1].with_suffix(".lowedt"))
     with pytest.raises(ReaderError, match=match):
         read_rodb_bins(paths)
+
+
+def test_oceansites_heading_with_pressure_attributes_loses_the_pressure_name():
+    """HEADING labeled as PRES (decibar, sea_water_pressure) reads as an angle only."""
+    with netCDF4.Dataset(CF2_2014_ADCP) as nc:
+        assert nc["HEADING"].standard_name == "sea_water_pressure"
+    ds = read_oceansites(CF2_2014_ADCP)
+    attrs = ds["heading"].attrs
+    assert attrs["units"] == "degree"
+    assert attrs["originator_units"] == "decibar"
+    assert attrs.get("standard_name") != "sea_water_pressure"
+    assert "pressure" not in attrs.get("long_name", "")

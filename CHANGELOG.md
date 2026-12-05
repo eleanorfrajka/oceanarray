@@ -71,6 +71,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Fixed
 
+- An OceanSITES `HEADING` that carries the attributes of `PRES` loses the pressure `standard_name` and `long_name` along with its units, so a site stack with it grids (#NNN).
 - Instrument report: an analog channel stored as integers appears in the analog panel; only float channels were shown, so an integer `analog_input` was silently omitted (#186).
 - Figure labels and captions show the unit the data carry, not the registry's: an imported record in cm/s or turbidity in FTU no longer reads m/s or NTU (#185).
 - `oceanarray stamp` on a missing file reports it instead of creating an empty file (#161).
