@@ -416,3 +416,15 @@ def test_packaged_flag_meanings_translate_to_valid_flags():
     for word, flag in meanings.items():
         assert flag in params.QC_FLAG_VALUES, word
         assert flag not in (7, 8), word
+
+
+def test_packaged_flag_meanings_carry_our_own_words():
+    """Each of our flag words maps to its own flag; 7 and 8 are listed as unmapped."""
+    from oceanarray import originator_flags
+
+    meanings, unmapped = originator_flags.flag_meaning_table()
+    for flag, word in params.QC_FLAG_MEANING.items():
+        if flag in (7, 8):
+            assert word in unmapped, word
+        else:
+            assert meanings[word] == flag, word

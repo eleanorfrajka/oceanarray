@@ -339,3 +339,18 @@ def test_the_history_line_keeps_each_citation_in_one_entry():
     line = attribution.derivation("x site stack", "0.6.1", sources)
     assert "; " not in line
     assert line == "x site stack built with oceanarray 0.6.1 from: A, B data | C data"
+
+
+def test_stage3_records_the_stage2_digest():
+    """dune2 2941: the stage-2 digest stage 3 records is the file's SHA-256."""
+    import hashlib
+
+    from oceanarray.pipeline.stage3 import _source_provenance
+
+    path = (
+        Path(__file__).resolve().parents[1]
+        / "fixtures/proc/dune2_1_2026/microcat/dune2_1_2026_2941_stage2.nc"
+    )
+    sha = _source_provenance(path)["stage2_source_sha256"]
+    assert sha == provenance.sha256(path)
+    assert sha == hashlib.sha256(path.read_bytes()).hexdigest()

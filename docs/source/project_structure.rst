@@ -60,7 +60,7 @@ Package layout
    │   │   ├── _attribution.py        # investigators, contributors, DOIs, licenses of a product
    │   │   ├── summary.py             # one run's warnings, collected
    │   │   ├── dataset.py             # small xarray conveniences the stages share
-   │   │   ├── clock/                 # clock offsets between instruments; deployment window
+   │   │   ├── clock/                 # deprecated shim; the code is in analysis/clock/
    │   │   ├── calibration/           # calibration dips (caldip) at the front of stage 3
    │   │   ├── qc/                    # QARTOD tests and OceanSITES flags; ADCP QC; originator flags
    │   │   └── gridders/              # vertical gridding methods: rapid_interp, climatology, filters
@@ -73,7 +73,8 @@ Package layout
    │   │   ├── derived.py             # quantities a report's figures need
    │   │   ├── hydrography.py         # salinity, isopycnals, dataset differences
    │   │   ├── site.py                # a site's gridded record over the years
-   │   │   └── spectral.py            # spectra of time series
+   │   │   ├── spectral.py            # spectra of time series
+   │   │   └── clock/                 # clock offsets between instruments; deployment window
    │   │
    │   ├── plotters/                  # draw_* functions returning a matplotlib Figure
    │   │   ├── primitives.py          # data-agnostic plotting primitives
@@ -87,6 +88,7 @@ Package layout
    │   │   ├── spectrum.py            # spectral diagnostics
    │   │   ├── ts.py                  # T-S diagrams
    │   │   ├── ts_panels.py           # T-S panels and elements
+   │   │   ├── ticks.py               # round and compass ticks
    │   │   ├── animation.py           # animations
    │   │   ├── helpers.py             # styles, roses, labels (to be split by content)
    │   │   └── _cli_legacy.py         # old CLI plots (removed with the `oceanarray plot` redesign)

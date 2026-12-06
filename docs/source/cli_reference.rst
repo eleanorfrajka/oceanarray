@@ -82,6 +82,7 @@ threshold.
    :path: validate
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Example**
 
@@ -111,6 +112,7 @@ refused; a file already carrying the marker is left alone.
    :path: stamp
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Example**
 
@@ -137,6 +139,7 @@ once, before ``oceanarray validate``.
    :path: init
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Example**
 
@@ -170,6 +173,7 @@ The recommended sequence for a new mooring is:
    :path: process
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Stage descriptions**
 
@@ -246,6 +250,7 @@ description of what each report page contains.
    :path: report
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Output created**
 
@@ -301,6 +306,7 @@ and a quick report inspection).
    :path: run
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Output created**
 
@@ -338,6 +344,7 @@ links; it does not move where the page is written.
    :path: concat
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Example**
 
@@ -365,6 +372,7 @@ is listed and left out; the command exits 1 only when nothing was written.
    :path: export
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Output created**
 
@@ -397,6 +405,7 @@ Does not require a mooring name, ``--raw-dir``, or ``--proc-dir``.
    :path: list
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Example**
 
@@ -425,6 +434,7 @@ Show an interactive overview plot of processed data, or save it to a file.
    :path: plot
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Example**
 
@@ -449,6 +459,7 @@ be installed for GIF output.
    :path: animate
    :nodescription:
    :noepilog:
+   :nodefault:
 
 **Example**
 

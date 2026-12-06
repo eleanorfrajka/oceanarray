@@ -147,3 +147,17 @@ def test_stack_does_not_report_a_skipped_entry_with_no_hab():
             entry["skip"] = True
     ds = stack(datasets, cfg)
     assert "instruments_omitted" not in ds.attrs
+
+
+def test_stack_names_a_one_sample_instrument_as_slower_than_step(tmp_path):
+    """An instrument cut to one sample is listed in instruments_slower_than_step."""
+    shutil.copytree(_FIXTURE, tmp_path / "dune2_1_2026")
+    proc = tmp_path / "dune2_1_2026"
+    nc = proc / "microcat" / "dune2_1_2026_2941_stage3.nc"
+    ds = xr.open_dataset(nc, engine="netcdf4", decode_timedelta=False).load()
+    ds.close()
+    mid = ds.sizes["time"] // 2
+    ds.isel(time=slice(mid, mid + 1)).to_netcdf(nc, engine="netcdf4")
+
+    out = _stack(proc)
+    assert "s/n 2941 (1 sample)" in out.attrs["instruments_slower_than_step"]

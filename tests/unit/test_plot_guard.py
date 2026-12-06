@@ -331,3 +331,15 @@ def test_rose_grid_returns_tuple(stack_ds):
     b64, n = _plots._make_rose_grid_b64(stack_ds, serial_list)
     assert b64 is not None
     assert n > 0
+
+
+def test_grid_n2_without_a_latitude_warns(grid_ds, caplog):
+    """dune2 grid with no latitude given: N² is drawn at latitude 0, with a warning."""
+    import logging
+
+    from oceanarray.plotters.timeseries import draw_grid_n2
+
+    with caplog.at_level(logging.WARNING, logger="oceanarray"):
+        fig = draw_grid_n2(grid_ds)
+    assert "latitude unknown" in caplog.text
+    plt.close(fig)

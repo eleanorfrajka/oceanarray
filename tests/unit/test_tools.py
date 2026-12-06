@@ -248,6 +248,18 @@ def test_lag_correlation_returns_correct_length():
     assert len(corrs) == 2 * max_lag + 1
 
 
+def test_lag_correlation_on_two_dune2_records():
+    """dune2 2941 and 9920 stage-2 temperature, 30-min means: the peak today."""
+    proc = Path(__file__).resolve().parents[1] / "fixtures" / "proc" / "dune2_1_2026"
+    with xr.open_dataset(proc / "microcat" / "dune2_1_2026_2941_stage2.nc") as ds:
+        x = ds["temperature"].resample(time="30min").mean().load()
+    with xr.open_dataset(proc / "aquadopp" / "dune2_1_2026_9920_stage2.nc") as ds:
+        y = ds["temperature"].resample(time="30min").mean().reindex(time=x.time).load()
+    corrs = lag_correlation(x.values, y.values, max_lag=12)
+    assert np.arange(-12, 13)[np.nanargmax(corrs)] == 7
+    assert np.nanmax(corrs) == pytest.approx(0.764, abs=1e-3)
+
+
 # ---------------------------------------------------------------------------
 # find_cold_entry_exit
 # ---------------------------------------------------------------------------

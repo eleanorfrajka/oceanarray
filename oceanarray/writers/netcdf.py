@@ -285,10 +285,15 @@ def write(
     ------
     FileExistsError
         If *path* exists and *overwrite* is False.
+    ValueError
+        If a key of *chunks* is not a dimension of *ds*.
     oceanarray.exceptions.MooringError
         If two names of *ds* would be written under one NetCDF name.
     """
     path = Path(path)
+    unknown = sorted(set(chunks or ()) - set(ds.dims))
+    if unknown:
+        raise ValueError(f"chunks names {unknown}, not a dimension of the dataset.")
     if path.exists():
         if not overwrite:
             raise FileExistsError(

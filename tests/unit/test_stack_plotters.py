@@ -123,11 +123,8 @@ def test_spacing_histogram_counts_pairs_two_dbar_or_more_apart(ds):
     fig = draw_instrument_spacing(ds)
     total = sum(p.get_height() for p in fig.axes[0].patches)
     plt.close(fig)
-    p = ds["pressure"].values
-    with np.errstate(all="ignore"):
-        order = np.argsort(np.nanmedian(p, axis=0))
-    d = np.diff(p[:, order], axis=1)
-    assert total == np.sum(np.isfinite(d) & (d >= 2.0))
+    # Counted once from the fixture: 21 neighbouring pairs over 328 time steps.
+    assert total == 4234
 
 
 def _aquadopps(ds) -> list[int]:

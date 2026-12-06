@@ -74,7 +74,8 @@ def check(
 
     Among the rules (ERROR unless marked):
 
-    - ``name`` must match the folder, case-sensitively (WARNING);
+    - ``name`` must match the folder and the file name, case-sensitively (WARNING);
+    - a numeric ``waterdepth`` must be greater than 0 (a non-numeric or blank one is a WARNING);
     - ``instrument`` must not be a model alias such as ``sbe37``;
     - ``file_type`` must be recognised (WARNING otherwise) and is required with
       ``filename``;
@@ -125,12 +126,24 @@ def check(
     except yaml.YAMLError as e:
         return [ValidationIssue("ERROR", f"YAML parse error: {e}")]
     _resolve_relative_paths(data, path)
-    return _check_data(data, path.parent.name if dir_name is None else dir_name)
+    return _check_data(
+        data, path.parent.name if dir_name is None else dir_name, _file_stem(path)
+    )
 
 
-def _check_data(data: object, dir_name: str | None) -> list[ValidationIssue]:
+def _file_stem(path: Path) -> str | None:
+    """Return the mooring name a ``<name>.mooring.yaml`` file is found by; else None."""
+    name = path.name
+    return (
+        name.removesuffix(".mooring.yaml") if name.endswith(".mooring.yaml") else None
+    )
+
+
+def _check_data(
+    data: object, dir_name: str | None, stem: str | None = None
+) -> list[ValidationIssue]:
     """Return every ERROR and WARNING in a parsed mooring YAML."""
-    issues = list(validation._validate_mooring(data, dir_name=dir_name))
+    issues = list(validation._validate_mooring(data, dir_name=dir_name, file_stem=stem))
 
     if isinstance(data, Mapping):
         issues += _check_settings(data)

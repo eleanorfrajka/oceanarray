@@ -93,6 +93,12 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Fixed
 
+- `check`: WARNING when `name:` is not the file name; ERROR for a `waterdepth` of 0 or less (#NNN).
+- `write(chunks=)` raises `ValueError` for a key that is not a dimension of the dataset (#NNN).
+- The stack lists a one-sample instrument in `instruments_slower_than_step` (#NNN).
+- Concat keeps an attribute that is NaN in each deployment once (#NNN).
+- Current roses warn on velocity not in m s-1; `draw_grid_n2` warns when given no latitude (#NNN).
+- The CLI draws with the `Agg` matplotlib backend unless `MPLBACKEND` is set (#NNN).
 - An invalid `stack: mask_flags` no longer stops the deployment and instrument pages (#196).
 - An OceanSITES `HEADING` that carries the attributes of `PRES` loses the pressure `standard_name` and `long_name` along with its units, so a site stack with it grids (#188).
 - Instrument report: an analog channel stored as integers appears in the analog panel; only float channels were shown, so an integer `analog_input` was silently omitted (#186).

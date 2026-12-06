@@ -240,7 +240,7 @@ def draw_speed_boxplot(
     fig, ax = plt.subplots(figsize=(width_in, 3.5))
     bp = ax.boxplot(
         speed_clean,
-        vert=True,
+        orientation="vertical",
         patch_artist=True,
         widths=0.5,
         flierprops={"marker": ".", "markersize": 3, "alpha": 0.4},
@@ -657,7 +657,7 @@ def draw_aquadopp_speed_profile(
     for hab, serial, spd_clean in records:
         bp = ax.boxplot(
             spd_clean,
-            vert=False,
+            orientation="horizontal",
             positions=[hab],
             widths=box_width,
             patch_artist=True,
@@ -807,6 +807,12 @@ def draw_adcp_progressive_vector(
     return fig
 
 
+def _warn_rose_units(ds: xr.Dataset) -> None:
+    """Warn when the velocity a rose draws in cm/s is not in m s-1."""
+    for v in ("east_velocity", "north_velocity"):
+        warn_if_not_canonical(ds[v], "m s-1", quantity="current rose (cm/s)")
+
+
 def rose_panels(
     ds: xr.Dataset, rule: dict | None = None
 ) -> list[tuple[np.ndarray, np.ndarray, str, int]]:
@@ -905,6 +911,7 @@ def draw_instrument_rose(
     ds = helpers.as_dataset(nc_path)
     if "east_velocity" not in ds.data_vars or "north_velocity" not in ds.data_vars:
         return None
+    _warn_rose_units(ds)
     panels = rose_panels(ds, rule)
     if title is None:
         title = str(ds.attrs.get("serial", ""))
@@ -951,6 +958,7 @@ def draw_rose_grid(  # noqa: C901
     )
     if "east_velocity" not in ds.data_vars or "north_velocity" not in ds.data_vars:
         return None
+    _warn_rose_units(ds)
 
     # The mask_flags rule covers every velocity flag (seabed, ping quality too).
     east_all = masking.masked(ds, "east_velocity")
@@ -1050,6 +1058,7 @@ def draw_grid_rose(
 
     if "east_velocity" not in ds.data_vars or "north_velocity" not in ds.data_vars:
         return None
+    _warn_rose_units(ds)
     east_all = ds["east_velocity"].transpose("time", "pressure").values
     north_all = ds["north_velocity"].transpose("time", "pressure").values
     pressure = ds["pressure"].values
@@ -1370,6 +1379,7 @@ def draw_adcp_rose(  # noqa: C901
     with helpers.as_dataset(nc_path) as ds:
         if "east_velocity" not in ds or "north_velocity" not in ds:
             return None
+        _warn_rose_units(ds)
 
         east_2d = ds["east_velocity"].values.astype(float)  # (time, N_BINS)
         north_2d = ds["north_velocity"].values.astype(float)

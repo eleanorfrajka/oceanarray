@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import contextlib
 import logging
+import math
 import os
 import re
 from collections.abc import Iterable, Mapping, Sequence
@@ -321,9 +322,10 @@ def _place(
 
 
 def _same_value(a: object, b: object) -> bool:
-    """Return whether two attribute values agree: as numbers when both are, else as text."""
+    """Return whether two attribute values agree, as numbers (NaN equal to NaN) or as text."""
     try:
-        return float(a) == float(b)  # type: ignore[arg-type]
+        x, y = float(a), float(b)  # type: ignore[arg-type]
+        return x == y or (math.isnan(x) and math.isnan(y))
     except (TypeError, ValueError):
         return str(a).strip() == str(b).strip()
 

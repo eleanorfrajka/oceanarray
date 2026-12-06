@@ -671,6 +671,7 @@ def _stage1_instrument(  # noqa: C901
     ds = _rename_sensor_vars(ds, entry)
     ds = _drop_file_type_variables(ds, file_type)
     # One sensor record per instrument, from the file and the instrument entry.
+    # Runs before to_canonical_units: it records each variable's originator units.
     ds = sensors.build_record(
         ds,
         entry,

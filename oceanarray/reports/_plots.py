@@ -81,8 +81,8 @@ log = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 
 #: ``render_b64`` / ``_fig_to_base64`` live in the shared encoder
-#: (:mod:`._encode`) — the single choke point applying the report mplstyle,
-#: dpi, palette quantization and error policy.  Error policy is
+#: (:mod:`._vendored.figure_png`) — the single choke point applying the report
+#: mplstyle, dpi, palette quantization and error policy.  Error policy is
 #: :data:`report_tokens.RAISE_ON_PLOT_ERROR`; honour the legacy
 #: ``OCEANARRAY_RAISE_ON_PLOT_ERROR`` env var by setting that flag here at import
 #: (``OCEANARRAY_RAISE_ON_PLOT_ERROR=1 oceanarray report ...``).

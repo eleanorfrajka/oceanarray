@@ -650,15 +650,17 @@ def stack(  # noqa: C901
             f"hab={info['hab']:6.1f} m  dt={interval_txt}  "
             f"({stage_labels[-1]})"
         )
-        base = info["serial"]
-        if "_adcp_bin_idx" in info or "_adcp_head" in info:
-            base = base.rsplit("_", 1)[0]
-        if interval_s > dt_seconds and base not in slow_warned:
+        base = paths.adcp_parent_serial(info["serial"])
+        one_sample = ds.sizes.get("time", 0) == 1
+        if (one_sample or interval_s > dt_seconds) and base not in slow_warned:
             # An ADCP warns once, not once per bin.
             slow_warned.add(base)
-            slow.append(f"{info['instrument']} s/n {base} ({interval_s:.0f} s)")
+            pace = "1 sample" if one_sample else f"{interval_s:.0f} s"
+            slow.append(f"{info['instrument']} s/n {base} ({pace})")
             log.warning(
-                f"  {info['instrument']} s/n {base} samples every "
+                f"  {info['instrument']} s/n {base} has one sample: it fills one step."
+                if one_sample
+                else f"  {info['instrument']} s/n {base} samples every "
                 f"{interval_s:.0f} s, slower than the {dt_seconds} s step: the steps "
                 f"between its samples are empty in the stack and the grid (set "
                 f"stack: dt_seconds to at least {interval_s:.0f} to avoid them)."
@@ -739,10 +741,9 @@ def stack(  # noqa: C901
             # Stage 3 had no position, so no declination was applied. Name each
             # physical instrument once (an ADCP expands into _hd/_b## levels that
             # all share the one declination).
-            base = info["serial"]
-            if "_adcp_bin_idx" in info or "_adcp_head" in info:
-                base = base.rsplit("_", 1)[0]
-            label = f"{info['instrument']} s/n {base}"
+            label = (
+                f"{info['instrument']} s/n {paths.adcp_parent_serial(info['serial'])}"
+            )
             if label not in decl_unknown:
                 decl_unknown.append(label)
             decl_val = None

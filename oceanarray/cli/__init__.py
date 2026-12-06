@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import argparse
+import os
 import sys
 
 from oceanarray import _deprecated, paths
@@ -154,6 +155,9 @@ def _check_unknown(
 
 def main() -> None:
     """Entry point for the ``oceanarray`` command-line tool."""
+    # Figures are written to files, never shown: pin a backend that needs no display
+    # before anything imports matplotlib (a user's MPLBACKEND still wins).
+    os.environ.setdefault("MPLBACKEND", "Agg")
     parser = build_parser()
     argv, paths_file = _split_paths_file(sys.argv[1:], PATHS_FILE_COMMANDS)
     args, unknown = parser.parse_known_args(argv)

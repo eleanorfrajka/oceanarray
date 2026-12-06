@@ -10,8 +10,9 @@ the slot width; a mismatch is the bug this view exists to surface).
 
 The capture is keyed by the base64 PNG string (unique per figure), so a template
 looks up exactly the figure it is placing.  The heavy lifting — style, dpi,
-canvas — stays in the vendored encoder (:mod:`oceanarray.reports._encode`); this
-module only wraps it to record metadata and is a no-op when debug is off.
+canvas — stays in the vendored encoder
+(:mod:`oceanarray.reports._vendored.figure_png`); this module only wraps it to
+record metadata and is a no-op when debug is off.
 """
 
 from __future__ import annotations
@@ -129,7 +130,7 @@ def render_b64(
 ) -> Any:
     """Wrap the encoder ``render_b64`` to record per-figure debug metadata.
 
-    Delegates to ``reports._encode.render_b64`` and keeps its
+    Delegates to ``reports._vendored.figure_png.render_b64`` and keeps its
     ``str | None`` contract (a failed or empty draw returns ``None``); this wrapper
     never returns a :class:`Stub`.  With no explicit *on_error* and inside an
     :func:`as_panel` scope, a draw failure's cause is recorded in the capture sink so

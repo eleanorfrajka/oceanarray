@@ -220,6 +220,12 @@ Processing logs are written to::
 
    /data/cruise2026/proc/dsG3_1_2026/processing_logs/
 
+.. note::
+
+   From Python (``import oceanarray as oa``) a run prints no progress: the package
+   logger has no console handler until a script calls
+   ``oceanarray.logger.configure_console()`` (or ``logging.basicConfig()``).
+
 ----
 
 Open the report

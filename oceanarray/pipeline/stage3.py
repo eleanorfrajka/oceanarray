@@ -11,7 +11,6 @@ spike tests run; flags merge as 9 > 4 > 3 > 8 > 2 > 1.
 from __future__ import annotations
 
 import datetime
-import hashlib
 import logging
 from collections.abc import Callable
 from pathlib import Path
@@ -20,7 +19,7 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated, paths
+from oceanarray import _deprecated, paths, provenance
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
@@ -575,12 +574,10 @@ def _source_provenance(nc_path: Path) -> dict[str, str]:
     mtime = datetime.datetime.fromtimestamp(
         nc_path.stat().st_mtime, datetime.UTC
     ).strftime("%Y-%m-%dT%H:%M:%SZ")
-    with nc_path.open("rb") as f:
-        sha = hashlib.sha256(f.read()).hexdigest()
     return {
         "stage2_source_file": nc_path.name,
         "stage2_source_mtime": mtime,
-        "stage2_source_sha256": sha,
+        "stage2_source_sha256": provenance.sha256(nc_path),
     }
 
 

@@ -55,3 +55,12 @@
   color: #ffcc00;
   /* or another brand accent */
 }
+
+/* CLI reference: one option's flag and help sit close; options stay apart. */
+#command-line dl.option-list dd {
+  margin-bottom: 4px;
+}
+
+#command-line dl.option-list dd p {
+  margin-bottom: 0;
+}

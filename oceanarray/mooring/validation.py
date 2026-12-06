@@ -240,8 +240,38 @@ def _check_serials(entries: list[dict]) -> list[ValidationIssue]:
     return issues
 
 
+def _check_name(
+    yaml_name: object, dir_name: str | None, file_stem: str | None
+) -> list[ValidationIssue]:
+    """Return a WARNING per folder or file name that differs from ``name:``."""
+    if not isinstance(yaml_name, str):
+        return []
+    issues = []
+    # A mooring found by name with --proc-dir is read from <proc_dir>/<name>/.
+    if dir_name is not None and yaml_name != dir_name:
+        issues.append(
+            ValidationIssue(
+                "WARNING",
+                f"directory '{dir_name}' differs from 'name: {yaml_name}' (compared "
+                f"case-sensitively); a mooring found by name with --proc-dir is read "
+                f"from the folder '{yaml_name}'.",
+            )
+        )
+    # A mooring found by name is read from <name>.mooring.yaml (often a copy not
+    # yet edited); its outputs are named from name:.
+    if file_stem is not None and yaml_name != file_stem:
+        issues.append(
+            ValidationIssue(
+                "WARNING",
+                f"file '{file_stem}.mooring.yaml' holds 'name: {yaml_name}'; outputs "
+                f"are named from 'name:', so make the two identical.",
+            )
+        )
+    return issues
+
+
 def _validate_mooring(  # noqa: C901
-    data: object, *, dir_name: str | None = None
+    data: object, *, dir_name: str | None = None, file_stem: str | None = None
 ) -> list[ValidationIssue]:
     """Validate a parsed mooring configuration mapping."""
     issues: list[ValidationIssue] = []
@@ -254,6 +284,16 @@ def _validate_mooring(  # noqa: C901
     for key in REQUIRED_MOORING_KEYS:
         if key not in data:
             issues.append(ValidationIssue("ERROR", f"Missing required key: '{key}'"))
+    # A non-numeric or blank waterdepth (the init template, "unknown") is left to
+    # the depth-key WARNING; only a number at or below zero is wrong here.
+    v = _as_metres(data.get("waterdepth"))
+    if v is not None and v <= 0:
+        issues.append(
+            ValidationIssue(
+                "ERROR",
+                f"waterdepth: {data['waterdepth']!r} must be greater than 0 m.",
+            )
+        )
 
     # The deployment window is recommended, not required: Stage 2 can detect each
     # instrument's in-water interval from the records and write the union, so an
@@ -280,24 +320,7 @@ def _validate_mooring(  # noqa: C901
             )
         )
 
-    # The directory name and the ``name:`` field should match.  They name output
-    # files on two code paths that are mid-migration: the processing stages still
-    # name from the directory, while read_mooring / write_mooring name from
-    # ``name:``; from 0.6.0 both use ``name:``.  A mismatch (most often a copied
-    # mooring folder left unrenamed) therefore writes outputs under different
-    # moorings depending on the path, so warn until they are identical.
-    yaml_name = data.get("name")
-    if isinstance(yaml_name, str) and dir_name is not None and yaml_name != dir_name:
-        issues.append(
-            ValidationIssue(
-                "WARNING",
-                f"directory '{dir_name}' differs from 'name: {yaml_name}' "
-                f"(compared case-sensitively). The processing stages name outputs "
-                f"from the directory and read_mooring/write_mooring from 'name:' "
-                f"(from 0.6.0 both use 'name:'); make the directory and 'name:' "
-                f"identical so files land under the same mooring on either path.",
-            )
-        )
+    issues.extend(_check_name(data.get("name"), dir_name, file_stem))
 
     # Validate instrument list (supports both 'clamp' and legacy 'instruments').
     # Also validate inline hardware entries that carry instrument data.

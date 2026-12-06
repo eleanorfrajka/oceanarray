@@ -40,7 +40,7 @@ MPLSTYLE = Path(__file__).parent.parent / "reports" / "_vendored" / "report.mpls
 FIGURE_SIZE_WIDE = (14, 6)  # multi-instrument overview (scatter / line)
 
 # Report figure slot widths (W_FULL / W_TWOTHIRDS / W_HALF / W_THIRD, inches) now
-# live in ``oceanarray.config.report_tokens`` as the single source of truth
+# live in ``oceanarray.reports._vendored.design_tokens`` as the single source of truth
 # (derived from SLOTS).  Import them from there, not from here.
 
 # ---------------------------------------------------------------------------

@@ -392,3 +392,18 @@ def test_plot_titles_read_the_identity_scalars():
     )
     with xr.open_dataset(earlier) as ds:
         assert (serial_text(ds), nominal_depth_text(ds)) == ("2941", "320 m")
+
+
+def test_instrument_rose_warns_on_velocity_not_in_m_per_s(aquadopp_stage3_path, caplog):
+    """dune2 9920 with its velocity marked cm s-1: the rose warns before drawing in cm/s."""
+    import logging
+
+    import matplotlib.pyplot as plt
+
+    ds = xr.open_dataset(aquadopp_stage3_path).load()
+    for v in ("east_velocity", "north_velocity"):
+        ds[v].attrs["units"] = "cm s-1"
+    with caplog.at_level(logging.WARNING, logger="oceanarray"):
+        fig = draw_instrument_rose(ds)
+    assert "current rose (cm/s)" in caplog.text
+    plt.close(fig)

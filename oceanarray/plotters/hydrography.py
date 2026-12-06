@@ -3,7 +3,7 @@
 hydrography.py contains:
   - ``draw_isopycnal_ts``: isopycnal height-above-seabed time series.
   - ``draw_isopycnal_coverage``: three-panel isopycnal diagnostic.
-  - ``draw_overflow_temperature``: temperature time series at ~100 m above seabed.
+  - ``draw_overflow_temperature``: temperature time series ~100 dbar above the seabed pressure.
 
 Pairs with :mod:`oceanarray.analysis.hydrography` for density computations.
 """
@@ -367,7 +367,7 @@ def draw_isopycnal_coverage(  # noqa: C901
 def draw_overflow_temperature(
     ds: xr.Dataset, *, width_in: float = report_tokens.W_FULL
 ) -> plt.Figure | None:
-    """Temperature time series at ~100 m above the seabed; return a Figure.
+    """Temperature time series ~100 dbar above the seabed pressure; return a Figure.
 
     Selects the grid pressure level nearest to 100 dbar above the seabed pressure
     (the water depth converted to pressure at the mooring latitude) and

@@ -115,7 +115,7 @@ def _parse_nortek_T_matrix_csv(csv_path: Path) -> dict[str, float] | None:
 def _parse_nortek_pressure_cal(header_path: Path) -> dict:
     """Return pressure sensor calibration key-value pairs from a Nortek .hdr file."""
     # The block starts at a "Pressure ... calibration" line and ends at the next blank
-    # line; returns {} if not found.
+    # line or at the "Data file format" line; returns {} if not found.
     cal: dict = {}
     in_section = False
     try:

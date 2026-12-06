@@ -827,3 +827,30 @@ def test_direction_bars_stop_at_the_axis_edge_with_an_arrow(flmb_site):
     arrows = [ln for ln in lines if ln.get_marker() in ("<", ">")]
     assert arrows
     assert all(ln.get_xdata()[0] in (lo, hi) for ln in arrows)
+
+
+def test_a_nan_attribute_in_both_deployments_is_kept_once(stacks):
+    """A numeric attribute that is NaN in both stacks agrees: one attribute, no variable."""
+    both = [ds.copy() for ds in stacks]
+    for ds in both:
+        ds.attrs["tilt_suspect_threshold"] = float("nan")
+    out = concat(both, name="egM2")
+    assert np.isnan(out.attrs["tilt_suspect_threshold"])
+    assert "deployment_tilt_suspect_threshold" not in out
+
+
+def test_adcp_instrument_types_are_in_the_adcp_family():
+    """An instrument type read from ADCP files (``ADCP``, any case) pairs as an ADCP."""
+    from oceanarray.config import parameters as params
+    from oceanarray.pipeline.concat import _family
+
+    adcp_file_types = {"rdi-raw", "adcp-matlab"}
+    adcp_types = [
+        t
+        for t, file_types in params.INSTRUMENT_FILE_TYPES.items()
+        if t.lower() == "adcp" or adcp_file_types & set(file_types)
+    ]
+    assert adcp_types
+    for t in adcp_types:
+        for spelling in (t, t.lower(), t.upper()):
+            assert _family(spelling, "12345_b03") == "adcp", spelling

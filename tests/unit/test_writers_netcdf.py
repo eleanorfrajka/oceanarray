@@ -519,3 +519,12 @@ def test_valid_range_attributes_take_the_stored_dtype(tmp_path):
         for key in ("valid_min", "valid_max", "valid_range"):
             assert vel.attrs[key].dtype == np.float32, key
     assert src["east_velocity"].attrs["valid_min"].dtype == np.float64
+
+
+def test_chunks_key_that_is_no_dimension_raises(tmp_path):
+    """A typo in a ``chunks`` key is refused, naming the key."""
+    ds = xr.open_dataset(_FIXTURES["microcat_stage3"]).load()
+    out = tmp_path / "out.nc"
+    with pytest.raises(ValueError, match="tme"):
+        write(ds, out, chunks={"tme": 10})
+    assert not out.exists()

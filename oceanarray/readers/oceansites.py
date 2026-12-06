@@ -19,6 +19,7 @@ from oceanarray.physics import depth_from_pressure, pressure_from_depth
 from oceanarray.readers.adcp_geometry import (
     ORIGINATOR_BIN_PRESSURE_ATTRS,
     originator_bin_geometry,
+    originator_orientation,
     originator_range,
 )
 
@@ -262,11 +263,13 @@ def _add_bin_geometry(  # noqa: C901
             f"{name}: sensor_orientation says '{stated}' but the bin depths are "
             f"{'above' if geometry == 'up' else 'below'} the instrument"
         )
-    out.attrs["orientation_instrument"] = geometry
-    out.attrs["orientation_instrument_source"] = (
-        "file: sensor_orientation, checked against the bin depths"
-        if stated
-        else "file: bin depths relative to the instrument"
+    out.attrs.update(
+        originator_orientation(
+            geometry,
+            "file: sensor_orientation, checked against the bin depths"
+            if stated
+            else "file: bin depths relative to the instrument",
+        )
     )
     out = out.assign_coords(
         range=originator_range(rng, "from the originator's bin depths")

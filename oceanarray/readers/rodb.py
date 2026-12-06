@@ -19,6 +19,7 @@ from oceanarray.physics import pressure_from_depth
 from oceanarray.readers.adcp_geometry import (
     ORIGINATOR_BIN_PRESSURE_ATTRS,
     originator_bin_geometry,
+    originator_orientation,
     originator_range,
 )
 
@@ -267,9 +268,8 @@ def read_rodb_bins(paths: list[PathLike]) -> xr.Dataset:  # noqa: C901
     )
     out.attrs = dict(first.attrs)
     out.attrs["originator_files"] = ", ".join(numbered[n].name for n in numbers)
-    out.attrs["orientation_instrument"] = orientation
-    out.attrs["orientation_instrument_source"] = (
-        f"file: Z relative to the head ({source})"
+    out.attrs.update(
+        originator_orientation(orientation, f"file: Z relative to the head ({source})")
     )
     out.attrs["coordinate_system_source"] = (
         "originator: geographic east/north velocity in the file"

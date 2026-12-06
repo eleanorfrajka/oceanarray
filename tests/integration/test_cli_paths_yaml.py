@@ -273,3 +273,13 @@ def test_run_all_carries_on_past_a_failed_mooring_and_exits_1(
     assert "ERROR: egM2_2016.mooring.yaml failed" in err
     assert f"ERROR: {_NAME}.mooring.yaml failed" not in err
     assert (project / "reports" / _NAME / f"{_NAME}_report.html").is_file()
+
+
+def test_cli_pins_the_agg_backend_when_mplbackend_is_unset(monkeypatch):
+    """``oceanarray validate`` on the dune2 YAML leaves MPLBACKEND at Agg."""
+    import os
+
+    monkeypatch.setenv("MPLBACKEND", "unset")
+    monkeypatch.delenv("MPLBACKEND")
+    _main(monkeypatch, "validate", _PROC / _NAME / f"{_NAME}.mooring.yaml")
+    assert os.environ["MPLBACKEND"] == "Agg"

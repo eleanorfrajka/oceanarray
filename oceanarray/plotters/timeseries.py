@@ -536,7 +536,7 @@ def draw_grid_n2(
         Gridded dataset with ``temperature`` and ``salinity`` on
         ``(time, pressure)``.
     latitude : float, optional
-        Mooring latitude (decimal degrees).
+        Mooring latitude (decimal degrees); 0, with a warning, when not given.
     width_in : float, optional
         Figure width in inches.
     derived : DerivedFields or None, optional
@@ -553,12 +553,13 @@ def draw_grid_n2(
     latitude = _deprecated.resolve_keyword(
         "oceanarray.plotters.timeseries.draw_grid_n2(lat=)", latitude, lat
     )
-    if latitude is None:
-        latitude = 0.0
     import matplotlib.pyplot as plt
 
     if "temperature" not in ds.data_vars or "salinity" not in ds.data_vars:
         return None
+    if latitude is None:
+        log.warning("mooring latitude unknown; N² uses latitude 0")
+        latitude = 0.0
 
     time_vals = ds["time"].values
     lon = (

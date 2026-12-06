@@ -70,12 +70,12 @@ def time_axis(start: np.datetime64, end: np.datetime64, dt_seconds: int) -> np.n
 
 
 def time_step_seconds(ds: xr.Dataset) -> float:
-    """Return a stack or grid file's time step [s]: its ``dt_seconds``, else the median step, else NaN.
+    """Return a file's time step [s]: its ``dt_seconds``, else the median step, else NaN.
 
     Parameters
     ----------
     ds : xarray.Dataset
-        A stack or grid with a ``time`` axis.
+        An instrument, stack or grid file with a ``time`` axis.
 
     Returns
     -------

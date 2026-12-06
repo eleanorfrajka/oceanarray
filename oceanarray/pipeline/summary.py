@@ -19,7 +19,10 @@ log = logging.getLogger(__name__)
 # Attach with addHandler for the run, then call finish(); a warning that names a serial
 # stays a distinct entry.
 class _RunSummary(logging.Handler):
-    """Logging handler counting each distinct ``(level, message)`` at WARNING and above during one run."""
+    """Logging handler counting each distinct ``(level, message)`` at WARNING and above during one run.
+
+    It sits on the package logger, so two runs at once in one process share counts.
+    """
 
     def __init__(self) -> None:
         """Start with no records; handle WARNING and above."""

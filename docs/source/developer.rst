@@ -907,7 +907,8 @@ The rest:
        - ``<what>_sha256``
        - ``catalog_sha256``
      * - a file's path
-       - ``<what>_path``, returning a ``Path``
+       - ``<what>_path``, returning a ``Path`` (``Path | None`` when the lookup can miss, as
+         ``caldip_path``)
        - ``stage_path``
      * - yes or no
        - ``is_<state>``, ``has_<thing>``

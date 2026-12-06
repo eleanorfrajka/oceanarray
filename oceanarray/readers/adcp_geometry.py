@@ -43,6 +43,14 @@ def originator_bin_geometry(offset: np.ndarray) -> tuple[str, np.ndarray]:
     return ("up" if np.nanmedian(offset) < 0 else "down"), rng
 
 
+def originator_orientation(orientation: str, source: str) -> dict[str, str]:
+    """Return an imported ADCP's ``orientation_instrument`` and its ``_source``, as attributes."""
+    return {
+        "orientation_instrument": orientation,
+        "orientation_instrument_source": source,
+    }
+
+
 def originator_range(rng: np.ndarray, how: str) -> tuple[str, np.ndarray, dict]:
     """Return an imported ADCP's ``range`` coordinate, for ``assign_coords``.
 

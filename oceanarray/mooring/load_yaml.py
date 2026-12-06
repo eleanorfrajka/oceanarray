@@ -10,7 +10,11 @@ import yaml
 
 from oceanarray import _deprecated
 from oceanarray.exceptions import MooringError
-from oceanarray.mooring.check_yaml import _check_data, _resolve_relative_paths
+from oceanarray.mooring.check_yaml import (
+    _check_data,
+    _file_stem,
+    _resolve_relative_paths,
+)
 from oceanarray.paths import PathLike
 
 
@@ -96,7 +100,7 @@ def load(
         _deprecated.warn(old_forms[0])
     if isinstance(mooring_path, Mapping):
         data = dict(mooring_path)
-        dir_name = None
+        dir_name = stem = None
     else:
         path = _resolve_path(mooring_path, proc_dir)
         if not path.exists():
@@ -106,13 +110,13 @@ def load(
                 data = yaml.safe_load(f)
         except yaml.YAMLError as e:
             raise MooringError(f"YAML parse error in {path}: {e}") from e
-        dir_name = path.parent.name
+        dir_name, stem = path.parent.name, _file_stem(path)
         _resolve_relative_paths(data, path)
 
     if not isinstance(data, dict):
         raise MooringError("Mooring YAML root must be a mapping")
 
-    issues = _check_data(data, dir_name)
+    issues = _check_data(data, dir_name, stem)
     errors = [i for i in issues if i.level == "ERROR"]
     if errors:
         summary = "; ".join(i.message for i in errors)

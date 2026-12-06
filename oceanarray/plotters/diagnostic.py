@@ -220,7 +220,7 @@ def draw_knockdown_hab(
         for hab_nom, _serial, actual_p in hab_records:
             bp = ax.boxplot(
                 actual_p,
-                vert=True,
+                orientation="vertical",
                 positions=[hab_nom],
                 widths=box_width,
                 patch_artist=True,
@@ -350,7 +350,7 @@ def draw_knockdown_anomaly(
 
             bp = ax.boxplot(
                 anomaly,
-                vert=False,
+                orientation="horizontal",
                 positions=[p_nom],
                 widths=box_width,
                 patch_artist=True,
