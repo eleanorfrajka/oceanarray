@@ -1,6 +1,6 @@
-"""``mask_flags`` rules: which flag values are hidden, per variable (``"default"``, a name, ``"velocity"``).
+"""Mask flags: which flag values are hidden, per variable (``"default"``, a name, ``"velocity"``).
 
-Parsed, combined and recorded here; applied to data in :mod:`oceanarray.pipeline.masking`.
+Parsed, resolved and recorded here; applied to data in :mod:`oceanarray.pipeline.masking`.
 """
 
 from __future__ import annotations
@@ -50,13 +50,13 @@ ADCP_VELOCITY_QC: tuple[str, ...] = (
     "error_velocity_qc",
 )
 
-#: The attribute in which a stack (or Stack cat) records its rule.
+#: The attribute in which a stack (or Stack cat) records its mask flags.
 STACK_ATTR = "stack_mask_flags"
 
-#: Names the flag sets the rule is applied to, recorded beside it.
+#: Names the flag sets the mask flags apply to, recorded beside them.
 FLAG_SOURCES = f"<var>_qc (oceanarray), <var>{MAPPED_SUFFIX} (originator)"
 
-Rule = dict[str, tuple[int, ...]]
+MaskFlags = dict[str, tuple[int, ...]]
 
 
 def _flag_list(key: str, flags: object) -> tuple[int, ...]:
@@ -84,8 +84,8 @@ def _flag_list(key: str, flags: object) -> tuple[int, ...]:
 
 def resolve_mask_flags(
     mask_flags: Iterable[int] | Mapping[str, Iterable[int]] | None = None,
-) -> Rule:
-    """Return a rule: a default and per-variable exceptions.
+) -> MaskFlags:
+    """Return mask flags: a default and per-variable exceptions.
 
     Parameters
     ----------
@@ -127,12 +127,12 @@ def resolve_mask_flags(
     return out
 
 
-def flags_for(rule: Mapping[str, tuple[int, ...]], var: str) -> tuple[int, ...]:
-    """Return the flags *rule* hides for variable *var*.
+def flags_for(mask_flags: Mapping[str, tuple[int, ...]], var: str) -> tuple[int, ...]:
+    """Return the flags *mask_flags* hides for variable *var*.
 
     Parameters
     ----------
-    rule : Mapping
+    mask_flags : Mapping
         From :func:`resolve_mask_flags`.
     var : str
         A variable name.
@@ -144,15 +144,15 @@ def flags_for(rule: Mapping[str, tuple[int, ...]], var: str) -> tuple[int, ...]:
         default.
     """
     key = "velocity" if var in VELOCITY_GROUP else var
-    return tuple(rule.get(key, rule["default"]))
+    return tuple(mask_flags.get(key, mask_flags["default"]))
 
 
-def to_json(rule: Mapping[str, tuple[int, ...]]) -> str:
-    """Return *rule* as the JSON a file records (``{"default": [4], ...}``).
+def to_json(mask_flags: Mapping[str, tuple[int, ...]]) -> str:
+    """Return *mask_flags* as the JSON a file records (``{"default": [4], ...}``).
 
     Parameters
     ----------
-    rule : Mapping
+    mask_flags : Mapping
         From :func:`resolve_mask_flags`.
 
     Returns
@@ -160,15 +160,17 @@ def to_json(rule: Mapping[str, tuple[int, ...]]) -> str:
     str
         Keys in the order given, flag lists sorted.
     """
-    return json.dumps({k: list(v) for k, v in rule.items()})
+    return json.dumps({k: list(v) for k, v in mask_flags.items()})
 
 
-def rule_words(rule: Mapping[str, tuple[int, ...]], *, table: bool = False) -> str:
-    """Return a flag rule in words.
+def mask_flags_text(
+    mask_flags: Mapping[str, tuple[int, ...]], *, table: bool = False
+) -> str:
+    """Return mask flags in words.
 
     Parameters
     ----------
-    rule : Mapping
+    mask_flags : Mapping
         From :func:`resolve_mask_flags`.
     table : bool, optional
         The report's settings form, ``"4; velocity 3, 4"``, instead of the
@@ -182,10 +184,10 @@ def rule_words(rule: Mapping[str, tuple[int, ...]], *, table: bool = False) -> s
     def flags_text(flags: tuple[int, ...]) -> str:
         return ", ".join(map(str, flags)) or "none"
 
-    default = flags_text(rule["default"])
+    default = flags_text(mask_flags["default"])
     others = [
         f"{key if table else key.replace('_', ' ')} {flags_text(flags)}"
-        for key, flags in rule.items()
+        for key, flags in mask_flags.items()
         if key != "default"
     ]
     if table:
@@ -193,8 +195,8 @@ def rule_words(rule: Mapping[str, tuple[int, ...]], *, table: bool = False) -> s
     return f"{default} ({', '.join(others)})" if others else default
 
 
-def from_attrs(attrs: Mapping[str, object], key: str = STACK_ATTR) -> Rule:
-    """Return the rule a file records, or the default when it records none.
+def from_attrs(attrs: Mapping[str, object], key: str = STACK_ATTR) -> MaskFlags:
+    """Return the mask flags a file records, or the default when it records none.
 
     Parameters
     ----------
@@ -206,7 +208,7 @@ def from_attrs(attrs: Mapping[str, object], key: str = STACK_ATTR) -> Rule:
     Returns
     -------
     dict of str to tuple of int
-        The recorded rule; the default for a file written before rules were
+        The recorded mask flags; the default for a file written before they were
         recorded.
     """
     text = attrs.get(key)
@@ -215,56 +217,56 @@ def from_attrs(attrs: Mapping[str, object], key: str = STACK_ATTR) -> Rule:
     return resolve_mask_flags(json.loads(str(text)))
 
 
-def combine(
-    stack_rule: Mapping[str, tuple[int, ...]],
-    grid_rule: Mapping[str, tuple[int, ...]] | None,
-) -> Rule:
-    """Return the grid's rule: the stack's, with what ``grid: mask_flags`` adds.
+def resolve_grid_mask_flags(
+    stack_flags: Mapping[str, tuple[int, ...]],
+    grid_flags: Mapping[str, tuple[int, ...]] | None,
+) -> MaskFlags:
+    """Return the grid's mask flags: the call's, else the stack's.
 
     Parameters
     ----------
-    stack_rule : Mapping
-        The stack's recorded rule.
-    grid_rule : Mapping or None
-        The grid's own rule, or None to use the stack's.
+    stack_flags : Mapping
+        The stack's recorded mask flags.
+    grid_flags : Mapping or None
+        The grid's own mask flags, or None to use the stack's.
 
     Returns
     -------
     dict of str to tuple of int
-        The grid's rule.
+        The grid's mask flags.
 
     Raises
     ------
     ValueError
-        When *grid_rule* would grid a value the stack's pages hide: the grid can
+        When *grid_flags* would grid a value the stack's pages hide: the grid can
         only add flags.
     """
-    if grid_rule is None:
-        return dict(stack_rule)
-    keys = ["default", *[k for k in (*stack_rule, *grid_rule) if k != "default"]]
-    out: Rule = {}
+    if grid_flags is None:
+        return dict(stack_flags)
+    keys = ["default", *[k for k in (*stack_flags, *grid_flags) if k != "default"]]
+    out: MaskFlags = {}
     for key in dict.fromkeys(keys):
-        want = set(flags_for(grid_rule, key))
-        have = set(flags_for(stack_rule, key))
+        want = set(flags_for(grid_flags, key))
+        have = set(flags_for(stack_flags, key))
         if not have <= want:
             raise ValueError(
                 f"mask_flags {key!r}: the grid's {sorted(want)} would grid values "
-                f"flagged {sorted(have - want)} that the stack's rule hides "
+                f"flagged {sorted(have - want)} that the stack's mask flags hide "
                 f"({sorted(have)}); the grid can only add flags"
             )
         out[key] = tuple(sorted(want))
     return out
 
 
-def union(
-    stack_rule: Mapping[str, tuple[int, ...]], extra: Mapping[str, tuple[int, ...]]
-) -> Rule:
-    """Return *stack_rule* with what *extra* adds, key by key (never fewer flags).
+def add_mask_flags(
+    stack_flags: Mapping[str, tuple[int, ...]], extra: Mapping[str, tuple[int, ...]]
+) -> MaskFlags:
+    """Return *stack_flags* with what *extra* adds, key by key (never fewer flags).
 
     Parameters
     ----------
-    stack_rule : Mapping
-        The stack's rule.
+    stack_flags : Mapping
+        The stack's mask flags.
     extra : Mapping
         Flags to add (e.g. the mooring YAML's ``grid: mask_flags``).
 
@@ -273,11 +275,11 @@ def union(
     dict of str to tuple of int
         For every key in either: the flags of both.
     """
-    keys = ["default", *[k for k in (*stack_rule, *extra) if k != "default"]]
+    keys = ["default", *[k for k in (*stack_flags, *extra) if k != "default"]]
     return {
         key: tuple(
             sorted(
-                set(flags_for(stack_rule, key))
+                set(flags_for(stack_flags, key))
                 | set(flags_for({"default": (), **extra}, key))
             )
         )
@@ -285,35 +287,35 @@ def union(
     }
 
 
-def stack_rule(
+def resolve_stack_mask_flags(
     mooring_dict: Mapping[str, object] | None = None,
     given: Iterable[int] | Mapping[str, Iterable[int]] | None = None,
     *,
     mooring: Mapping[str, object] | None = None,
-) -> Rule:
-    """Return the stack's rule: the call, else ``stack: mask_flags``, else the default.
+) -> MaskFlags:
+    """Return the stack's mask flags: the call, else ``stack: mask_flags``, else the default.
 
     Parameters
     ----------
     mooring_dict : Mapping
         The loaded mooring YAML.
     given : iterable of int, or Mapping, optional
-        The rule the caller (or ``--mask-flags``) gave.
+        The mask flags the caller (or ``--mask-flags``) gave.
     mooring : Mapping, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
 
     Returns
     -------
     dict of str to tuple of int
-        The resolved rule.
+        The resolved mask flags.
 
     Raises
     ------
     ValueError
-        When the chosen value is not a valid rule.
+        When the chosen value is not valid mask flags.
     """
     mooring_dict = _deprecated.resolve_keyword(
-        "oceanarray.mask_rules.stack_rule(mooring=)",
+        "oceanarray.mask_flags.resolve_stack_mask_flags(mooring=)",
         mooring_dict,
         mooring,
         required="mooring_dict",

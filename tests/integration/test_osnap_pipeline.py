@@ -614,7 +614,7 @@ def test_people_are_cleaned_once_at_stage1_and_joined_after(tmp_path):
     stacked = oa.stack(data, cfg)
     assert "people_not_cleaned" not in stacked.attrs
     exported = attribution.to_attrs(
-        attribution.union(
+        attribution.merge_people(
             attribution.read_own(_people(ds, "test")) for ds in data.values()
         )
     )

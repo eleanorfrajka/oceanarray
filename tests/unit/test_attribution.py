@@ -19,7 +19,9 @@ _OSNAP = Path(__file__).parent.parent / "fixtures" / "raw" / "osnap"
 
 
 def _people(attrs: dict, prefix: str = "") -> dict:
-    return attribution.union([attribution.people_from_attrs(attrs, prefix=prefix)])
+    return attribution.merge_people(
+        [attribution.people_from_attrs(attrs, prefix=prefix)]
+    )
 
 
 def _clean(path: Path) -> dict:
@@ -62,7 +64,7 @@ def test_one_role_for_two_contributors_goes_to_the_first(caplog):
             prefix="originator_",
         )
     assert re.search("1 role for 2 names; given to the first name", caplog.text)
-    out = attribution.to_attrs(attribution.union([people]))
+    out = attribution.to_attrs(attribution.merge_people([people]))
     # Johannes Karstensen takes the role, which names two ("data collection and
     # processing"); Marilena Oltmanns's blank one merges into her publisher entry.
     assert out["contributor_name"] == (
@@ -121,7 +123,7 @@ def test_one_person_with_two_emails_stays_one(caplog):
         for email in ("bjonhs@rsmas.miami.edu", "bjohns@rsmas.miami.edu")
     ]
     with caplog.at_level(logging.WARNING, logger="oceanarray"):
-        people = attribution.union(groups)
+        people = attribution.merge_people(groups)
     assert re.search("replaced by the newest", caplog.text)
     assert people["principal_investigator"] == [
         {
@@ -141,7 +143,7 @@ def test_cf_2014_and_2020_name_straneo_once():
         )
         for f in ("OS_OSNAP_WHOI_CF7_202007_CM_500m.nc", "CF7_MCTD_2020_22225_50m.nc")
     ]
-    out = attribution.to_attrs(attribution.union(groups))
+    out = attribution.to_attrs(attribution.merge_people(groups))
     assert out["principal_investigator"] == "Fiamma Straneo"
     assert (
         "Professor" not in out["contributor_name"]
@@ -194,7 +196,7 @@ def test_a_shared_contact_email_keeps_both_people(caplog):
             }
         )
     assert re.search("left out", caplog.text)
-    people = attribution.union([parsed])
+    people = attribution.merge_people([parsed])
     assert [p["name"] for p in people["contributor"]] == [
         "M. Femke de Jong",
         "Nora Fried",

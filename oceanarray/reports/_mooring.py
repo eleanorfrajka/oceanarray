@@ -11,7 +11,7 @@ from typing import Any
 
 import numpy as np
 
-from oceanarray import _deprecated, logger, mask_rules, paths
+from oceanarray import _deprecated, logger, paths
 from oceanarray import mooring as _mooring
 from oceanarray.analysis.derived import knockdown as build_knockdown
 from oceanarray.exceptions import MooringError
@@ -52,6 +52,8 @@ from ._read import (
     _read_sensor_info,
     _read_sensor_record,
     _read_timing_info,
+    _report_mask_flags,
+    load_mooring,
 )
 from ._stack import generate_stack_page
 from ._vendored.page_model import Panel, Profile, Section, resolve
@@ -686,7 +688,7 @@ class MooringReport:
         if given is not None:
             mooring_dict = dict(given)
         elif mooring_path.exists():
-            mooring_dict = _mooring.load(mooring_path)
+            mooring_dict = load_mooring(mooring_path)
         else:
             raise MooringError(
                 f"{mooring_name}: mooring YAML not found: {mooring_path}"
@@ -829,8 +831,8 @@ class MooringReport:
         waterdepth = mooring_dict.get("waterdepth")
 
         instrument_list = instrument_entries(mooring_dict)
-        # The pressure ranges leave out what the figures hide: the mooring's rule.
-        rule = mask_rules.stack_rule(mooring_dict)
+        # The pressure ranges leave out what the figures hide: the mooring's mask flags.
+        rule = _report_mask_flags(mooring_dict)
 
         stack_nc = paths.product_file(
             proc_dir, mooring_name=mooring_name, product="stack"

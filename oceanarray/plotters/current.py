@@ -18,7 +18,7 @@ import numpy as np
 import xarray as xr
 from matplotlib.collections import LineCollection
 
-from oceanarray import _deprecated, mask_rules, paths
+from oceanarray import _deprecated, mask_flags, paths
 from oceanarray.config import labels
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import unit_label, warn_if_not_canonical
@@ -747,10 +747,10 @@ def draw_adcp_progressive_vector(
     trajs: list = []  # (hab, x, y)
     hab_all: list = []
     # The rule hides by every velocity flag: the seabed and ping quality too.
-    rule = mask_rules.from_attrs(ds.attrs)
+    rule = mask_flags.from_attrs(ds.attrs)
     u_all = masking.masked(ds, u_var, rule)
     v_all = masking.masked(ds, v_var, rule)
-    hide = mask_rules.flags_for(rule, u_var)
+    hide = mask_flags.flags_for(rule, u_var)
     for i in adcp_idx:
         if seabed_qc_var in ds.data_vars and np.all(
             np.isin(ds[seabed_qc_var].values[:, i], hide)
@@ -822,7 +822,7 @@ def rose_panels(
     ds : xarray.Dataset
         An instrument's stage file with ``east_velocity`` and ``north_velocity``.
     rule : dict or None, optional
-        The flag rule (``mask_rules.resolve_mask_flags``); the default when not given.
+        The flag rule (``mask_flags.resolve_mask_flags``); the default when not given.
 
     Returns
     -------
@@ -832,7 +832,7 @@ def rose_panels(
     """
     from oceanarray.originator_flags import MAPPED_SUFFIX
 
-    rule = rule if rule is not None else mask_rules.resolve_mask_flags(None)
+    rule = rule if rule is not None else mask_flags.resolve_mask_flags(None)
     east = np.asarray(ds["east_velocity"].values, dtype=float)
     north = np.asarray(ds["north_velocity"].values, dtype=float)
     here = np.isfinite(east) & np.isfinite(north)
@@ -894,7 +894,7 @@ def draw_instrument_rose(
         good rose is drawn; the serial when not given. With flagged roses each
         is titled by its values instead (``"Suspect (originator): 246 values"``).
     rule : dict or None, optional
-        The flag rule (``mask_rules.resolve_mask_flags``); the default rule when
+        The flag rule (``mask_flags.resolve_mask_flags``); the default rule when
         not given.
 
     Returns
@@ -1174,7 +1174,7 @@ def draw_adcp_velocity(  # noqa: C901
     width_in : float, optional
         Figure width (inches), the report slot; default the full content width.
     rule : dict or None, optional
-        The flag rule (``mask_rules.resolve_mask_flags``); the default when not given.
+        The flag rule (``mask_flags.resolve_mask_flags``); the default when not given.
 
     Returns
     -------
@@ -1209,10 +1209,10 @@ def draw_adcp_velocity(  # noqa: C901
         # originator's and the ADCP flags (masking.flagged); speed and direction
         # where east or north is hidden; any other (time, N_BINS) array by
         # seabed_qc. Applied before the panels and their percentile scales.
-        rule = rule or mask_rules.from_attrs(ds.attrs)
+        rule = rule or mask_flags.from_attrs(ds.attrs)
         hidden = {
             v: masking.flagged(ds, v, rule)
-            for v in (*sorted(mask_rules.VELOCITY_GROUP), "error_velocity")
+            for v in (*sorted(mask_flags.VELOCITY_GROUP), "error_velocity")
             if v in ds.data_vars
         }
         if "east_velocity" in hidden and "north_velocity" in hidden:
@@ -1220,7 +1220,7 @@ def draw_adcp_velocity(  # noqa: C901
             hidden.setdefault("current_speed", either)
             hidden.setdefault("current_direction", either)
         seabed = (
-            np.isin(ds["seabed_qc"].values, mask_rules.flags_for(rule, "east_velocity"))
+            np.isin(ds["seabed_qc"].values, mask_flags.flags_for(rule, "east_velocity"))
             if "seabed_qc" in ds.data_vars
             else None
         )

@@ -237,7 +237,7 @@ layers = [
   "oceanarray.analysis",
   "oceanarray.pipeline",
   "oceanarray.readers : oceanarray.writers",
-  "oceanarray.mooring : oceanarray.provenance : oceanarray.logger : oceanarray.paths : oceanarray.physics : oceanarray.history : oceanarray.inspect : oceanarray.mask_rules : oceanarray.originator_flags",
+  "oceanarray.mooring : oceanarray.provenance : oceanarray.logger : oceanarray.paths : oceanarray.physics : oceanarray.history : oceanarray.inspect : oceanarray.mask_flags : oceanarray.originator_flags",
   "oceanarray.config : oceanarray._deprecated",
   "oceanarray.exceptions",
 ]

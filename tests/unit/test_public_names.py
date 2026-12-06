@@ -11,14 +11,27 @@ from pathlib import Path
 
 import pytest
 import xarray as xr
+import yaml
 
 import oceanarray as oa
-from oceanarray import _deprecated
+from oceanarray import _deprecated, mask_flags
+from oceanarray.pipeline import masking
 from oceanarray.pipeline.qc.adcp import apply_adcp_seabed_qc
 
 FIXTURES = Path(__file__).resolve().parents[1] / "fixtures"
 DSG2 = FIXTURES / "adcp" / "dsG2_adcp_stage3_knockdown.nc"
 DUNE2 = FIXTURES / "proc" / "dune2_1_2026"
+EGM2_YAML = FIXTURES / "proc" / "egM2_concat" / "egM2_2018" / "egM2_2018.mooring.yaml"
+
+#: The 0.6.2 ``pipeline.masking`` names that are a plain alias of a ``mask_flags`` name.
+_MASK_ALIASES = {
+    "Rule": "MaskFlags",
+    "STACK_ATTR": "STACK_ATTR",
+    "FLAGGED_VARIABLES": "FLAGGED_VARIABLES",
+    "FLAG_SOURCES": "FLAG_SOURCES",
+    "resolve_mask_flags": "resolve_mask_flags",
+    "to_json": "to_json",
+}
 
 #: Released names now private: old dotted name -> the private name it gives.
 _PRIVATE = sorted(
@@ -56,7 +69,7 @@ def test_the_attribution_module_warns_and_gives_the_private_helpers():
     from oceanarray.pipeline import _attribution, attribution
 
     with pytest.warns(DeprecationWarning, match="pipeline.attribution is deprecated"):
-        assert attribution.union is _attribution.union
+        assert attribution.union is _attribution.merge_people
 
 
 def test_old_validate_names_warn_and_point_to_check():
@@ -131,3 +144,35 @@ def test_from_import_of_an_old_cli_command_warns_once():
         from oceanarray.cli import cmd_run  # noqa: F401
     assert len([x for x in w if issubclass(x.category, DeprecationWarning)]) == 1
     assert w[0].filename == __file__
+
+
+@pytest.mark.parametrize(("old", "new"), sorted(_MASK_ALIASES.items()))
+def test_a_masking_alias_warns_and_is_the_mask_flags_name(old, new):
+    """The 0.6.2 ``pipeline.masking`` name warns, naming 0.8.0, and is the ``mask_flags`` object."""
+    key = f"oceanarray.pipeline.masking.{old}"
+    with pytest.warns(DeprecationWarning, match=re.escape(_deprecated.message(key))):
+        obj = getattr(masking, old)
+    assert obj is getattr(mask_flags, new)
+
+
+def test_the_masking_functions_warn_and_match_the_new_ones():
+    """stack_rule/combine/union/rule_words warn and return what the new names do on a real YAML."""
+    mooring = yaml.safe_load(EGM2_YAML.read_text())
+    for old in ("stack_rule", "combine", "union", "rule_words"):
+        key = f"oceanarray.pipeline.masking.{old}"
+        with pytest.warns(
+            DeprecationWarning, match=re.escape(_deprecated.message(key))
+        ):
+            getattr(masking, old)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", DeprecationWarning)
+        stack = masking.stack_rule(mooring)
+        grid = {"default": (4,)}
+        assert stack == mask_flags.resolve_stack_mask_flags(mooring)
+        assert masking.combine(stack, grid) == mask_flags.resolve_grid_mask_flags(
+            stack, grid
+        )
+        assert masking.union(stack, {"default": (9,)}) == mask_flags.add_mask_flags(
+            stack, {"default": (9,)}
+        )
+        assert masking.rule_words(stack) == mask_flags.mask_flags_text(stack)

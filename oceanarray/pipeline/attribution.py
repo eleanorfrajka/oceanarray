@@ -39,8 +39,14 @@ _RELEASED = (
     "TITLES",
 )
 
+#: Released names whose private helper has a new name.
+_NOW_CALLED = {"union": "merge_people"}
+
 __getattr__ = _deprecated.moved_names(
     __name__,
-    {name: (lambda name=name: getattr(_attribution, name)) for name in _RELEASED},
+    {
+        name: (lambda name=name: getattr(_attribution, _NOW_CALLED.get(name, name)))
+        for name in _RELEASED
+    },
     key=__name__,
 )

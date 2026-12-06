@@ -9,8 +9,11 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
+import yaml
 
-from oceanarray import paths
+from oceanarray import mooring, paths
+from oceanarray.exceptions import MooringError
+from oceanarray.mask_flags import MaskFlags, resolve_stack_mask_flags
 from oceanarray.pipeline import masking
 from oceanarray.pipeline.dataset import time_step_seconds
 
@@ -279,6 +282,35 @@ _PRIMARY_VARS = [
 ]
 
 
+def load_mooring(mooring_path: Path) -> dict[str, Any]:
+    """Return a mooring YAML for a report, using it unvalidated when it has errors.
+
+    A report should still render for a mooring whose YAML fails validation (e.g. a
+    bad ``stack: mask_flags``); the pages name the problem instead of stopping.
+    """
+    path = Path(mooring_path)
+    if not path.exists():
+        log.warning("mooring YAML not found: %s", path)
+        return {}
+    try:
+        return mooring.load(path)
+    except MooringError as exc:
+        log.warning("%s has validation errors (%s); shown unvalidated.", path, exc)
+        with path.open() as fh:
+            return yaml.safe_load(fh) or {}
+
+
+def _report_mask_flags(mooring_dict: dict[str, Any]) -> MaskFlags | None:
+    """Return the mooring's stack mask flags, or None (each file's own) when they are invalid."""
+    try:
+        return resolve_stack_mask_flags(mooring_dict)
+    except ValueError as exc:
+        log.warning(
+            f"{mooring_dict.get('name', 'mooring')}: {exc}; pages use each file's own"
+        )
+        return None
+
+
 def _read_instrument_info(
     proc_dir: Path,
     instrument_type: str,
@@ -289,8 +321,8 @@ def _read_instrument_info(
 ) -> dict[str, Any]:
     """Read record statistics from the best available processed NetCDF file.
 
-    The pressure range leaves out what *rule* hides: the mooring's
-    ``mask_rules.stack_rule``, like the figures; None for the rule the file records,
+    The pressure range leaves out what *rule* hides: the mooring's mask flags
+    (:func:`_report_mask_flags`), like the figures; None for those the file records,
     else the default.
     """
     base = proc_dir / instrument_type / f"{mooring}_{serial}"

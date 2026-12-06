@@ -19,7 +19,7 @@ PKG = Path(__file__).resolve().parents[2] / "oceanarray"
 #   mooring/check_yaml.py — the checker and the lenient reader beside it
 #   mooring/settings.py   — reads back the settings a product recorded, not a mooring config
 #   logger.py             — loads config/logging.yaml, not a mooring config
-#   reports/_array.py     — array-level config (no array loader planned; stays)
+#   reports/_read.py      — the report loader's fallback: a mooring shown unvalidated
 #   reports/_recovery_table.py — recovery-table config
 #   pipeline/export.py    — array-level config (site_code, project), not a mooring config
 #   originator_flags.py   — the packaged flag-meaning table, not a mooring config
@@ -31,7 +31,7 @@ ALLOWED = {
     "mooring/check_yaml.py",
     "mooring/settings.py",
     "logger.py",
-    "reports/_array.py",
+    "reports/_read.py",
     "reports/_recovery_table.py",
     "pipeline/export.py",
     "originator_flags.py",

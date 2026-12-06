@@ -8,8 +8,13 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
-from oceanarray import _deprecated, mask_rules
+from oceanarray import _deprecated
 from oceanarray.config import parameters as params
+from oceanarray.mask_flags import (
+    add_mask_flags,
+    resolve_mask_flags,
+    resolve_stack_mask_flags,
+)
 from oceanarray.paths import PathLike, Paths, product_file, stale_file
 
 log = logging.getLogger(__name__)
@@ -134,14 +139,14 @@ def run(  # noqa: C901
     settings = _resolve_settings(
         mooring_dict, dt_seconds=dt_seconds, pmin=pmin, pmax=pmax, dp=dp
     )
-    grid_flags = resolve_grid_mask_flags(mooring_dict)
+    grid_flags = _grid_mask_flags_setting(mooring_dict)
     if mask_flags is not None and grid_flags is not None:
-        # --mask-flags sets the stack's rule; the mooring YAML's grid: mask_flags
-        # then adds to it rather than clash with it.
-
+        # --mask-flags sets the stack's mask flags; the mooring YAML's grid: mask_flags
+        # then adds to them rather than clash. The ValueError is what
+        # resolve_stack_mask_flags raises for invalid --mask-flags.
         try:
-            grid_flags = mask_rules.union(
-                mask_rules.stack_rule(mooring_dict, mask_flags), grid_flags
+            grid_flags = add_mask_flags(
+                resolve_stack_mask_flags(mooring_dict, mask_flags), grid_flags
             )
         except ValueError as exc:
             raise MooringError(
@@ -383,10 +388,10 @@ def _resolve_settings(  # noqa: C901
     return out
 
 
-def resolve_grid_mask_flags(
+def _grid_mask_flags_setting(
     mooring_dict: Mapping[str, Any],
 ) -> dict[str, tuple[int, ...]] | None:
-    """Return the mooring YAML's ``grid: mask_flags`` (added to the stack's rule), or None.
+    """Return the mooring YAML's ``grid: mask_flags`` (added to the stack's mask flags), or None.
 
     Parameters
     ----------
@@ -408,7 +413,7 @@ def resolve_grid_mask_flags(
     if value is None:
         return None
     try:
-        return mask_rules.resolve_mask_flags(value)
+        return resolve_mask_flags(value)
     except ValueError as exc:
         raise MooringError(
             f"{mooring_dict.get('name', 'mooring')}: {exc} (the mooring YAML's grid: block)"

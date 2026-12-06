@@ -1,17 +1,19 @@
 """``mask_flags``: which flagged values are hidden from the pages and the grid.
 
-A value is left out when **either** its flag or the originator's mapped flag is in the rule;
-the stack records it as ``stack_mask_flags`` and the grid may only add flags (:mod:`oceanarray.mask_rules`).
+A value is left out when **either** its flag or the originator's mapped flag is in the mask
+flags; the stack records them as ``stack_mask_flags`` and the grid may only add flags
+(:mod:`oceanarray.mask_flags`).
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 
 import numpy as np
 import xarray as xr
 
-from oceanarray.mask_rules import (
+from oceanarray import _deprecated, mask_flags
+from oceanarray.mask_flags import (
     ADCP_VELOCITY_QC,
     VELOCITY_GROUP,
     flags_for,
@@ -39,7 +41,7 @@ def flagged(
     var : str
         The data variable.
     rule : Mapping
-        From :mod:`oceanarray.mask_rules`.
+        From :mod:`oceanarray.mask_flags`.
 
     Returns
     -------
@@ -83,3 +85,50 @@ def masked(
     values = ds[var].values.astype(np.float64)
     values[flagged(ds, var, rule)] = np.nan
     return values
+
+
+def _stack_rule(
+    mooring: Mapping[str, object] | None,
+    given: Iterable[int] | Mapping[str, Iterable[int]] | None = None,
+) -> mask_flags.MaskFlags:
+    """Adapt the 0.6.2 ``stack_rule(mooring, given=)`` to :func:`~oceanarray.mask_flags.resolve_stack_mask_flags`."""
+    return mask_flags.resolve_stack_mask_flags(mooring, given)
+
+
+def _combine(
+    stack_rule: Mapping[str, tuple[int, ...]],
+    grid_rule: Mapping[str, tuple[int, ...]] | None,
+) -> mask_flags.MaskFlags:
+    """Adapt the 0.6.2 ``combine`` to :func:`~oceanarray.mask_flags.resolve_grid_mask_flags`."""
+    return mask_flags.resolve_grid_mask_flags(stack_rule, grid_rule)
+
+
+def _union(
+    stack_rule: Mapping[str, tuple[int, ...]],
+    extra: Mapping[str, tuple[int, ...]],
+) -> mask_flags.MaskFlags:
+    """Adapt the 0.6.2 ``union`` to :func:`~oceanarray.mask_flags.add_mask_flags`."""
+    return mask_flags.add_mask_flags(stack_rule, extra)
+
+
+def _rule_words(rule: Mapping[str, tuple[int, ...]], *, table: bool = False) -> str:
+    """Adapt the 0.6.2 ``rule_words(rule, table=)`` to :func:`~oceanarray.mask_flags.mask_flags_text`."""
+    return mask_flags.mask_flags_text(rule, table=table)
+
+
+#: Released 0.6.2 names that moved to :mod:`oceanarray.mask_flags`; each warns until 0.8.0.
+__getattr__ = _deprecated.moved_names(
+    __name__,
+    {
+        "Rule": lambda: mask_flags.MaskFlags,
+        "STACK_ATTR": lambda: mask_flags.STACK_ATTR,
+        "FLAGGED_VARIABLES": lambda: mask_flags.FLAGGED_VARIABLES,
+        "FLAG_SOURCES": lambda: mask_flags.FLAG_SOURCES,
+        "resolve_mask_flags": lambda: mask_flags.resolve_mask_flags,
+        "to_json": lambda: mask_flags.to_json,
+        "stack_rule": lambda: _stack_rule,
+        "combine": lambda: _combine,
+        "union": lambda: _union,
+        "rule_words": lambda: _rule_words,
+    },
+)

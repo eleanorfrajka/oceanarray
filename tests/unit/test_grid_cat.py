@@ -25,8 +25,8 @@ from oceanarray.analysis import site
 from oceanarray.cli import build_parser
 from oceanarray.cli._common import _mask_flags
 from oceanarray.exceptions import MooringError
-from oceanarray.mask_rules import resolve_mask_flags
-from oceanarray.pipeline._run import resolve_grid_mask_flags
+from oceanarray.mask_flags import resolve_mask_flags
+from oceanarray.pipeline._run import _grid_mask_flags_setting
 from oceanarray.pipeline.concat import concat, concat_moorings
 from oceanarray.pipeline.grid import grid, grid_site, site_levels
 from oceanarray.pipeline.read_mooring import read_mooring
@@ -136,17 +136,17 @@ def test_the_cli_refuses_a_key_given_twice(capsys):
 
 
 def test_the_call_then_the_yaml_then_the_default():
-    from oceanarray.mask_rules import stack_rule
+    from oceanarray.mask_flags import resolve_stack_mask_flags
 
     cfg = mooring.load(_FIX / "egM2_concat" / "egM2_2018" / "egM2_2018.mooring.yaml")
-    assert stack_rule(cfg) == {"default": (4,)}
+    assert resolve_stack_mask_flags(cfg) == {"default": (4,)}
     cfg["stack"] = {**(cfg.get("stack") or {}), "mask_flags": {"velocity": [3, 4]}}
-    assert stack_rule(cfg)["velocity"] == (3, 4)
-    assert stack_rule(cfg, [9]) == {"default": (9,)}
-    assert resolve_grid_mask_flags(cfg) is None
+    assert resolve_stack_mask_flags(cfg)["velocity"] == (3, 4)
+    assert resolve_stack_mask_flags(cfg, [9]) == {"default": (9,)}
+    assert _grid_mask_flags_setting(cfg) is None
     cfg["grid"]["mask_flags"] = {"velocty": [3]}
     with pytest.raises(MooringError, match="mooring YAML's grid: block"):
-        resolve_grid_mask_flags(cfg)
+        _grid_mask_flags_setting(cfg)
 
 
 def test_validate_checks_grid_mask_flags(mooring_yaml):

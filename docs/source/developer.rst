@@ -117,8 +117,8 @@ the code (analytic case, invariant, a ``gsw`` cross-check).
      - Writing only: ``writers.write`` (encoding, compression, dtypes). Never
        changes values.
    * - Foundation
-     - ``mask_rules.py``, ``originator_flags.py``, ``history.py``
-     - The mask rules (which flag values a rule hides; parse, combine, record),
+     - ``mask_flags.py``, ``originator_flags.py``, ``history.py``
+     - The mask flags (which flag values are hidden, per variable; parse, resolve, record),
        the originator flag-meaning table (reads the packaged
        ``config/flag_meanings.yaml``) and the ``history`` attribute. Used by the
        mooring YAML code, readers, pipeline and pages; they read no data.
@@ -167,7 +167,7 @@ for a page).
   ``reports`` → ``plotters`` → ``analysis`` → ``pipeline`` → ``readers`` and
   ``writers`` → the mooring YAML and its helpers (the ``mooring`` package,
   ``provenance``, ``logger``, ``paths``, ``physics``, ``history``, ``inspect``,
-  ``mask_rules``, ``originator_flags``) → ``config`` and ``_deprecated`` →
+  ``mask_flags``, ``originator_flags``) → ``config`` and ``_deprecated`` →
   ``exceptions``. The
   shared report layer (``reports/_vendored/``) may be used by every part and
   imports none of them.
@@ -282,7 +282,7 @@ is what gets shared.
 
    append_history(
        ds_out,
-       f"flags: values flagged {mask_rules.rule_words(flags)} left out before gridding "
+       f"flags: values flagged {mask_flags.mask_flags_text(flags)} left out before gridding "
        "(grid_mask_flags)",
    )
 

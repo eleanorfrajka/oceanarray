@@ -15,7 +15,7 @@ from typing import Any
 import numpy as np
 from markupsafe import Markup
 
-from oceanarray import logger, mask_rules, paths
+from oceanarray import logger, mask_flags, paths
 from oceanarray.analysis.derived import derived_fields
 from oceanarray.mooring import location
 from oceanarray.pipeline.concat import (
@@ -914,7 +914,7 @@ def _report_view(ds: Any) -> Any:
 
 #: The variables left out with each family's short records.
 _FAMILY_VARIABLES: dict[str, frozenset[str]] = {
-    "velocity": mask_rules.VELOCITY_GROUP,
+    "velocity": mask_flags.VELOCITY_GROUP,
     "hydrography": frozenset(
         {"temperature", "salinity", "conductivity", "pressure", "dissolved_oxygen"}
     ),
@@ -1272,7 +1272,7 @@ def generate_concat_page(
             if analog_vars
             else None
         )
-        qc_ruled = mask_rules.STACK_ATTR in ds.attrs
+        qc_ruled = mask_flags.STACK_ATTR in ds.attrs
         figs["qc_strip"] = (
             as_panel(
                 lambda: _make_flag_strip_b64(
@@ -1291,13 +1291,15 @@ def generate_concat_page(
         context = ConcatContext(
             figs=figs,
             qc_rows=qc_rows,
-            qc_rule=mask_rules.rule_words(mask_rules.from_attrs(ds.attrs), table=True)
+            qc_rule=mask_flags.mask_flags_text(
+                mask_flags.from_attrs(ds.attrs), table=True
+            )
             if qc_ruled
             else "",
             qc_tables=_qcflags.translation_tables(ds) if qc_ruled else [],
             qc_unflagged=qc_unflagged,
             qc_quiet=qc_quiet,
-            qc_sentence=_captions.stack_rule_sentence(ds, mask_rules.FLAGGED_VARIABLES),
+            qc_sentence=_captions.stack_rule_sentence(ds, mask_flags.FLAGGED_VARIABLES),
             present_vars=set(ds.data_vars),
             instr_types=types,
             n_instr=ds.sizes["N_LEVELS"],

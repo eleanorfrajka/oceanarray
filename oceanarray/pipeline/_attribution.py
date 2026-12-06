@@ -267,7 +267,7 @@ def _same(a: Mapping[str, str], b: Mapping[str, str]) -> bool:
     return bool(_name_key(a)) and _name_key(a) == _name_key(b)
 
 
-def union(  # noqa: C901
+def merge_people(  # noqa: C901
     groups: Iterable[Mapping[str, list[dict[str, str]]]],
 ) -> dict[str, list[dict[str, str]]]:
     """Join several people lists without repeats, in order of first appearance.
@@ -361,7 +361,7 @@ def to_attrs(people: Mapping[str, list[dict[str, str]]]) -> dict[str, str]:
     Parameters
     ----------
     people : dict
-        As :func:`people_from_attrs` or :func:`union` return.
+        As :func:`people_from_attrs` or :func:`merge_people` return.
 
     Returns
     -------
@@ -394,7 +394,7 @@ def clean(attrs: Mapping[str, object]) -> dict[str, str]:
     -------
     dict of str to str
     """
-    return to_attrs(union([people_from_attrs(attrs, prefix="originator_")]))
+    return to_attrs(merge_people([people_from_attrs(attrs, prefix="originator_")]))
 
 
 def read_own(attrs: Mapping[str, object]) -> dict[str, list[dict[str, str]]]:
@@ -486,7 +486,7 @@ def people_from_block(block: Mapping[str, object]) -> dict[str, str]:
     -------
     dict of str to str
     """
-    return to_attrs(union([people_from_attrs(block)]))
+    return to_attrs(merge_people([people_from_attrs(block)]))
 
 
 def source_attrs(

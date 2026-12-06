@@ -8,12 +8,21 @@ from typing import Any
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated, mask_rules, paths, provenance
+from oceanarray import _deprecated, paths, provenance
 from oceanarray import mooring as _mooring
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import UnitsError
 from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
+from oceanarray.mask_flags import (
+    FLAG_SOURCES,
+    FLAGGED_VARIABLES,
+    STACK_ATTR,
+    flags_for,
+    mask_flags_text,
+    resolve_stack_mask_flags,
+    to_json,
+)
 from oceanarray.mooring import catalog
 from oceanarray.mooring.instruments import (
     instrument_entries,
@@ -77,7 +86,7 @@ STACK_VARS = [
 
 #: The originator's flags, translated to our table at stage 3, carried for each
 #: variable an originator file can hold (``<var>_qc_originator_mapped``).
-STACK_VARS += [f"{v}{MAPPED_SUFFIX}" for v in mask_rules.FLAGGED_VARIABLES]
+STACK_VARS += [f"{v}{MAPPED_SUFFIX}" for v in FLAGGED_VARIABLES]
 
 
 def _is_flag(name: str) -> bool:
@@ -294,7 +303,7 @@ def stack(  # noqa: C901
     stage2_reason : str, optional
         Why stage-2 datasets were stacked, recorded in ``stage2_reason``.
     mask_flags : iterable of int, or Mapping of str to iterable of int, optional
-        Flags hidden from the pages and the grid (:func:`oceanarray.mask_rules.resolve_mask_flags`);
+        Flags hidden from the pages and the grid (:func:`oceanarray.mask_flags.resolve_mask_flags`);
         ``None``: the YAML's ``stack: mask_flags``, else ``MASK_FLAGS`` (4).
     mooring : dict, optional
         Deprecated name of *mooring_dict*; removed in 0.8.0.
@@ -317,7 +326,7 @@ def stack(  # noqa: C901
     mooring_name = mooring_dict["name"]
     omitted = list(omitted or [])
     try:
-        rule = mask_rules.stack_rule(mooring_dict, mask_flags)
+        rule = resolve_stack_mask_flags(mooring_dict, mask_flags)
     except ValueError as exc:
         raise MooringError(f"{mooring_name}: {exc}") from exc
 
@@ -833,7 +842,7 @@ def stack(  # noqa: C901
     # Physics derived here use only the values the rule does not hide.
     def _usable(name: str) -> np.ndarray:
         values = stacked[name].copy()
-        hide = mask_rules.flags_for(rule, name)
+        hide = flags_for(rule, name)
         for flag in (f"{name}_qc", f"{name}{MAPPED_SUFFIX}"):
             if flag in data_vars:
                 values[np.isin(data_vars[flag].values, hide)] = np.nan
@@ -1108,8 +1117,8 @@ def stack(  # noqa: C901
             "deployment_time": _stage.iso_time(deploy_time),
             "recovery_time": _stage.iso_time(recover_time),
             "dt_seconds": dt_seconds,
-            mask_rules.STACK_ATTR: mask_rules.to_json(rule),
-            "stack_mask_flag_sources": mask_rules.FLAG_SOURCES,
+            STACK_ATTR: to_json(rule),
+            "stack_mask_flag_sources": FLAG_SOURCES,
             # What built this stack, as text a mooring YAML can take back.
             "deployment_settings": _mooring.settings_yaml(
                 mooring_dict, stack={"dt_seconds": dt_seconds}
@@ -1129,9 +1138,9 @@ def stack(  # noqa: C901
     )
     append_history(
         ds_out,
-        f"flags: values flagged {mask_rules.rule_words(rule)} by oceanarray or the "
+        f"flags: values flagged {mask_flags_text(rule)} by oceanarray or the "
         "originator hidden on the stack pages and left out of the grid "
-        f"({mask_rules.STACK_ATTR})",
+        f"({STACK_ATTR})",
     )
 
     # The people stage 1 cleaned for each instrument, joined without repeats. A
@@ -1151,7 +1160,7 @@ def stack(  # noqa: C901
     )
     ds_out.attrs.update(
         attribution.to_attrs(
-            attribution.union(
+            attribution.merge_people(
                 attribution.read_own(info["ds"].attrs)
                 for info in kept_infos
                 if attribution.cleaned_at_stage1(info["ds"].attrs)
@@ -1441,8 +1450,8 @@ def stack_stale_reason(  # noqa: C901
     )
     if _stack_settings(str(attrs.get("deployment_settings", ""))) != want:
         return "the mooring YAML's settings for the stack changed"
-    if attrs.get(mask_rules.STACK_ATTR) != mask_rules.to_json(
-        mask_rules.stack_rule(mooring_dict, mask_flags)
+    if attrs.get(STACK_ATTR) != to_json(
+        resolve_stack_mask_flags(mooring_dict, mask_flags)
     ):
         return "mask_flags changed"
     # Stage 1 applies people:, source: and the sensor catalog, so a new stack from

@@ -18,12 +18,10 @@ from pathlib import Path
 from typing import Any
 
 import numpy as np
-import yaml
 from markupsafe import Markup, escape
 
-from oceanarray import logger, mask_rules
+from oceanarray import logger
 from oceanarray import mooring as _mooring
-from oceanarray.exceptions import MooringError
 from oceanarray.mooring import location
 from oceanarray.mooring.instruments import instrument_entries
 
@@ -42,7 +40,7 @@ from ._html_helpers import (
 )
 from ._navs import FUNCTION_ABBR, function_word
 from ._plots import render_b64
-from ._read import _read_instrument_info
+from ._read import _read_instrument_info, _report_mask_flags, load_mooring
 from ._vendored import design_tokens as report_tokens
 from ._vendored.leaflet import coastline_geojson, load_leaflet, safe_json
 from .design import ARRAY_MAP_LEAFLET
@@ -315,13 +313,8 @@ def _build_mooring_instruments(
     """Return one status record per instrument of a mooring, for the array tables."""
     mooring_proc = proc_dir / mooring_id
     results = []
-    # The pressure ranges leave out what the figures hide: the mooring's rule. The
-    # array page reads YAMLs unchecked, so a rule it cannot read falls back to the
-    # file's own.
-    try:
-        rule = mask_rules.stack_rule(mooring_dict)
-    except ValueError:
-        rule = None
+    # The pressure ranges leave out what the figures hide: the mooring's mask flags.
+    rule = _report_mask_flags(mooring_dict)
     for entry in instrument_entries(mooring_dict):
         if not isinstance(entry, dict):
             continue
@@ -556,21 +549,6 @@ def _array_map_payload(rows: list[dict[str, Any]]) -> tuple[str, str, str]:
     return safe_json(payload), coastline_json, bounds_json
 
 
-def _mooring_yaml(mooring_path: Path) -> dict[str, Any]:
-    """Return a mooring YAML, unvalidated when it has errors (its own page names them)."""
-    if not mooring_path.exists():
-        _log.warning("mooring YAML not found: %s", mooring_path)
-        return {}
-    try:
-        return _mooring.load(mooring_path)
-    except MooringError as exc:
-        _log.warning(
-            "%s has validation errors (%s); shown unvalidated.", mooring_path, exc
-        )
-        with mooring_path.open() as fh:
-            return yaml.safe_load(fh) or {}
-
-
 def _mooring_yaml_path(
     entry: dict[str, Any], array_dir: Path, proc_dir: Path, paths: Paths | None
 ) -> Path:
@@ -598,7 +576,7 @@ def _mooring_row(
 ) -> tuple[dict[str, Any], list[dict[str, Any]]]:
     """Return one mooring's table row and its instruments' status records."""
     mooring_id = entry.get("mooring", "")
-    mooring_dict = _mooring_yaml(_mooring_yaml_path(entry, array_dir, proc_dir, paths))
+    mooring_dict = load_mooring(_mooring_yaml_path(entry, array_dir, proc_dir, paths))
     lat, lon = _resolve_lat_lon(mooring_dict)
     deploy_dt = _parse_dt(mooring_dict.get("deployment_time"))
     recover_dt = _parse_dt(mooring_dict.get("recovery_time"))

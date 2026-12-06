@@ -101,12 +101,47 @@ to ``from oceanarray.mooring.instruments import instrument_entries``.
 ``sources_text`` are now ``catalog_key``, ``catalog_sha256`` and
 ``sensor_model_source``.
 
+The mask-flag helpers moved to ``oceanarray.mask_flags``
+--------------------------------------------------------
+
+The old ``oceanarray.pipeline.masking`` names still import, with a
+``DeprecationWarning`` naming the new one, until 0.8.0. ``rule_words`` →
+``mask_flags_text`` gains a keyword-only ``table=`` (default ``False``, the old
+text); the renamed functions otherwise keep the 0.6.2 call.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Old name
+     - New name
+   * - ``oceanarray.pipeline.masking.resolve_mask_flags``
+     - ``oceanarray.mask_flags.resolve_mask_flags``
+   * - ``oceanarray.pipeline.masking.stack_rule``
+     - ``oceanarray.mask_flags.resolve_stack_mask_flags``
+   * - ``oceanarray.pipeline.masking.combine``
+     - ``oceanarray.mask_flags.resolve_grid_mask_flags``
+   * - ``oceanarray.pipeline.masking.union``
+     - ``oceanarray.mask_flags.add_mask_flags``
+   * - ``oceanarray.pipeline.masking.rule_words``
+     - ``oceanarray.mask_flags.mask_flags_text``
+   * - ``oceanarray.pipeline.masking.to_json``
+     - ``oceanarray.mask_flags.to_json``
+   * - ``oceanarray.pipeline.masking.Rule``
+     - ``oceanarray.mask_flags.MaskFlags``
+   * - ``oceanarray.pipeline.masking.STACK_ATTR``
+     - ``oceanarray.mask_flags.STACK_ATTR``
+   * - ``oceanarray.pipeline.masking.FLAGGED_VARIABLES``
+     - ``oceanarray.mask_flags.FLAGGED_VARIABLES``
+   * - ``oceanarray.pipeline.masking.FLAG_SOURCES``
+     - ``oceanarray.mask_flags.FLAG_SOURCES``
+
 Names moved without an old path
 -------------------------------
 
-These names moved, unchanged, and no longer import from their old module; change
-the import, e.g. ``from oceanarray.pipeline.masking import stack_rule`` to
-``from oceanarray.mask_rules import stack_rule``.
+These names moved, some under a new name, and no longer import from their old
+module; change the import, e.g. ``from oceanarray.pipeline.attribution import check_people_block`` to
+``from oceanarray.mooring.blocks import check_people_block``.
 
 .. list-table::
    :header-rows: 1
@@ -114,10 +149,6 @@ the import, e.g. ``from oceanarray.pipeline.masking import stack_rule`` to
 
    * - Old path
      - New path
-   * - ``oceanarray.pipeline.masking``: ``resolve_mask_flags``, ``stack_rule``,
-       ``combine``, ``union``, ``to_json``, ``rule_words``, ``Rule``,
-       ``STACK_ATTR``, ``FLAGGED_VARIABLES``, ``FLAG_SOURCES``
-     - ``oceanarray.mask_rules``
    * - ``oceanarray.pipeline.attribution``: ``check_people_block``,
        ``check_source_block``, ``PEOPLE_BLOCK_KEYS``, ``SOURCE_BLOCK_KEYS``
      - ``oceanarray.mooring.blocks``
@@ -125,9 +156,6 @@ the import, e.g. ``from oceanarray.pipeline.masking import stack_rule`` to
      - ``oceanarray.originator_flags``: ``flag_meaning_table``, ``OURS_ONLY``
    * - ``oceanarray.provenance.changed_attr``
      - ``oceanarray.writers.dtypes.changed_attr``
-
-``rule_words`` also takes a new keyword-only ``table=`` (default ``False``, the
-old text).
 
 Labels take the unit from the data
 ----------------------------------
@@ -172,7 +200,7 @@ The two figure helpers still work, with a ``DeprecationWarning``, until 0.8.0.
    * - ``oceanarray.plotters.helpers.masked``
      - ``oceanarray.pipeline.masking.masked``
    * - ``oceanarray.plotters.helpers.ruled``
-     - ``oceanarray.mask_rules.STACK_ATTR in ds.attrs``
+     - ``oceanarray.mask_flags.STACK_ATTR in ds.attrs``
 
 ``masked(ds, var)`` now gives what ``oceanarray.pipeline.masking.masked`` gives,
 as the figures do: a file that records no ``mask_flags`` rule (an instrument file,
@@ -312,7 +340,7 @@ keyword still works, with a ``DeprecationWarning`` naming the new one, until
        ``oceanarray.stack(mooring=)``,
        ``oceanarray.pipeline.stack.stack_stale_reason(mooring=)``,
        ``oceanarray.pipeline.stack.people_source_sha256(mooring=)``,
-       ``oceanarray.mask_rules.stack_rule(mooring=)``,
+       ``oceanarray.mask_flags.resolve_stack_mask_flags(mooring=)``,
        ``oceanarray.mooring.catalog.lookup(mooring=)``,
        ``oceanarray.mooring.catalog.catalog_sha256(mooring=)``,
        ``oceanarray.mooring.instruments.instrument_entries(mooring=)``,

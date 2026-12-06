@@ -15,7 +15,7 @@ import pytest
 import xarray as xr
 
 import oceanarray as oa
-from oceanarray import _deprecated, mask_rules, mooring, paths
+from oceanarray import _deprecated, mask_flags, mooring, paths
 from oceanarray.mooring import catalog, location
 from oceanarray.mooring.instruments import instrument_entries
 from oceanarray.pipeline import concat as concat_module
@@ -87,7 +87,12 @@ _CASES = [
         (),
         False,
     ),
-    ("oceanarray.mask_rules.stack_rule(mooring=)", mask_rules.stack_rule, (), False),
+    (
+        "oceanarray.mask_flags.resolve_stack_mask_flags(mooring=)",
+        mask_flags.resolve_stack_mask_flags,
+        (),
+        False,
+    ),
     (
         "oceanarray.mooring.instruments.instrument_entries(mooring=)",
         instrument_entries,

@@ -14,7 +14,7 @@ from oceanarray import logger, paths
 from oceanarray.analysis.derived import derived_fields
 from oceanarray.paths import should_skip_regeneration
 
-from .. import mask_rules
+from .. import mask_flags
 from ..config import labels
 from ..plotters.helpers import nominal_depths
 from . import _captions, _html_helpers, _masthead, _qcflags
@@ -788,7 +788,7 @@ def generate_stack_page(
         )
 
         # The Quality flags section, from the file alone.
-        qc_ruled = mask_rules.STACK_ATTR in ds.attrs
+        qc_ruled = mask_flags.STACK_ATTR in ds.attrs
         qc_rows, qc_unflagged, qc_quiet = (
             _qcflags.count_rows(ds) if qc_ruled else ([], [], 0)
         )
@@ -799,7 +799,7 @@ def generate_stack_page(
             else None
         )
         qc_rule = (
-            mask_rules.rule_words(mask_rules.from_attrs(ds.attrs), table=True)
+            mask_flags.mask_flags_text(mask_flags.from_attrs(ds.attrs), table=True)
             if qc_ruled
             else ""
         )
@@ -850,7 +850,7 @@ def generate_stack_page(
                 qc_unflagged=qc_unflagged,
                 qc_quiet=qc_quiet,
                 qc_sentence=_captions.stack_rule_sentence(
-                    ds, list(mask_rules.FLAGGED_VARIABLES)
+                    ds, list(mask_flags.FLAGGED_VARIABLES)
                 )
                 if qc_ruled
                 else "",

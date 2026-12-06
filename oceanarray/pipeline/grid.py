@@ -8,10 +8,18 @@ from pathlib import Path
 import numpy as np
 import xarray as xr
 
-from oceanarray import _deprecated, mask_rules, paths, provenance
+from oceanarray import _deprecated, paths, provenance
 from oceanarray.config import parameters as params
 from oceanarray.exceptions import MooringError
 from oceanarray.history import append_history
+from oceanarray.mask_flags import (
+    STACK_ATTR,
+    from_attrs,
+    mask_flags_text,
+    resolve_grid_mask_flags,
+    resolve_mask_flags,
+    to_json,
+)
 from oceanarray.originator_flags import MAPPED_SUFFIX
 from oceanarray.paths import PathLike
 from oceanarray.physics import speed_direction
@@ -95,17 +103,17 @@ def grid(  # noqa: C901
     ValueError
         *mask_flags* is invalid or drops a flag the stack hides.
     """
-    if mask_rules.STACK_ATTR not in ds_stack.attrs:
+    if STACK_ATTR not in ds_stack.attrs:
         # A stack written before the rule was recorded (its values are already
         # masked with 3, 4 and 9): say which rule the grid uses.
         log.warning(
             f"  {ds_stack.attrs.get('mooring_name', 'stack')}: the stack records no "
-            f"{mask_rules.STACK_ATTR}; the grid uses the default "
+            f"{STACK_ATTR}; the grid uses the default "
             f"{list(params.MASK_FLAGS)}"
         )
-    flags = mask_rules.combine(
-        mask_rules.from_attrs(ds_stack.attrs),
-        None if mask_flags is None else mask_rules.resolve_mask_flags(mask_flags),
+    flags = resolve_grid_mask_flags(
+        from_attrs(ds_stack.attrs),
+        None if mask_flags is None else resolve_mask_flags(mask_flags),
     )
     pmin = params.GRID_PMIN_DBAR if pmin is None else pmin
     pmax = params.GRID_PMAX_DBAR if pmax is None else pmax
@@ -239,12 +247,12 @@ def grid(  # noqa: C901
             "pmin_dbar": pmin,
             "pmax_dbar": pmax,
             "dp_dbar": dp,
-            "grid_mask_flags": mask_rules.to_json(flags),
+            "grid_mask_flags": to_json(flags),
         }
     )
     append_history(
         ds_out,
-        f"flags: values flagged {mask_rules.rule_words(flags)} left out before gridding "
+        f"flags: values flagged {mask_flags_text(flags)} left out before gridding "
         "(grid_mask_flags)",
     )
     append_history(
@@ -340,15 +348,15 @@ def grid_stale_reason(
     if key is not None:
         return f"{key} changed"
     with xr.open_dataset(stack_path, engine="netcdf4") as stack:
-        stack_rule = mask_rules.from_attrs(stack.attrs)
+        stack_flags = from_attrs(stack.attrs)
     try:
-        flags = mask_rules.combine(
-            stack_rule,
-            None if mask_flags is None else mask_rules.resolve_mask_flags(mask_flags),
+        flags = resolve_grid_mask_flags(
+            stack_flags,
+            None if mask_flags is None else resolve_mask_flags(mask_flags),
         )
     except ValueError:
         return "mask_flags changed"  # the rebuild reports why it cannot grid
-    if attrs.get("grid_mask_flags") != mask_rules.to_json(flags):
+    if attrs.get("grid_mask_flags") != to_json(flags):
         return "mask_flags changed"
     return None
 
@@ -446,7 +454,7 @@ def _warn_other_settings(ds: xr.Dataset, used: Mapping[str, object]) -> None:
         for key, value in own.items():
             if key == "mask_flags":
                 try:
-                    same = mask_rules.resolve_mask_flags(value) == used[key]
+                    same = resolve_mask_flags(value) == used[key]
                 except ValueError:
                     same = False
             else:
@@ -525,9 +533,9 @@ def grid_site(
         bottom = float(pmax) if pmax is not None else hi
         if bottom <= top:
             raise ValueError(f"pmax={bottom:g} must be above pmin={top:g}")
-        flags = mask_rules.combine(
-            mask_rules.from_attrs(ds.attrs),
-            None if mask_flags is None else mask_rules.resolve_mask_flags(mask_flags),
+        flags = resolve_grid_mask_flags(
+            from_attrs(ds.attrs),
+            None if mask_flags is None else resolve_mask_flags(mask_flags),
         )
         _warn_other_settings(
             ds, {"pmin": top, "pmax": bottom, "dp": step, "mask_flags": flags}

@@ -298,11 +298,11 @@ Which flagged values the pages and the grid hide.
 .. automodule:: oceanarray.pipeline.masking
    :members:
 
-mask rules
+mask flags
 ^^^^^^^^^^
-``mask_flags`` rules: which flag values are hidden, per variable.
+Mask flags: which flag values are hidden, per variable.
 
-.. automodule:: oceanarray.mask_rules
+.. automodule:: oceanarray.mask_flags
    :members:
 
 sensor records

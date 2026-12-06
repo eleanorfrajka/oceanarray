@@ -29,7 +29,7 @@ Package layout
    │   ├── paths.py                   # file names, suffixes and folder layout
    │   ├── physics.py                 # seawater and current formulas; depth ↔ sea pressure
    │   ├── history.py                 # append_history: the history attribute's entries
-   │   ├── mask_rules.py              # mask_flags rules: parse, combine, describe, record
+   │   ├── mask_flags.py              # mask flags: parse, resolve, describe, record
    │   ├── originator_flags.py        # originator flag words → our flags (reads config/flag_meanings.yaml)
    │   ├── provenance.py              # which oceanarray wrote a file (version, commit)
    │   ├── inspect.py                 # quick dataset inspection for interactive use

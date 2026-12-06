@@ -14,7 +14,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 
-from oceanarray import _deprecated, mask_rules
+from oceanarray import _deprecated, mask_flags
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import unit_label
 from oceanarray.paths import PathLike
@@ -61,9 +61,9 @@ DEPLOYMENT_LINESTYLES: tuple[str, ...] = ("-", "--", ":", "-.")
 
 
 def ruled(ds: xr.Dataset) -> bool:
-    """Deprecated alias of ``oceanarray.mask_rules.STACK_ATTR in ds.attrs``; removed in 0.8.0."""  # noqa: D401 — the deprecated-alias wording
+    """Deprecated alias of ``oceanarray.mask_flags.STACK_ATTR in ds.attrs``; removed in 0.8.0."""  # noqa: D401 — the deprecated-alias wording
     _deprecated.warn("oceanarray.plotters.helpers.ruled")
-    return mask_rules.STACK_ATTR in ds.attrs
+    return mask_flags.STACK_ATTR in ds.attrs
 
 
 masked = _deprecated.alias("oceanarray.plotters.helpers.masked", masking.masked)

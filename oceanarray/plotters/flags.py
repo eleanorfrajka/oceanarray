@@ -8,7 +8,7 @@ import numpy as np
 
 from oceanarray import _deprecated
 from oceanarray.config import parameters as params
-from oceanarray.mask_rules import FLAGGED_VARIABLES
+from oceanarray.mask_flags import FLAGGED_VARIABLES
 from oceanarray.originator_flags import MAPPED_SUFFIX
 from oceanarray.reports._vendored import design_tokens as report_tokens
 

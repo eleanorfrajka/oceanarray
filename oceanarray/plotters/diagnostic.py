@@ -1072,7 +1072,7 @@ def draw_data_histogram(  # noqa: C901
     width_in : float, optional
         Figure width (inches), the report slot; default the full content width.
     rule : dict or None, optional
-        The flag rule (``mask_rules.resolve_mask_flags``): a value is kept unless
+        The flag rule (``mask_flags.resolve_mask_flags``): a value is kept unless
         oceanarray's or the originator's flag is in it. Without one, the rule the
         file records, else the default.
 
@@ -1086,11 +1086,11 @@ def draw_data_histogram(  # noqa: C901
 
     import matplotlib.pyplot as plt
 
-    from oceanarray import mask_rules
+    from oceanarray import mask_flags
     from oceanarray.pipeline import masking
 
     with as_dataset(nc_path) as ds:
-        rule = mask_rules.from_attrs(ds.attrs) if rule is None else rule
+        rule = mask_flags.from_attrs(ds.attrs) if rule is None else rule
         panels = _instrument_panels(ds)
         _HIST_EXCLUDE = {"battery_voltage"}
         plot_panels: list = [

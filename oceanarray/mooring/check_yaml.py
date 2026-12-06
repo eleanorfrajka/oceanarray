@@ -12,7 +12,7 @@ from pathlib import Path
 import pandas as pd
 import yaml
 
-from oceanarray import _deprecated, mask_rules
+from oceanarray import _deprecated, mask_flags
 from oceanarray.exceptions import MooringError
 from oceanarray.mooring import catalog, validation
 from oceanarray.mooring.blocks import check_people_block, check_source_block
@@ -583,7 +583,7 @@ def _check_settings(data: Mapping) -> list[ValidationIssue]:  # noqa: C901
             integer = allowed[key]
             if integer is None:
                 try:
-                    mask_rules.resolve_mask_flags(setting)
+                    mask_flags.resolve_mask_flags(setting)
                 except ValueError as exc:
                     issues.append(ValidationIssue("ERROR", f"{block}: {exc}."))
                 continue
@@ -633,9 +633,9 @@ def _check_settings(data: Mapping) -> list[ValidationIssue]:  # noqa: C901
     grid_block = data.get("grid")
     if isinstance(grid_block, Mapping) and grid_block.get("mask_flags") is not None:
         try:
-            mask_rules.combine(
-                mask_rules.stack_rule(data),
-                mask_rules.resolve_mask_flags(grid_block["mask_flags"]),
+            mask_flags.resolve_grid_mask_flags(
+                mask_flags.resolve_stack_mask_flags(data),
+                mask_flags.resolve_mask_flags(grid_block["mask_flags"]),
             )
         except ValueError as exc:
             issues.append(ValidationIssue("ERROR", f"grid: {exc}."))

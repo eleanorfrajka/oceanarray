@@ -12,7 +12,6 @@ from typing import Any
 from oceanarray import paths
 from oceanarray.paths import should_skip_regeneration
 
-from .. import mask_rules
 from ..config import labels
 from ..config.unit_tables import unit_label
 from ..paths import safe_serial
@@ -48,7 +47,7 @@ from ._plots import (
     _make_ts_diagram_b64,
     _make_windows_b64s,
 )
-from ._read import _read_nc_metadata, _read_qc_thresholds
+from ._read import _read_nc_metadata, _read_qc_thresholds, _report_mask_flags
 from ._vendored.page_model import Panel, PanelGroup, Profile, Section, resolve
 
 log = logging.getLogger(__name__)
@@ -520,9 +519,9 @@ def generate_instrument_pages(  # noqa: C901
         flag_table = None
         disturbed = ""
         captions: dict[str, str] = {}
-        # The flag rule the stack and grid apply, chosen once for every figure and
+        # The mask flags the stack and grid apply, chosen once for every figure and
         # caption of the page.
-        rule = mask_rules.stack_rule(mooring_dict)
+        rule = _report_mask_flags(mooring_dict)
         ds_page = None
         if best_nc:
             try:

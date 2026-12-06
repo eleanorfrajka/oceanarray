@@ -16,7 +16,7 @@ import pytest
 import xarray as xr
 
 import oceanarray as oa
-from oceanarray import _deprecated, mask_rules, mooring
+from oceanarray import _deprecated, mask_flags, mooring
 from oceanarray.pipeline import masking
 from oceanarray.pipeline.read_mooring import read_mooring
 from oceanarray.plotters import helpers
@@ -75,7 +75,7 @@ def test_the_alias_docstring_names_the_next_removal(old):
 
 def test_ruled_is_true_for_a_stack_with_a_rule(ruled_stack):
     """A stack written now records its rule, so ruled says so."""
-    assert mask_rules.STACK_ATTR in ruled_stack.attrs
+    assert mask_flags.STACK_ATTR in ruled_stack.attrs
     with pytest.warns(DeprecationWarning):
         assert helpers.ruled(ruled_stack) is True
 
@@ -93,7 +93,7 @@ def test_masked_on_a_ruled_stack_is_the_rule_applied(ruled_stack, var):
     with pytest.warns(DeprecationWarning):
         old = helpers.masked(ruled_stack, var)
     expected = masking.masked(
-        ruled_stack, var, mask_rules.from_attrs(ruled_stack.attrs)
+        ruled_stack, var, mask_flags.from_attrs(ruled_stack.attrs)
     )
     np.testing.assert_array_equal(np.isnan(old), np.isnan(expected))
     np.testing.assert_array_equal(old, expected)

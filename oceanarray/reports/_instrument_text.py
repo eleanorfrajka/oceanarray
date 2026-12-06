@@ -16,7 +16,7 @@ from typing import Any
 
 import numpy as np
 
-from oceanarray import mask_rules, originator_flags
+from oceanarray import mask_flags, originator_flags
 from oceanarray.config import labels
 from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import unit_label
@@ -496,7 +496,7 @@ def flag_table(ds: Any) -> FlagTable:  # noqa: C901
     sets = [s for s in _TABLE_SETS if any(str(v).endswith(s[0]) for v in names)]
     variables = [
         v
-        for v in (*mask_rules.FLAGGED_VARIABLES, *sorted(names))
+        for v in (*mask_flags.FLAGGED_VARIABLES, *sorted(names))
         if v in names and any(f"{v}{s[0]}" in names for s in sets)
     ]
     variables = list(dict.fromkeys(variables))
