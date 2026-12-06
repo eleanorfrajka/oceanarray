@@ -9,7 +9,7 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ---
 
-## [0.7.0] — 2026-12-07
+## [0.7.0] — 2026-12-06
 
 ### Breaking changes
 
@@ -109,7 +109,7 @@ Each old name warns until 0.8.0.
 - The CLI draws with the `Agg` matplotlib backend unless `MPLBACKEND` is set (#198).
 - An invalid `stack: mask_flags` no longer stops the deployment and instrument pages (#196).
 - A site stack grids when its `HEADING` carries `PRES` attributes (#188).
-- Instrument page shows integer analog channels (#186).
+- Instrument page shows integer analog channels (#186, Jonathan Mette).
 - Figure labels and captions show the data's unit, not the registry's (#185).
 - `oceanarray stamp` on a missing file reports it instead of creating it (#161).
 - Page pressure ranges follow the mooring's `stack: mask_flags` (#156).
