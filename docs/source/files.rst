@@ -11,7 +11,7 @@ subfolder per mooring in each. Every file it writes is named from the mooring's
 Raw folder
 ----------
 
-Given with ``--raw-dir`` (``raw_dir=`` in Python). oceanarray only reads it.
+``raw_dir`` in the paths file, or ``--raw-dir``. oceanarray only reads it.
 
 .. code-block:: text
 
@@ -34,17 +34,31 @@ complete.
 At UHH a raw file is named ``{serial}_recovery.<ext>`` at recovery and
 ``{serial}_cal_dip_data.<ext>`` from a calibration dip.
 
+Mooring YAMLs
+-------------
+
+The mooring YAMLs sit together in ``yaml_dir``, set in the paths file
+(:ref:`paths-file`), one ``{name}.mooring.yaml`` per mooring:
+
+.. code-block:: text
+
+   yamls/
+   ├── dsG3_1_2026.mooring.yaml
+   └── dsG3_2_2026.mooring.yaml
+
+A mooring YAML still in its processed folder is found there, with a deprecation
+warning, until 0.8.0. Without a paths file the folders come from the command-line
+flags; see :doc:`configuration_files`.
+
 Processed folder
 ----------------
 
-Given with ``--proc-dir``, or found from the path of the mooring's YAML file, which
-lives in it:
+``proc_dir`` in the paths file, or ``--proc-dir``:
 
 .. code-block:: text
 
    proc/
    └── dsG3_1_2026/
-       ├── dsG3_1_2026.mooring.yaml        the mooring YAML
        ├── microcat/
        │   ├── dsG3_1_2026_26261_stage1.nc   as read
        │   ├── dsG3_1_2026_26261_stage2.nc   trimmed, clock-corrected

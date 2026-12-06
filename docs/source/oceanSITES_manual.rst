@@ -336,10 +336,10 @@ Attributes are organized by function: Discovery and identification, Geo-spatial-
      - 
      - 
    * - format_version
-     - format_version="1.5"
-     - OceanSITES format version; may be 1.1, 1.3, 1.5. (GDAC)
+     - format_version="1.4"
+     - OceanSITES format version; may be 1.1, 1.3, 1.4. (GDAC)
    * - Conventions
-     - Conventions="CF-1.6, OceanSITES-1.5, ACDD-1.2"
+     - Conventions="CF-1.6, OceanSITES-1.4, ACDD-1.2"
      - Name of the conventions followed by the dataset. (NUG)
    * - netcdf_version
      - netcdf_version="3.5"

@@ -1,7 +1,7 @@
 .. _migrating-0-7-0:
 
 =============================
-Upgrading from 0.6.1 to 0.7.0
+Upgrading from 0.6.2 to 0.7.0
 =============================
 
 Removed in 0.7.0
@@ -43,6 +43,9 @@ keyword or flag does.
   ``serial_number``; they are no longer read as ``instrument_depth`` and
   ``instrument_serial``. Reprocess them (``oceanarray run --force``), or rename the
   two variables.
+- ``oceanarray.config.parameters.QC_BAD_FLAGS``, removed without a deprecation:
+  figures hide values by the ``mask_flags`` setting, through
+  ``oceanarray.pipeline.masking.masked``.
 
 Stage files carry ``clock_offset`` only when applied
 ----------------------------------------------------

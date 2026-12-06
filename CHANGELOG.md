@@ -7,139 +7,129 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ## [Unreleased]
 
-### Added
+---
 
-- `cruise_source` in a mooring YAML says where the cruise came from; stage 1 writes it beside the cruise, as for the other `<field>_source` keys (#194).
-- `institution` in a mooring YAML is a known key; `oceanarray export` writes it as the `institution` global attribute (#194).
-- Public `oceanarray.paths.PathLike` type alias (`str | os.PathLike[str]`) for a path argument (#192).
-- `plotters.colorbars` holds the colorbar helpers (`colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks`, `unit_colorbar`); `colorbar_norm(percentiles=)` sets the data percentiles (#187).
-- Developer guide: `fig_`, `plot_` and `draw_` names for figures, panels and elements, and the argument names of panel functions (#187).
-- The API page lists `oa.concat` and the public modules several subpackages import (`pipeline.concat`, `mask_flags`, `pipeline.sensors`, `provenance`, …) (#180).
-- Developer guide: the one or two things a function works on are positional, options keyword-only; plain values over classes (#180).
-- The CLI takes a `*.paths.yaml` right after the command (`process`, `run`, `report`, `export`, `validate`): moorings by name, folders from the file, a folder flag beating the file (#179).
-- `oceanarray run PATHS --array X.array.yaml` and `--all` run each mooring of the array, or every mooring YAML in `yaml_dir` (#179).
-- `oceanarray.mooring.load_array` reads an array YAML; `report_array` finds a mooring YAML in the paths' `yaml_dir` when it is not beside the array YAML (#179).
-- `oa.report_array(array_path, paths)` builds the array index and `oa.recovery_table(mooring_path, paths)` the cruise-report recovery table; `oa.report` builds a mooring's pages only (#176).
-- `oa.Paths` and the paths file (`paths.yaml`): where a project's mooring YAMLs, raw, processed, report and export folders are, with exact folders per mooring.
-- A test imports every module with `DeprecationWarning` as an error, so package code never imports a moved module through its old path.
-- Developer guide (`developer`): principles, layers, one idiom per job, vocabulary, naming, branches and pull requests, known deviations; replaces the style guide (#154).
-- `ruff` checks function complexity (`C901`, at most 10); the functions over the limit carry `# noqa: C901` until they are split (developer guide, section 1) (#175).
-- Configuration files page (`configuration_files`): the YAML files, which value wins, finding a mooring by name or by path; a sensor catalog page (`sensor_catalog`) with an example (#154).
-
-### Changed
-
-- The mask-flag helpers in `oceanarray.mask_flags` say `mask_flags`, not "rule": `stack_rule`→`resolve_stack_mask_flags`, `combine`→`resolve_grid_mask_flags`, `union`→`add_mask_flags`, `rule_words`→`mask_flags_text`, `Rule`→`MaskFlags` (#196).
-- Public path arguments accept any `os.PathLike` (#195).
-- Velocity sections (ADCP, grid, site) use `RdBu_r`, one ± limit at the 2nd/98th percentile; every site-section colorbar (velocity, temperature, salinity, anomaly) shows end arrows only where its data pass its limits (#193).
-- Direction scales (current direction colorbars, heading axes) tick on a compass step of 10, 30, 45, 90 or 180° (`plotters.ticks.direction_ticks`); round ticks come from `plotters.ticks.nice_ticks`, which replaces `nice_colorbar_ticks` (#193).
-- One T-S figure, `plotters.ts.fig_ts_diagram`, for the instrument and stack pages; flagged values stay marked (suspect ones now on the O₂ panel) and a no-pressure file is drawn in one color (#191).
-- The three by-deployment T-S figures are one `fig_ts_by_deployment`; `show=` picks outlines, points or medians, with 1st–99th-percentile limits like the stack (#191).
-- The T-S look (`plotters.ts.ts_axes`): square panels, colorbars on the right with end triangles only where values pass the limits, σ contours solid and thin behind the data, σ₀ dark and σ₂ lighter, and the oxygen panel in `BrBG` (#189).
-- T-S figures are built from panel functions in `plotters.ts_panels`, and σθ contour labels follow the lines' angle (#187).
-- Importing oceanarray no longer sets the `oceanarray` logger to DEBUG; it lowers the level only while its own console or stage log is attached, then restores yours (#181).
-- `run`, `process`, `report` and `export` take `(mooring_path, paths)`, every folder from the `oa.Paths`, and `mooring.load`/`check` take `mooring_path`, with the CLI unchanged.
-- `check_people_block`, `check_source_block` and their key lists moved from `pipeline.attribution` to `oceanarray.mooring.blocks`; every name moved without an old path is on the 0.7.0 migration page.
-- Deprecations removed in 0.8.0 have their own table and constant (`_deprecated.RENAMED_NEXT`, `REMOVED_IN_NEXT`); no warning writes a release number out.
-- A mooring's folders come from `Paths` methods, and `stage_file`, `product_file` and `stage_output_name` take `mooring_name=` and every argument after the first by keyword.
-- Package code calls a loaded mooring YAML `mooring_dict` and its path `mooring_path` (was `cfg`, `mooring_config`, `description`, `config_path`).
-- The mooring YAML code is split by job into `mooring.load_yaml`, `check_yaml`, `write_yaml`, `yaml_keys` and `settings`; every name still imports from `oceanarray.mooring`.
-- Docstrings, messages and the docs call the `*.mooring.yaml` file "the mooring YAML", not "the description"; some error and log messages read differently.
-- All the mooring YAML code is in one package, `oceanarray.mooring`: `instruments`, `location`, `catalog` and `validation` moved into it, unchanged; it no longer imports the pipeline (#166).
-- `oceanarray.instruments`, `oceanarray.location` and `oceanarray.config.validation` warn when imported, until 0.8.0; `oceanarray.catalog` is now `oceanarray.mooring.catalog` (#166).
-- `changed_attr` (has a product attribute changed, at the precision the writer stores it) moved from `oceanarray.provenance` to `oceanarray.writers.dtypes`, beside `same_attr` (#165).
-- Plain modules no longer define `__all__` (only package `__init__.py` files do); names are imported from where they are defined, e.g. `UnitsError` from `config.unit_tables` (#165).
-- The readers no longer import the pipeline: depth/pressure conversion moved to `oceanarray.physics`, ADCP bin geometry to `readers.adcp_geometry`, `append_history` to `oceanarray.history` (#164).
-- `pressure_from_depth`, `depth_from_pressure`, `ORIGINATOR_BIN_PRESSURE_ATTRS` and `originator_bin_geometry` warn when imported from `oceanarray.pipeline.pressure`, until 0.8.0 (#164).
-- The mask-flag helpers (`resolve_mask_flags`, `stack_rule`, ...) moved from `pipeline.masking` to `oceanarray.mask_flags` and the originator flag vocabulary to `oceanarray.originator_flags` (#163).
-- Problems with the user's input raise `OceanarrayError` subclasses: the new `ReaderError` from the readers, `MooringError` for YAML content; both still subclass `ValueError` (#161).
-- Data problems found while reading or reporting are logged as WARNINGs instead of Python `UserWarning`s, so they reach the log files; report progress lines go through logging too (#160).
-- An unreadable file or header is skipped with a WARNING naming the file, no longer silently (#159).
-- A missing processing folder or mooring YAML raises `MooringError`; `MooringReport.generate` and `generate_recovery_table` returned `None` (#159).
-- The clock tools moved from `oceanarray.pipeline.clock` to `oceanarray.analysis.clock`, unchanged; the old path warns until 0.8.0 (#158).
-- Import rules are checked in CI by `lint-imports` (contracts in `pyproject.toml`), docstring examples run as doctests, and `AGENTS.md` points coding assistants to the developer guide (#156).
-- Every figure and the instrument summary hide flagged values by the `mask_flags` rule (default 4), like the grid: suspect (3) values are now drawn on instrument pages and on stacks without a recorded rule, and the Stack cat page marks them with black dots as the stack page does. Re-run the report to apply (#155).
-- Mooring check: warns when a recovery clock correction is over 120 s from the mooring median (`CLOCK_DRIFT_OUTLIER_SECONDS`), and errors on a non-numeric `clock_offset`/`clock_drift_seconds` (#157).
-- Report figures: line ends stop at the data (butt) and corners are sharp (miter), from ctdcast's shared report style; `plot_ts_profiles` loses `solid_capstyle=` (#190).
-
-### Deprecated
-
-- Functions that return a file's path end in `_path` (`stage_path`, `product_path`, …) (#NNN).
-- `plotters.timeseries.draw_grid_sigma`; use `draw_grid_potential_density` per reference (`sigma0`/`sigma2`) — it recomputes σ from T/S, not carrying over a stored σ field or σ1/σ3/σ4 (#NNN).
-- `oa.report(pages=[...])` and `oceanarray report --pages` name the pages to build (#195).
-- `report(sig_level=)` is `sigma_levels=`; `shown_depths(bins=)` is `which_bins=` (#195).
-- `data=` is `ds=` or `values=`; `lat=` is `latitude=` (#195).
-- Path keywords are `out_path=`, `out_dir=` (also `generate(outdir=)`), `path=` or `proc_dir=` (#195).
-- Abbreviated keywords are spelled out (`serials=`, `instrument_type=`, `dt_seconds=`) (#195).
-- Functions named for what they return: `resolve_hab`, `*_text`, `flag_translation`, `read_nortek_csv` (#195).
-- The T-S figure functions are renamed `draw_ts_*` to `fig_ts_*` (and `plotters.site.draw_site_ts` to `plotters.ts.fig_ts_profiles`); the old names warn until 0.8.0 (#191).
-- `plotters.ts.sigma0_contours`, `draw_sigma0_contours`, `sigma_contour_levels` and `SIGMA_LABEL_*` (now in `ts_panels`) and `config.parameters.COLORBAR_PLOW`/`PHIGH` warn until 0.8.0 (#187).
-- `colorbar_norm`, `nice_colorbar_bounds`, `nice_colorbar_ticks` and `unit_colorbar` warn when imported from `plotters.primitives`; import them from `plotters.colorbars` (#187).
-- `plotters.site.symmetric_limit` moved to `plotters.helpers`; the old path warns until 0.8.0 (#193).
-- `config.parameters.vlabel`, `vunit` and `config.unit_tables.var_unit_label` warn until 0.8.0; use `config.labels.label_text`, `variable_unit_text`, `registry_label` or `registry_unit` (#185).
-- `logger.with_stage_handlers` warns until 0.8.0; use `StageLog` as a `with` block (#181).
-- Internal names that only oceanarray uses start with `_` (old names warn until 0.8.0): `pipeline.attribution`, `cli.cmd_*` and 25 helpers and classes (#180).
-- `export`, `concat_moorings` and `grid_site` take `force=` like the other verbs; `overwrite=` warns until 0.8.0 and stays on the writers (#180).
-- Eight functions take `latitude=`/`longitude=` (as `gsw`); `lat=`/`lon=` warn until 0.8.0 (#180).
-- `oceanarray validate --strict` is `--fail-on-warnings`; `--strict` warns until 0.8.0 (#180).
-- `oceanarray.instruments.nominal_depth` is `mooring.instruments.resolve_nominal_depth` (hab first); the old name keeps `nominal_depth` first and warns until 0.8.0 (#178).
-- `apply_adcp_seabed_qc(fail_margin_m=)` and `apply_adcp_surface_qc(suspect_margin_m=)` warn until 0.8.0 and are ignored: the side-lobe zone follows from the beam angle and cell size (#177).
-- The verbs' folder keywords (`raw_dir=`, `mooring_dir=`, `out_dir=`, ...), a folder or dict for the YAML, `mooring=` and calls without `paths` warn until 0.8.0; same files as before.
-- `paths.mooring_proc_dir`, `raw_mooring_dir`, `resolve_report_dir`, `resolve_pdf_path`, `require_current_layout`'s `proc_root=`/`mooring=` and the file-name functions' old arguments warn until 0.8.0.
-- `plotters.helpers.masked` and `ruled`, removed without a warning, are back as aliases that warn until 0.8.0: use `pipeline.masking.masked` and `mask_flags.STACK_ATTR in ds.attrs`.
-- The 0.6.2 `oceanarray.pipeline.masking` names (`stack_rule`, `combine`, `union`, `rule_words`, `resolve_mask_flags`, `to_json`, `Rule`, `STACK_ATTR`, ...) warn until 0.8.0; import them from `oceanarray.mask_flags` (#196).
-- `pipeline.attribution.union` is `merge_people`; the old name warns until 0.8.0 (#196).
-- `report(kind=)` warns until 0.8.0: `kind="array"` is `report_array`, `kind="recovery"` is `recovery_table`, and a mooring's pages need no `kind=` (#176).
-- Thirty keywords renamed to say what they carry: the mooring YAML's path is `mooring_path=` (`mooring_paths=`), the array YAML's `array_path=` and its parsed form `array_dict=`, a loaded mooring YAML `mooring_dict=` (`mooring_dicts=`), anything `load` accepts `mooring=`; the old ones warn until 0.8.0. See the 0.7.0 migration page (#174).
-
-### Fixed
-
-- `check`: WARNING when `name:` is not the file name; ERROR for a `waterdepth` of 0 or less (#NNN).
-- `write(chunks=)` raises `ValueError` for a key that is not a dimension of the dataset (#NNN).
-- The stack lists a one-sample instrument in `instruments_slower_than_step` (#NNN).
-- Concat keeps an attribute that is NaN in each deployment once (#NNN).
-- Current roses warn on velocity not in m s-1; `draw_grid_n2` warns when given no latitude (#NNN).
-- The CLI draws with the `Agg` matplotlib backend unless `MPLBACKEND` is set (#NNN).
-- An invalid `stack: mask_flags` no longer stops the deployment and instrument pages (#196).
-- An OceanSITES `HEADING` that carries the attributes of `PRES` loses the pressure `standard_name` and `long_name` along with its units, so a site stack with it grids (#188).
-- Instrument report: an analog channel stored as integers appears in the analog panel; only float channels were shown, so an integer `analog_input` was silently omitted (#186).
-- Figure labels and captions show the unit the data carry, not the registry's: an imported record in cm/s or turbidity in FTU no longer reads m/s or NTU (#185).
-- `oceanarray stamp` on a missing file reports it instead of creating an empty file (#161).
-- Deployment and array pages: an instrument's pressure range leaves out what the mooring's `stack: mask_flags` hides, like its figures (it used the default rule, so a mooring hiding suspect values showed suspect pressures in its range) (#156).
-- Clock: a recovery reading of `unknown` (or empty) is a warning, not an error; the instrument's drift is not corrected and its stage-2 history says so (#157).
-- Deployment page clock table: the recovery correction shows the sign stage 2 applies (computer − instrument); it showed the opposite. Not-read instruments are listed (#157).
-- Deployment page clock table: the caption says a correction was applied only when at least one was (#157).
-- Stage-2 history records "clock corrected" only when a correction was made, and otherwise why not (readings agree, not read, or originator time) (#157).
-- Stage files carry a `clock_offset` variable only when a non-zero offset was applied; stage 1 no longer writes a zero. Rerun stage 2 to update existing files (#157).
-- Mooring YAML template: the `clock_offset` comment described the drift (#157).
-
-### Removed
-
-- `config.parameters.QC_BAD_FLAGS` (figures hide flags by the `mask_flags` rule: `pipeline.masking.masked` / `flagged`) and the unused `percent_good_qc_var` argument of `draw_adcp_progressive_vector`.
-- Unused helpers and constants: `plotters.diagnostic.draw_knockdown_pressure` (not drawn on any page), `plotters.flags.worst_flags`, `paths.product_glob`, `mooring.REQUIRED_KEYS`, `readers.rodb.RODB_EXTENSIONS` and `config.parameters` `INSTRUMENT_COLORS`, `FIGURE_SIZE_TALL`, `SIGMA_CONTOUR_LEVELS`.
-- Four names in `oceanarray.legacy.__all__` that no module defined (`process_instrument`, `process_microcat`, `convert_to_oceansites`, `load_os_config`) (#194).
-- The names renamed in 0.6.0: `oceanarray.parameters`, `validate_mooring_yaml`, `inspect.vars`/`attrs`, `plotters.timeseries.draw_grid`, `legacy.process_rodb.normalize_*` (#194).
-- The stage classes `MooringProcessor`, `Stage2Processor`, `Stage3Processor`, `MooringStacker`, `MooringGridder`: use `process` and `run` (#194).
-- `process(name, stage, proc_dir=...)` with `pipeline.Stage`, `STAGES` and `resolve_stage`; `process --stage stack|grid` and its stack/grid flags (#194).
-- The CLI spellings renamed in 0.6.0: `--serial`, `--dt`, `report -i/-s/-g/-A`, `process --report`, `stamp --stage`, `export --overwrite`, `plot`'s three, `concat --slope-angle` (#194).
-- `log_fn=` on the transforms, and `logger.enable_logging`/`disable_logging` (#194).
-- `grid(slope_angle=)` and `grid_site(slope_angle=)` (#194).
-- Reading `InstrDepth` and `serial_number` (files before 0.6.1) as `instrument_depth` and `instrument_serial` (#194).
+## [0.7.0] — 2026-12-07
 
 ### Breaking changes
 
-What to do for each: *Upgrading from 0.6.1 to 0.7.0* (`migrating_0_7_0`).
+What to do for each: *Upgrading from 0.6.2 to 0.7.0* (`migrating_0_7_0`).
 
-- An unknown top-level key in a mooring YAML is an ERROR (was a WARNING); `validate` and `mooring.load` refuse it (#194).
-- The mooring YAML's `directory:` key is an ERROR; it is no longer a raw-root override, use `raw_dir` / `--raw-dir` (#194).
-- A stage file without a `processing_stage` marker is refused (was read with a warning); mark it with `oceanarray stamp --declare N` (#194).
-- ADCP `seabed_qc` and `surface_qc`: 4 beyond the boundary and in its side-lobe zone (`D·(1 − cos θ) + cell size`), otherwise 1; no flag 3 and no fixed 20 m margins. Rerun stage 3 (#177).
-- The ADCP beam angle comes from the file or an entry's `beam_angle_deg:`, never a default: without one, no side-lobe zone; the cell size falls back to the bin spacing (#178).
-- An instrument's `depth:` (moordiag `enrich` output) is not read, and a warning when it no longer matches `-(waterdepth - hab)`; a negative `nominal_depth` is an error (#177, #178).
-- With a hab, an instrument's depth is `waterdepth - hab` even when `nominal_depth` is given (it used to win); the mooring report's table no longer reads `depth:` (#178).
-- Stage files written before this change keep their `instrument_depth` until stage 1 is rerun (#178).
-- Grid files name their levels `pmin_dbar` / `pmax_dbar` (were `p_start_dbar` / `p_end_dbar`, still read); the grid defaults are `config.parameters.GRID_*_DBAR`, not `_run.DEFAULTS` (#162).
-- All package errors derive from the new `OceanarrayError`; `StageError` is no longer a `MooringError` and moves to `oceanarray.exceptions` (#161).
-- `qc_ranges: pitch` / `roll` are no longer applied and `pitch_qc` / `roll_qc` are no longer written or stacked: tilt QC is geometric only (`tilt_qc`); the mooring check warns if they are set.
+- ADCP `seabed_qc`/`surface_qc`: 4 from the side-lobe zone on, else 1. Rerun stage 3 (#177).
+- The ADCP beam angle comes from the file or `beam_angle_deg:`, never a default (#178).
+- With a hab, depth is `waterdepth - hab`; `depth:` is not read. Rerun stage 1 (#177, #178).
+- A negative `nominal_depth` is an error (#177, #178).
+- Grid levels are `pmin_dbar`/`pmax_dbar`; defaults in `config.parameters.GRID_*_DBAR` (#162).
+- All errors derive from `OceanarrayError`; `StageError` is no longer a `MooringError` (#161).
+- Tilt QC is geometric only: `qc_ranges: pitch`/`roll` ignored, no `pitch_qc`/`roll_qc`.
+- An unknown top-level mooring-YAML key is an ERROR, was a WARNING (#194).
+- `directory:` in a mooring YAML is an ERROR; use `raw_dir` / `--raw-dir` (#194).
+- Unmarked stage files are refused; mark them with `oceanarray stamp --declare N` (#194).
+- Pre-0.6.1 `InstrDepth`/`serial_number` are no longer read (#194).
+
+### Added
+
+- `oa.Paths` and the paths file (`paths.yaml`): every project folder in one place.
+- The CLI takes a `*.paths.yaml` after the command; moorings by name, folder flags override (#179).
+- `oceanarray run PATHS --array X.array.yaml` and `--all` (#179).
+- `mooring.load_array`; `report_array` finds mooring YAMLs in `yaml_dir` (#179).
+- `oa.report_array` and `oa.recovery_table`; `oa.report` builds a mooring's pages only (#176).
+- `cruise_source` mooring YAML key, written by stage 1 (#194).
+- `institution` mooring YAML key, written by `export` as a global attribute (#194).
+- `oceanarray.paths.PathLike` type alias (#192).
+- `plotters.colorbars` holds the colorbar helpers; `colorbar_norm(percentiles=)` (#187).
+- Docs: developer guide, configuration files and sensor catalog pages (#154, #180, #187).
+
+### Changed
+
+- `run`, `process`, `report`, `export` take `(mooring_path, paths)`; the CLI is unchanged.
+- Figures hide values by the `mask_flags` rule (default 4); suspect values show. Rerun reports (#155).
+- Mask-flag helpers are in `oceanarray.mask_flags`, flag vocabulary in `originator_flags` (#163, #196).
+- Public path arguments accept any `os.PathLike` (#195).
+- Input problems raise `ReaderError` or `MooringError` (`OceanarrayError`, still `ValueError`) (#161).
+- Data problems are logged WARNINGs, not `UserWarning`s (#160).
+- An unreadable file or header is skipped with a WARNING naming it (#159).
+- A missing processing folder or mooring YAML raises `MooringError`, no longer returns `None` (#159).
+- Importing oceanarray no longer sets the `oceanarray` logger to DEBUG (#181).
+- Mooring check: warns on a clock correction 120 s off the median; errors on non-numeric ones (#157).
+- All mooring YAML code is in `oceanarray.mooring` (incl. `blocks`, `catalog`) (#166).
+- Clock tools moved to `oceanarray.analysis.clock` (#158).
+- Depth/pressure conversion moved to `physics`, ADCP bin geometry to `readers.adcp_geometry` (#164).
+- `changed_attr` moved to `writers.dtypes`; plain modules no longer define `__all__` (#165).
+- `stage_file`, `product_file`, `stage_output_name` take `mooring_name=`; later arguments keyword-only.
+- Messages and docs say "mooring YAML", not "description".
+- One T-S figure, `fig_ts_diagram`, for instrument and stack pages; suspect values stay marked (#191).
+- One `fig_ts_by_deployment(show=)` for outlines, points or medians (#191).
+- T-S figures built from `plotters.ts_panels`; σ labels follow the lines (#187).
+- T-S figures share `ts_axes`; thin solid σ contours behind the data; `BrBG` oxygen panel (#189).
+- `draw_ts_contours` takes `linewidth=`; `square_axes_grid` takes `right_in=` (#189).
+- Colorbars get end arrows only where the data pass the color limits (#189, #193).
+- Velocity sections use `RdBu_r` with one ± limit at the 2nd/98th percentile (#193).
+- Direction scales tick on compass steps; `plotters.ticks.nice_ticks` gives round ticks (#193).
+- Report lines: butt ends, miter corners; `plot_ts_profiles` loses `solid_capstyle=` (#190).
+- Developer checks: `lint-imports`, doctests, a C901 limit, no deprecated imports (#156, #175).
+
+### Deprecated
+
+Each old name warns until 0.8.0.
+
+- The verbs' folder keywords, a folder or dict for the YAML, and calls without `paths`.
+- `paths` module functions (`mooring_proc_dir`, `resolve_report_dir`, …): use `Paths` methods.
+- Thirty keywords renamed: `mooring_path=`, `array_path=`, `mooring_dict=`, `mooring=` (#174).
+- `report(kind=)`: use `report_array` or `recovery_table` (#176).
+- `export`, `concat_moorings`, `grid_site`: `overwrite=` is `force=` (#180).
+- `oceanarray validate --strict` is `--fail-on-warnings` (#180).
+- `data=` is `ds=` or `values=`; `lat=`/`lon=` are `latitude=`/`longitude=` (#180, #195).
+- Path keywords are `out_path=`, `out_dir=` (also `generate(outdir=)`), `path=` or `proc_dir=` (#195).
+- Abbreviated keywords spelled out (`serials=`, `instrument_type=`, `dt_seconds=`) (#195).
+- Functions named for what they return: `resolve_hab`, `*_text`, `flag_translation`, … (#195).
+- Functions returning a file's path end in `_path` (`stage_path`, `product_path`, …) (#197).
+- `oa.report(pages=[...])` and `oceanarray report --pages` name the pages to build (#195).
+- `report(sig_level=)` is `sigma_levels=`; `shown_depths(bins=)` is `which_bins=` (#195).
+- Internal names start with `_` (`pipeline.attribution`, `cli.cmd_*`, 25 helpers) (#180).
+- `instruments.nominal_depth` is `mooring.instruments.resolve_nominal_depth`, hab first (#178).
+- ADCP QC `fail_margin_m=`/`suspect_margin_m=` are ignored (#177).
+- `draw_ts_*` are `fig_ts_*`; `plotters.site.draw_site_ts` is `plotters.ts.fig_ts_profiles` (#191).
+- `draw_grid_sigma` is `draw_grid_potential_density` (σ0 or σ2, from T and S) (#197).
+- 0.6.2 `pipeline.masking` names: import them from `oceanarray.mask_flags` (#196).
+- `pipeline.attribution.union` is `merge_people` (#196).
+- σ-contour helpers moved to `plotters.ts_panels`; `COLORBAR_PLOW`/`PHIGH` (#187).
+- Colorbar helpers from `plotters.primitives`: import from `plotters.colorbars` (#187).
+- `plotters.site.symmetric_limit` moved to `plotters.helpers` (#193).
+- `vlabel`, `vunit`, `var_unit_label`: use `config.labels` (#185).
+- `logger.with_stage_handlers`: use `StageLog` as a `with` block (#181).
+- `plotters.helpers.masked` and `ruled` are back as aliases.
+
+### Fixed
+- `check`: WARNING when `name:` is not the file name; ERROR for a `waterdepth` of 0 or less (#198).
+- `write(chunks=)` raises `ValueError` for a key that is not a dimension of the dataset (#198).
+- The stack lists a one-sample instrument in `instruments_slower_than_step` (#198).
+- Concat keeps an attribute that is NaN in each deployment once (#198).
+- Current roses warn on velocity not in m s-1; `draw_grid_n2` warns when given no latitude (#198).
+- The CLI draws with the `Agg` matplotlib backend unless `MPLBACKEND` is set (#198).
+- An invalid `stack: mask_flags` no longer stops the deployment and instrument pages (#196).
+- A site stack grids when its `HEADING` carries `PRES` attributes (#188).
+- Instrument page shows integer analog channels (#186).
+- Figure labels and captions show the data's unit, not the registry's (#185).
+- `oceanarray stamp` on a missing file reports it instead of creating it (#161).
+- Page pressure ranges follow the mooring's `stack: mask_flags` (#156).
+- Clock: an `unknown` or empty recovery reading is a warning; that drift is not corrected (#157).
+- Clock table: correction sign as applied; not-read instruments listed; caption fixed (#157).
+- Stage-2 history says "clock corrected" only when it was, otherwise why not (#157).
+- `clock_offset` is written only when non-zero. Rerun stage 2 to update files (#157).
+- Mooring YAML template: `clock_offset` comment (#157).
+
+### Removed
+
+- `config.parameters.QC_BAD_FLAGS`: figures mask by `mask_flags` (`pipeline.masking.masked`).
+- `draw_adcp_progressive_vector(percent_good_qc_var=)`.
+- Unused: `draw_knockdown_pressure`, `worst_flags`, `product_glob`, `REQUIRED_KEYS`, `RODB_EXTENSIONS`.
+- Unused constants `INSTRUMENT_COLORS`, `FIGURE_SIZE_TALL`, `SIGMA_CONTOUR_LEVELS`.
+- Four undefined names in `oceanarray.legacy.__all__` (#194).
+- Names renamed in 0.6.0 (`oceanarray.parameters`, `validate_mooring_yaml`, …) (#194).
+- Stage classes (`MooringProcessor`, …) and `process(name, stage, ...)`: use `process`, `run` (#194).
+- `process --stage stack|grid` and the CLI spellings renamed in 0.6.0 (#194).
+- `log_fn=`, `logger.enable_logging`/`disable_logging`, `grid(slope_angle=)` (#194).
 
 ---
 
