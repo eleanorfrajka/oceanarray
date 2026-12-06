@@ -374,7 +374,7 @@ def _grid_file(
     force: bool = True,
 ) -> Path:
     """Grid *ds_stack* and write ``<name>_grid.nc``, keeping a current one unless *force*; return its path."""
-    out_path = paths.product_file(
+    out_path = paths.product_path(
         mooring_dir, mooring_name=mooring["name"], product="grid"
     )
     reason = "rebuild forced"
@@ -521,7 +521,7 @@ def grid_site(
             f"{stackcat} is not a site stack (oceanarray concat output)."
         )
     site = str(ds.attrs.get("site_name") or stackcat.name.removesuffix("_stackcat.nc"))
-    out_path = paths.product_file(stackcat.parent, mooring_name=site, product="gridcat")
+    out_path = paths.product_path(stackcat.parent, mooring_name=site, product="gridcat")
     if out_path.exists() and not force:
         raise MooringError(f"{out_path} exists; pass force=True (CLI --force).")
     step = float(dp) if dp is not None else params.GRID_DP_DBAR

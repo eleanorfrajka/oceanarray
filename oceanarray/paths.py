@@ -554,12 +554,7 @@ def stage_output_name(
 PRODUCTS: frozenset[str] = frozenset({"stack", "grid", "stackcat", "gridcat"})
 
 
-@_deprecated.keyword_only(
-    "oceanarray.paths.stage_file",
-    ("mooring_name", "instrument", "serial", "stage"),
-    name="mooring_name",
-)
-def stage_file(
+def stage_path(
     mooring_dir: PathLike,
     *,
     mooring_name: str,
@@ -593,7 +588,7 @@ def stage_file(
     return Path(mooring_dir) / instrument / file_name
 
 
-def stale_file(path: PathLike) -> Path:
+def stale_path(path: PathLike) -> Path:
     """Return where a product that no longer matches its stage files is kept.
 
     ``<name>_stack.nc`` becomes ``<name>_stack.stale.nc``; the stack and grid
@@ -613,10 +608,7 @@ def stale_file(path: PathLike) -> Path:
     return path.with_suffix(".stale" + path.suffix)
 
 
-@_deprecated.keyword_only(
-    "oceanarray.paths.product_file", ("mooring_name", "product"), name="mooring_name"
-)
-def product_file(mooring_dir: PathLike, *, mooring_name: str, product: str) -> Path:
+def product_path(mooring_dir: PathLike, *, mooring_name: str, product: str) -> Path:
     """Return a mooring product's path, ``<mooring_dir>/<mooring_name>_<product>.nc``.
 
     Parameters
@@ -642,6 +634,24 @@ def product_file(mooring_dir: PathLike, *, mooring_name: str, product: str) -> P
             f"unknown product {product!r}; expected one of {sorted(PRODUCTS)}."
         )
     return Path(mooring_dir) / f"{mooring_name}_{product}.nc"
+
+
+@_deprecated.keyword_only(
+    "oceanarray.paths.stage_file",
+    ("mooring_name", "instrument", "serial", "stage"),
+    name="mooring_name",
+)
+def _stage_file(mooring_dir: PathLike, **kwargs: Any) -> Path:
+    """Adapt the released ``stage_file`` and its 0.6.2 calls to :func:`stage_path`."""
+    return stage_path(mooring_dir, **kwargs)
+
+
+@_deprecated.keyword_only(
+    "oceanarray.paths.product_file", ("mooring_name", "product"), name="mooring_name"
+)
+def _product_file(mooring_dir: PathLike, **kwargs: Any) -> Path:
+    """Adapt the released ``product_file`` and its 0.6.2 calls to :func:`product_path`."""
+    return product_path(mooring_dir, **kwargs)
 
 
 def require_current_layout(
@@ -804,3 +814,14 @@ def should_skip_regeneration(
         return True
     out_mtime = output.stat().st_mtime
     return not any(s.exists() and s.stat().st_mtime > out_mtime for s in sources)
+
+
+#: Released names now ending ``_path``: each still imports, warning, until 0.8.0.
+__getattr__ = _deprecated.moved_names(
+    __name__,
+    {
+        "stage_file": lambda: _stage_file,
+        "product_file": lambda: _product_file,
+        "stale_file": lambda: stale_path,
+    },
+)

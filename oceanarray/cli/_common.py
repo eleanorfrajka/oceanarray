@@ -419,7 +419,7 @@ def _print_stage_plan(
     from oceanarray.mooring import check_yaml as _mooring
     from oceanarray.mooring.instruments import instrument_entries
     from oceanarray.reports._verb import (
-        _resolve_description_file,
+        _resolve_description_path,
         _resolve_name_and_dir,
     )
 
@@ -431,7 +431,7 @@ def _print_stage_plan(
         logger.status("error", str(e))
         return None
     mooring_dict = (
-        _mooring._parse(_resolve_description_file(location, _folder(location), name))
+        _mooring._parse(_resolve_description_path(location, _folder(location), name))
         or {}
     )
     only = {paths.safe_serial(s) for s in getattr(args, "serials", None) or []}
@@ -455,7 +455,7 @@ def _print_stage_plan(
             serial = paths.safe_serial(entry.get("serial", ""))
             if only and serial not in only:
                 continue
-            f = paths.stage_file(
+            f = paths.stage_path(
                 moor_dir,
                 mooring_name=name,
                 instrument=entry.get("instrument", "unknown"),

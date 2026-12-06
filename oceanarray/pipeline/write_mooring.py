@@ -68,7 +68,7 @@ def write_mooring(
                 f"{'mooring_name' if not name else 'instrument'}; both name the "
                 "output file and cannot be defaulted — stamp the dataset first."
             )
-        path = paths.stage_file(
+        path = paths.stage_path(
             moor_dir,
             mooring_name=name,
             instrument=instr_type,

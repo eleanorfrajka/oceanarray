@@ -16,19 +16,20 @@ from pathlib import Path
 
 import pytest
 
-from oceanarray import _deprecated
+from oceanarray import _deprecated, paths
 from oceanarray.paths import (
     LegacyLayoutError,
     Paths,
     mooring_proc_dir,
-    product_file,
+    product_path,
     raw_mooring_dir,
     require_current_layout,
     resolve_pdf_path,
     resolve_report_dir,
     safe_serial,
-    stage_file,
     stage_output_name,
+    stage_path,
+    stale_path,
 )
 
 _FIXTURES = Path(__file__).parents[1] / "fixtures"
@@ -108,7 +109,7 @@ def test_stage1_call_site_agrees(tmp_path):
             stages=1,
             force=True,
         )
-    expected = stage_file(
+    expected = stage_path(
         proc,
         mooring_name="dune2_1_2026",
         instrument="microcat",
@@ -171,13 +172,13 @@ def test_require_current_layout_raises_on_proc(tmp_path):
 
 
 # ---------------------------------------------------------------------------
-# stage_file / product_file
+# stage_path / product_path
 # ---------------------------------------------------------------------------
 
 
-def test_stage_file_joins_mooring_dir_instrument_and_name(tmp_path):
-    """stage_file builds <mooring_dir>/<instrument>/<name>_<serial>_stageN.nc."""
-    p = stage_file(
+def test_stage_path_joins_mooring_dir_instrument_and_name(tmp_path):
+    """stage_path builds <mooring_dir>/<instrument>/<name>_<serial>_stageN.nc."""
+    p = stage_path(
         tmp_path,
         mooring_name="dune2_1_2026",
         instrument="microcat",
@@ -187,9 +188,9 @@ def test_stage_file_joins_mooring_dir_instrument_and_name(tmp_path):
     assert p == tmp_path / "microcat" / "dune2_1_2026_2941_stage3.nc"
 
 
-def test_stage_file_cleans_the_serial_and_applies_the_tag(tmp_path):
+def test_stage_path_cleans_the_serial_and_applies_the_tag(tmp_path):
     """The serial is cleaned via safe_serial and the adcp-matlab tag is inserted."""
-    p = stage_file(
+    p = stage_path(
         tmp_path,
         mooring_name="m",
         instrument="adcp",
@@ -200,35 +201,33 @@ def test_stage_file_cleans_the_serial_and_applies_the_tag(tmp_path):
     assert p.name == "m_9920_000_stage1.nc"
 
 
-def test_product_file_names_stack_and_grid(tmp_path):
-    """product_file builds <mooring_dir>/<name>_<product>.nc for stack and grid."""
+def test_product_path_names_stack_and_grid(tmp_path):
+    """product_path builds <mooring_dir>/<name>_<product>.nc for stack and grid."""
     assert (
-        product_file(tmp_path, mooring_name="m", product="stack")
+        product_path(tmp_path, mooring_name="m", product="stack")
         == tmp_path / "m_stack.nc"
     )
     assert (
-        product_file(tmp_path, mooring_name="m", product="grid")
+        product_path(tmp_path, mooring_name="m", product="grid")
         == tmp_path / "m_grid.nc"
     )
 
 
-def test_product_file_rejects_an_unknown_product(tmp_path):
+def test_product_path_rejects_an_unknown_product(tmp_path):
     """An unknown product name raises, naming the valid set."""
     with pytest.raises(ValueError, match="unknown product"):
-        product_file(tmp_path, mooring_name="m", product="merge")
+        product_path(tmp_path, mooring_name="m", product="merge")
 
 
 def test_stage_and_product_patterns_share_one_spelling():
     """The suffix, glob and full-path helpers agree, so a suffix changes in one place."""
-    from oceanarray import paths
-
-    stage_path = paths.stage_file(
+    stage3 = stage_path(
         "/m", mooring_name="dune2_1_2026", instrument="microcat", serial="2941", stage=3
     )
-    assert stage_path.name.endswith(paths.stage_suffix(3))
-    assert stage_path.match(paths.stage_glob(3))
-    grid_path = paths.product_file("/m", mooring_name="dune2_1_2026", product="grid")
-    assert grid_path.name == "dune2_1_2026_grid.nc"
+    assert stage3.name.endswith(paths.stage_suffix(3))
+    assert stage3.match(paths.stage_glob(3))
+    grid = product_path("/m", mooring_name="dune2_1_2026", product="grid")
+    assert grid.name == "dune2_1_2026_grid.nc"
 
 
 # ---------------------------------------------------------------------------
@@ -239,6 +238,12 @@ def test_stage_and_product_patterns_share_one_spelling():
 def _warns_once(key: str):
     """Return a context catching exactly the deprecation *key*'s warning."""
     return pytest.warns(DeprecationWarning, match=re.escape(_deprecated.message(key)))
+
+
+def _old(name: str):
+    """Return the deprecated ``paths.<name>``, catching the warning its access gives."""
+    with _warns_once(f"oceanarray.paths.{name}"):
+        return getattr(paths, name)
 
 
 def _check(record, key: str) -> None:
@@ -324,33 +329,33 @@ def test_resolve_pdf_path_keeps_its_pdf_dir(tmp_path):
     assert not (tmp_path / "pdf").exists()
 
 
-#: (deprecation key, function, old positional arguments after the folder, old
+#: (deprecation key, old name, old positional arguments after the folder, old
 #: keywords, the same call in the new form's keywords)
 _NAMES = [
     (
         "oceanarray.paths.stage_file(positional arguments)",
-        stage_file,
+        "stage_file",
         (_NAME, "microcat", "2941", 3),
         {},
         {"mooring_name": _NAME, "instrument": "microcat", "serial": "2941", "stage": 3},
     ),
     (
         "oceanarray.paths.stage_file(name=)",
-        stage_file,
+        "stage_file",
         (),
         {"name": _NAME, "instrument": "aquadopp", "serial": "9920", "stage": 2},
         {"mooring_name": _NAME, "instrument": "aquadopp", "serial": "9920", "stage": 2},
     ),
     (
         "oceanarray.paths.product_file(positional arguments)",
-        product_file,
+        "product_file",
         (_NAME, "grid"),
         {},
         {"mooring_name": _NAME, "product": "grid"},
     ),
     (
         "oceanarray.paths.product_file(name=)",
-        product_file,
+        "product_file",
         (),
         {"name": _NAME, "product": "stack"},
         {"mooring_name": _NAME, "product": "stack"},
@@ -358,19 +363,59 @@ _NAMES = [
 ]
 
 
-@pytest.mark.parametrize(("key", "func", "args", "kwargs", "new"), _NAMES)
+@pytest.mark.parametrize(("key", "old", "args", "kwargs", "new"), _NAMES)
 def test_an_old_file_name_call_warns_once_and_finds_the_same_file(
-    project, key, func, args, kwargs, new
+    project, key, old, args, kwargs, new
 ):
     """An old positional or keyword call warns once and names the same fixture file."""
     folder = project / "proc" / _NAME
+    func = _old(old)
     with _warns_once(key) as record:
         given = func(folder, *args, **kwargs)
     _check(record, key)
     with warnings.catch_warnings():
         warnings.simplefilter("error", DeprecationWarning)
-        assert given == func(folder, **new)
+        assert given == getattr(paths, old.replace("_file", "_path"))(folder, **new)
     assert given.is_file()
+
+
+@pytest.mark.parametrize(
+    ("old", "new", "kwargs"),
+    [
+        (
+            "stage_file",
+            stage_path,
+            {
+                "mooring_name": _NAME,
+                "instrument": "microcat",
+                "serial": "2941",
+                "stage": 1,
+            },
+        ),
+        ("product_file", product_path, {"mooring_name": _NAME, "product": "stack"}),
+    ],
+)
+def test_an_old_path_name_warns_once_and_gives_the_new_names_path(
+    project, old, new, kwargs
+):
+    """stage_file and product_file in today's keyword form warn once and give the new name's file."""
+    folder = project / "proc" / _NAME
+    key = f"oceanarray.paths.{old}"
+    with _warns_once(key) as record:
+        given = getattr(paths, old)(folder, **kwargs)
+    _check(record, key)
+    assert given == new(folder, **kwargs)
+    assert given.is_file()
+
+
+def test_stale_file_warns_once_and_is_stale_path(project):
+    """stale_file warns once and gives the stale copy's path beside the fixture grid."""
+    grid = product_path(project / "proc" / _NAME, mooring_name=_NAME, product="grid")
+    key = "oceanarray.paths.stale_file"
+    with _warns_once(key) as record:
+        given = paths.stale_file(grid)
+    _check(record, key)
+    assert given == stale_path(grid) == grid.with_name(f"{_NAME}_grid.stale.nc")
 
 
 @pytest.mark.parametrize(
@@ -401,6 +446,7 @@ def test_old_positional_arguments_before_new_keywords_warn_once(project):
     """Old positional arguments followed by keywords are read in the old order."""
     folder = project / "proc" / _NAME
     key = "oceanarray.paths.stage_file(positional arguments)"
+    stage_file = _old("stage_file")
     with _warns_once(key) as record:
         given = stage_file(folder, _NAME, "microcat", serial="2941", stage=1)
     _check(record, key)
@@ -410,6 +456,7 @@ def test_old_positional_arguments_before_new_keywords_warn_once(project):
 def test_an_old_call_is_never_misread(project):
     """An argument given twice, or one too many, is a TypeError, not a guess."""
     folder = project / "proc" / _NAME
+    product_file = _old("product_file")
     with pytest.raises(TypeError, match="multiple"):
         product_file(folder, _NAME, mooring_name=_NAME, product="stack")
     with pytest.raises(TypeError, match="multiple"):
@@ -420,7 +467,7 @@ def test_an_old_call_is_never_misread(project):
 
 def test_the_file_name_functions_take_keywords_after_the_first():
     """The documented signatures are the new ones."""
-    for func in (stage_file, product_file, stage_output_name):
+    for func in (stage_path, product_path, stage_output_name):
         params = list(inspect.signature(func).parameters.values())
         assert params[0].kind is inspect.Parameter.POSITIONAL_OR_KEYWORD
         assert all(p.kind is inspect.Parameter.KEYWORD_ONLY for p in params[1:])

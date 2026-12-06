@@ -906,6 +906,9 @@ The rest:
      * - a checksum
        - ``<what>_sha256``
        - ``catalog_sha256``
+     * - a file's path
+       - ``<what>_path``, returning a ``Path``
+       - ``stage_path``
      * - yes or no
        - ``is_<state>``, ``has_<thing>``
        - ``is_path_component``

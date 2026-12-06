@@ -70,7 +70,7 @@ def egm2(tmp_path_factory) -> Path:
         )
         oa.write(
             _quiet(oa.stack, data, cfg),
-            paths.product_file(root / name, mooring_name=name, product="stack"),
+            paths.product_path(root / name, mooring_name=name, product="stack"),
         )
     return root
 
@@ -204,7 +204,7 @@ def test_the_turnaround_is_empty(egm2):
     stacks = []
     for n in _EGM2:
         with xr.open_dataset(
-            paths.product_file(egm2 / n, mooring_name=n, product="stack"),
+            paths.product_path(egm2 / n, mooring_name=n, product="stack"),
             engine="netcdf4",
         ) as ds:
             stacks.append(ds.load())
@@ -269,7 +269,7 @@ def test_no_grid_writes_the_site_stack_only(egm2, tmp_path):
 def test_grid_site_refuses_a_deployment_stack(egm2):
     with pytest.raises(MooringError, match="is not a site stack"):
         grid_site(
-            paths.product_file(
+            paths.product_path(
                 egm2 / "egM2_2016", mooring_name="egM2_2016", product="stack"
             )
         )

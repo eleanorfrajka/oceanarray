@@ -1028,7 +1028,7 @@ def _gridcat_matches(stack_path: Path, name: str) -> bool:
 
     from oceanarray.provenance import sha256
 
-    gridcat = paths.product_file(
+    gridcat = paths.product_path(
         stack_path.parent, mooring_name=name, product="gridcat"
     )
     if not gridcat.exists():

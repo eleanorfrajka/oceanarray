@@ -14,6 +14,7 @@ import numpy as np
 import pandas as pd
 import xarray as xr
 
+from oceanarray import _deprecated
 from oceanarray.paths import PathLike, is_path_component
 from oceanarray.pipeline.calibration.caldip import CALDIP_SUFFIX, CaldipError
 
@@ -54,7 +55,7 @@ def caldip_root(
     return root
 
 
-def caldip_file(root: PathLike, cruise: str, cast: str) -> Path | None:
+def caldip_path(root: PathLike, cruise: str, cast: str) -> Path | None:
     """Return the ``{cast}_caldip.nc`` for one dip beneath a caldip root, or ``None``.
 
     Looked for at ``<root>/<cruise>/`` first, then anywhere beneath with ``cruise`` in the path.
@@ -127,7 +128,7 @@ def caldip_ends(
         msg = "no caldip root: give caldip.root in the YAML or caldip_dir="
         raise CaldipError(msg)
     return {
-        end: caldip_file(root, block[end]["cruise"], block[end]["cast"])
+        end: caldip_path(root, block[end]["cruise"], block[end]["cast"])
         for end in DIP_ENDS
         if end in block
     }
@@ -193,3 +194,7 @@ def assign_dip_role(
     if t > end:
         return "post"
     return None
+
+
+#: Released name now ending ``_path``: it still imports, warning, until 0.8.0.
+__getattr__ = _deprecated.moved_names(__name__, {"caldip_file": lambda: caldip_path})

@@ -336,7 +336,7 @@ def _read_stage(
     allow_missing: bool,
 ) -> xr.Dataset | None:
     """Open one instrument's stage file, or refuse/skip when it is absent."""
-    stage_path = paths.stage_file(
+    stage_path = paths.stage_path(
         mooring_dir,
         mooring_name=name,
         instrument=instrument_type,

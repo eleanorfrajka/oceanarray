@@ -8,6 +8,7 @@ the correction is not yet. These tests pin the reader against caldip's real outp
 
 from __future__ import annotations
 
+import importlib
 import logging
 import re
 import shutil
@@ -17,6 +18,7 @@ import numpy as np
 import pytest
 import xarray as xr
 
+from oceanarray import _deprecated
 from oceanarray.config.parameters import KNOWN_INSTRUMENT_TYPES
 from oceanarray.pipeline import calibration as caldip
 
@@ -205,32 +207,49 @@ def _place(root: Path, *parts: str) -> Path:
     return dest
 
 
-def test_caldip_file_flat_and_caldip_layouts(tmp_path):
+def test_caldip_path_flat_and_caldip_layouts(tmp_path):
     """<root>/<cruise>/ is found first; caldip's proc_calib/<cruise>/cal_dip/ next."""
     flat = _place(tmp_path / "a", "msm142_2026")
-    assert caldip.caldip_file(tmp_path / "a", "msm142_2026", "castM4") == flat
+    assert caldip.caldip_path(tmp_path / "a", "msm142_2026", "castM4") == flat
     nested = _place(tmp_path / "b", "proc_calib", "msm142_2026", "cal_dip")
-    assert caldip.caldip_file(tmp_path / "b", "msm142_2026", "castM4") == nested
+    assert caldip.caldip_path(tmp_path / "b", "msm142_2026", "castM4") == nested
     # the cruise must be on the path: another cruise's castM4 is not this one
-    assert caldip.caldip_file(tmp_path / "b", "odb2026", "castM4") is None
+    assert caldip.caldip_path(tmp_path / "b", "odb2026", "castM4") is None
 
 
-def test_caldip_file_ambiguous_is_an_error(tmp_path):
+def test_caldip_path_ambiguous_is_an_error(tmp_path):
     """Two castM4 files under one cruise cannot be told apart."""
     _place(tmp_path, "proc_calib", "msm142_2026", "cal_dip")
     _place(tmp_path, "proc_calib", "msm142_2026", "old")
     with pytest.raises(caldip.CaldipError, match="ambiguous"):
-        caldip.caldip_file(tmp_path, "msm142_2026", "castM4")
+        caldip.caldip_path(tmp_path, "msm142_2026", "castM4")
 
 
 @pytest.mark.parametrize(
     ("cruise", "cast"),
     [("/tmp", "castM4"), ("..", "castM4"), ("msm142_2026", "../castM4"), ("a\\b", "c")],
 )
-def test_caldip_file_refuses_names_that_leave_the_root(tmp_path, cruise, cast):
+def test_caldip_path_refuses_names_that_leave_the_root(tmp_path, cruise, cast):
     """A cruise or cast that is not one folder or file name cannot reach outside the root."""
     with pytest.raises(caldip.CaldipError, match="single folder or file name"):
-        caldip.caldip_file(tmp_path, cruise, cast)
+        caldip.caldip_path(tmp_path, cruise, cast)
+
+
+@pytest.mark.parametrize(
+    "module",
+    ["oceanarray.pipeline.calibration", "oceanarray.pipeline.calibration.dips"],
+)
+def test_caldip_file_warns_once_and_finds_the_same_cast(tmp_path, module):
+    """The released caldip_file warns once, naming caldip_path, and finds the same fixture cast."""
+    flat = _place(tmp_path, "msm142_2026")
+    key = f"{module}.caldip_file"
+    match = re.escape(_deprecated.message(key))
+    with pytest.warns(DeprecationWarning, match=match) as record:
+        given = importlib.import_module(module).caldip_file(
+            tmp_path, "msm142_2026", "castM4"
+        )
+    assert len(record) == 1
+    assert given == caldip.caldip_path(tmp_path, "msm142_2026", "castM4") == flat
 
 
 def test_caldip_root_precedence(tmp_path):

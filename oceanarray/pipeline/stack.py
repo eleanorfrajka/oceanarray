@@ -1675,7 +1675,7 @@ def _stack_file(  # noqa: C901
             (n, path)
             for n in stages
             if (
-                path := paths.stage_file(
+                path := paths.stage_path(
                     mooring_dir,
                     mooring_name=name,
                     instrument=instr_type,
@@ -1693,7 +1693,7 @@ def _stack_file(  # noqa: C901
             f"{name}: no stage-3 file for {', '.join(missing)}. Run stage 3, mark "
             "the instrument 'skip: true', or use keep_going=True to stack what exists."
         )
-    out_path = paths.product_file(mooring_dir, mooring_name=name, product="stack")
+    out_path = paths.product_path(mooring_dir, mooring_name=name, product="stack")
     stage_paths = {serial: path for serial, (_n, path) in inputs.items()}
     if force:
         reason = "rebuild forced"

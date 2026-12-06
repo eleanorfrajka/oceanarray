@@ -84,7 +84,7 @@ class TestStage1:
         output_dir = temp_dir / "output"
 
         tag = find_file_tag(instrument_config["filename"])
-        filename = paths.stage_file(
+        filename = paths.stage_path(
             temp_dir,
             mooring_name="test_mooring",
             instrument="output",

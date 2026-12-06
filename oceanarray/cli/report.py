@@ -241,9 +241,9 @@ def _print_instrument_pages(
     """Print each instrument page a report run would write."""
     from oceanarray.mooring import check_yaml as _mooring
     from oceanarray.mooring.instruments import instrument_entries
-    from oceanarray.reports._verb import _resolve_description_file
+    from oceanarray.reports._verb import _resolve_description_path
 
-    mooring_path = _resolve_description_file(moor_dir, _folder(moor_dir), name)
+    mooring_path = _resolve_description_path(moor_dir, _folder(moor_dir), name)
     if not mooring_path.exists():
         return
     # A dry run is a preview — never raise on a half-filled config. Show the

@@ -8,6 +8,7 @@ from __future__ import annotations
 
 import xarray as xr
 
+from oceanarray import _deprecated
 from oceanarray.pipeline.calibration.caldip import (
     CALDIP_FLAG_FLAGGED,
     CALDIP_FLAG_OK,
@@ -27,7 +28,7 @@ from oceanarray.pipeline.calibration.dips import (
     DIP_ENDS,
     assign_dip_role,
     caldip_ends,
-    caldip_file,
+    caldip_path,
     caldip_root,
     cast_time,
 )
@@ -79,7 +80,8 @@ __all__ = [
     "assign_dip_role",
     "canonical_serial",
     "caldip_ends",
-    "caldip_file",
+    "caldip_file",  # deprecated alias of caldip_path, via __getattr__; kept for `import *` until 0.8.0
+    "caldip_path",
     "caldip_root",
     "cast_time",
     "instrument_record",
@@ -124,3 +126,7 @@ def apply_caldip(
     del ds, pre, post
     msg = "apply_caldip is not implemented; see docs/source/methods/calibration.rst"
     raise NotImplementedError(msg)
+
+
+#: Released name now ending ``_path``: it still imports, warning, until 0.8.0.
+__getattr__ = _deprecated.moved_names(__name__, {"caldip_file": lambda: caldip_path})

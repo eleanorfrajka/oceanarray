@@ -63,6 +63,8 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ### Deprecated
 
+- Functions that return a file's path end in `_path` (`stage_path`, `product_path`, …) (#NNN).
+- `plotters.timeseries.draw_grid_sigma`; use `draw_grid_potential_density` per reference (`sigma0`/`sigma2`) — it recomputes σ from T/S, not carrying over a stored σ field or σ1/σ3/σ4 (#NNN).
 - `oa.report(pages=[...])` and `oceanarray report --pages` name the pages to build (#195).
 - `report(sig_level=)` is `sigma_levels=`; `shown_depths(bins=)` is `which_bins=` (#195).
 - `data=` is `ds=` or `values=`; `lat=` is `latitude=` (#195).

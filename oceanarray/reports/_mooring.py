@@ -701,7 +701,7 @@ class MooringReport:
             if isinstance(entry, dict)
             for n in (3, 2)
             if (
-                path := paths.stage_file(
+                path := paths.stage_path(
                     proc_dir,
                     mooring_name=mooring_dict["name"],
                     instrument=entry.get("instrument", "unknown"),
@@ -712,7 +712,7 @@ class MooringReport:
         ]
         # The summary also shows which instruments are in the stack and grid.
         products = [
-            paths.product_file(proc_dir, mooring_name=mooring_name, product=p)
+            paths.product_path(proc_dir, mooring_name=mooring_name, product=p)
             for p in ("stack", "grid")
         ]
         # A mooring YAML passed in may differ from the file on disk, whose time is
@@ -777,7 +777,7 @@ class MooringReport:
                     output_path.write_text(self._render(ctx), encoding="utf-8")
 
         if grid:
-            grid_path = paths.product_file(
+            grid_path = paths.product_path(
                 proc_dir, mooring_name=mooring_name, product="grid"
             )
             if grid_path.exists():
@@ -796,7 +796,7 @@ class MooringReport:
                 )
 
         if stack:
-            stack_path = paths.product_file(
+            stack_path = paths.product_path(
                 proc_dir, mooring_name=mooring_name, product="stack"
             )
             if stack_path.exists():
@@ -834,10 +834,10 @@ class MooringReport:
         # The pressure ranges leave out what the figures hide: the mooring's mask flags.
         rule = _report_mask_flags(mooring_dict)
 
-        stack_nc = paths.product_file(
+        stack_nc = paths.product_path(
             proc_dir, mooring_name=mooring_name, product="stack"
         )
-        grid_nc = paths.product_file(
+        grid_nc = paths.product_path(
             proc_dir, mooring_name=mooring_name, product="grid"
         )
         stack_exists = stack_nc.exists()

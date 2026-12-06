@@ -61,7 +61,7 @@ def test_run_returns_the_stage_files_then_the_stack_and_grid(ran):
     mooring_path, files = ran
     moor = mooring_path.parent
     stage = [
-        paths.stage_file(
+        paths.stage_path(
             moor, mooring_name=_NAME, instrument=_INSTR[s], serial=s, stage=n
         )
         for n in (1, 2, 3)
@@ -69,8 +69,8 @@ def test_run_returns_the_stage_files_then_the_stack_and_grid(ran):
     ]
     assert files == [
         *stage,
-        paths.product_file(moor, mooring_name=_NAME, product="stack"),
-        paths.product_file(moor, mooring_name=_NAME, product="grid"),
+        paths.product_path(moor, mooring_name=_NAME, product="stack"),
+        paths.product_path(moor, mooring_name=_NAME, product="grid"),
     ]
     assert all(p.exists() for p in files)
 
@@ -142,7 +142,7 @@ def test_strict_run_stops_at_the_failed_stage(tmp_path):
         oa.run(
             mooring_path, _paths(mooring_path, raw), dt_seconds=3600, keep_going=False
         )
-    assert not paths.product_file(
+    assert not paths.product_path(
         mooring_path.parent, mooring_name=_NAME, product="stack"
     ).exists()
 
@@ -188,7 +188,7 @@ def test_strict_stack_refuses_a_missing_stage3_file(ran, tmp_path):
     mooring_path, _ = ran
     moor = tmp_path / _NAME
     shutil.copytree(mooring_path.parent, moor)
-    paths.stage_file(
+    paths.stage_path(
         moor, mooring_name=_NAME, instrument="microcat", serial="2941", stage=3
     ).unlink()
     cfg = oa.mooring.load(moor / mooring_path.name)
@@ -242,12 +242,12 @@ def test_cli_run_keep_going_stacks_what_exists(tmp_path, capsys, monkeypatch):
     ]
     assert _cli([*base, "--strict"]) == 1
     assert "stage 1 failed" in capsys.readouterr().out
-    assert not paths.product_file(
+    assert not paths.product_path(
         mooring_path.parent, mooring_name=_NAME, product="stack"
     ).exists()
     assert _cli(base) == 0
     with xr.open_dataset(
-        paths.product_file(mooring_path.parent, mooring_name=_NAME, product="stack")
+        paths.product_path(mooring_path.parent, mooring_name=_NAME, product="stack")
     ) as ds:
         assert ds["serial"].values.tolist() == ["2941"]
         assert "9920" in ds.attrs["instruments_omitted"]
@@ -323,7 +323,7 @@ def test_keep_going_leaves_out_an_instrument_that_failed_this_run(ran, tmp_path)
         keep_going=True,
     )
     assert not [f for f in files if "9920" in f.name]
-    assert files[-1] == paths.product_file(
+    assert files[-1] == paths.product_path(
         mooring_path.parent, mooring_name=_NAME, product="stack"
     )
     s3 = next(f for f in files if f.name.endswith(f"2941{paths.stage_suffix(3)}"))
@@ -336,7 +336,7 @@ def test_keep_going_leaves_out_an_instrument_that_failed_this_run(ran, tmp_path)
         assert "9920" in ds.attrs["instruments_omitted"]
         assert "failed in stage 1 this run" in ds.attrs["instruments_omitted"]
         assert "stage 1:" in ds.attrs["keep_going_failures"]
-    assert not paths.product_file(
+    assert not paths.product_path(
         mooring_path.parent, mooring_name=_NAME, product="grid"
     ).exists()
 
@@ -356,7 +356,7 @@ def test_strict_run_removes_a_grid_the_new_stack_no_longer_matches(
 
     monkeypatch.setattr(st, "stack", _omitting)
     mooring_path = _copy(ran, tmp_path)
-    grid = paths.product_file(mooring_path.parent, mooring_name=_NAME, product="grid")
+    grid = paths.product_path(mooring_path.parent, mooring_name=_NAME, product="grid")
     assert grid.exists()
     with pytest.raises(MooringError, match="written but not gridded"):
         oa.run(
@@ -366,11 +366,11 @@ def test_strict_run_removes_a_grid_the_new_stack_no_longer_matches(
             dt_seconds=1800,
             keep_going=False,
         )
-    assert paths.product_file(
+    assert paths.product_path(
         mooring_path.parent, mooring_name=_NAME, product="stack"
     ).exists()
     assert not grid.exists()
-    assert paths.stale_file(grid).exists()
+    assert paths.stale_path(grid).exists()
 
 
 def test_a_stale_product_keeps_one_copy(tmp_path, caplog):
@@ -383,7 +383,7 @@ def test_a_stale_product_keeps_one_copy(tmp_path, caplog):
             grid.write_text(text)
             _set_aside_stale([grid], "a test")
     assert sorted(p.name for p in tmp_path.iterdir()) == [f"{_NAME}_grid.stale.nc"]
-    assert paths.stale_file(grid).read_text() == "second"
+    assert paths.stale_path(grid).read_text() == "second"
     assert f"to {_NAME}_grid.stale.nc" in caplog.text
     assert not list(tmp_path.glob("*_grid.nc"))
 
@@ -485,8 +485,8 @@ def test_any_error_after_the_stage_files_change_sets_the_products_aside(
         raise OSError("disk full")
 
     mooring_path = _copy(ran, tmp_path)
-    grid = paths.product_file(mooring_path.parent, mooring_name=_NAME, product="grid")
-    stack_nc = paths.product_file(
+    grid = paths.product_path(mooring_path.parent, mooring_name=_NAME, product="grid")
+    stack_nc = paths.product_path(
         mooring_path.parent, mooring_name=_NAME, product="stack"
     )
     monkeypatch.setattr(st, "stack", _broken)
@@ -495,7 +495,7 @@ def test_any_error_after_the_stage_files_change_sets_the_products_aside(
             mooring_path, _paths(mooring_path), stages=3, force=True, dt_seconds=3600
         )
     assert not stack_nc.exists() and not grid.exists()
-    assert paths.stale_file(stack_nc).exists() and paths.stale_file(grid).exists()
+    assert paths.stale_path(stack_nc).exists() and paths.stale_path(grid).exists()
 
 
 def test_run_stages_all_is_every_stage():
@@ -533,10 +533,10 @@ def test_a_wrong_stage_file_raises_stage_error_not_a_wrapped_failure(tmp_path):
     oa.process(
         mooring_path, _paths(mooring_path, _RAW), stages=(1, 2), keep_going=False
     )
-    stage1 = paths.stage_file(
+    stage1 = paths.stage_path(
         moor, mooring_name=_NAME, instrument="microcat", serial="2941", stage=1
     )
-    stage2 = paths.stage_file(
+    stage2 = paths.stage_path(
         moor, mooring_name=_NAME, instrument="microcat", serial="2941", stage=2
     )
     shutil.copy(stage1, stage2)

@@ -15,7 +15,7 @@ from oceanarray.mask_flags import (
     resolve_mask_flags,
     resolve_stack_mask_flags,
 )
-from oceanarray.paths import PathLike, Paths, product_file, stale_file
+from oceanarray.paths import PathLike, Paths, product_path, stale_path
 
 log = logging.getLogger(__name__)
 
@@ -154,7 +154,7 @@ def run(  # noqa: C901
             ) from exc
     name = mooring_dict["name"]
     products = [
-        product_file(moor_dir, mooring_name=name, product=p) for p in ("stack", "grid")
+        product_path(moor_dir, mooring_name=name, product=p) for p in ("stack", "grid")
     ]
     outcome = _Outcome()
     # Collect the run's warnings on the package logger; the summary is logged and
@@ -331,7 +331,7 @@ def _set_aside_stale(paths_: list[Path], why: str) -> None:
     """Rename product files that no longer match the stage files to ``*.stale.nc``."""
     for path in paths_:
         if path.exists():
-            stale = stale_file(path)
+            stale = stale_path(path)
             # One stale copy per product: a later rename replaces it.
             path.replace(stale)
             log.warning(

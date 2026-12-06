@@ -28,7 +28,7 @@ _INSTR = {"2941": "microcat", "9920": "aquadopp"}
 
 def _rel(serial: str, stage: int) -> Path:
     """Return an instrument's stage file relative to the mooring directory."""
-    return paths.stage_file(
+    return paths.stage_path(
         Path(),
         mooring_name=_NAME,
         instrument=_INSTR[serial],

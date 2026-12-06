@@ -441,10 +441,10 @@ def generate_instrument_pages(  # noqa: C901
     """
     mooring_report_link = f"../{mooring_name}_report.html"
     generated = datetime.now(UTC).strftime("%Y-%m-%d %H:%M UTC")
-    stack_exists = paths.product_file(
+    stack_exists = paths.product_path(
         proc_dir, mooring_name=mooring_name, product="stack"
     ).exists()
-    grid_exists = paths.product_file(
+    grid_exists = paths.product_path(
         proc_dir, mooring_name=mooring_name, product="grid"
     ).exists()
     cruise = cruise_label(mooring_dict)

@@ -62,7 +62,7 @@ def cmd_animate(args: argparse.Namespace) -> int:  # noqa: C901
             p
             for n in (3, 2)
             if (
-                p := paths.stage_file(
+                p := paths.stage_path(
                     proc_dir,
                     mooring_name=mooring_dict["name"],
                     instrument=instr,

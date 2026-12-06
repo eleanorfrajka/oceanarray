@@ -621,7 +621,7 @@ def _stage3_files(
 
     def _stage2_path(serial: str) -> Path:
         """Return *serial*'s stage-2 file."""
-        return paths.stage_file(
+        return paths.stage_path(
             mooring_dir,
             mooring_name=name,
             instrument=results[serial].attrs["instrument"],
@@ -631,7 +631,7 @@ def _stage3_files(
 
     to_write: dict[str, xr.Dataset] = {}
     for serial, ds in results.items():
-        out_path = paths.stage_file(
+        out_path = paths.stage_path(
             mooring_dir,
             mooring_name=name,
             instrument=ds.attrs["instrument"],

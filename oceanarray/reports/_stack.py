@@ -820,7 +820,7 @@ def generate_stack_page(
             if analog_vars
             else None
         )
-        grid_exists = paths.product_file(
+        grid_exists = paths.product_path(
             stack_path.parent, mooring_name=mooring_name, product="grid"
         ).exists()
 

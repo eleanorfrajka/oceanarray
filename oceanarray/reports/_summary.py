@@ -66,7 +66,7 @@ def summary(
             (n, p)
             for n in (3, 2)
             if (
-                p := paths.stage_file(
+                p := paths.stage_path(
                     moor_dir,
                     mooring_name=name,
                     instrument=instr_type,
@@ -119,7 +119,7 @@ def _format_instrument_line(
             interval = f"{dt_s:.0f} s"
         else:
             interval = "? s"
-    stage1 = paths.stage_file(
+    stage1 = paths.stage_path(
         moor_dir, mooring_name=name, instrument=instrument_type, serial=serial, stage=1
     )
     try:

@@ -312,7 +312,7 @@ def site(tmp_path_factory) -> Path:
             )
             oa.write(
                 oa.stack(data, loaded),
-                paths.product_file(root / name, mooring_name=name, product="stack"),
+                paths.product_path(root / name, mooring_name=name, product="stack"),
             )
     return root
 
@@ -327,7 +327,7 @@ def _stacks(site: Path) -> list[xr.Dataset]:
     out = []
     for n in _NAMES:
         with xr.open_dataset(
-            paths.product_file(site / n, mooring_name=n, product="stack"),
+            paths.product_path(site / n, mooring_name=n, product="stack"),
             engine="netcdf4",
         ) as ds:
             out.append(ds.load())

@@ -461,7 +461,7 @@ built them still work, with a ``DeprecationWarning``, until 0.8.0. The file-name
 functions keep their first argument (the folder, or for ``stage_output_name`` the
 mooring's name) and take the rest by keyword, the name as ``mooring_name=``;
 change ``stage_file(folder, name, "microcat", serial, 3)`` to
-``stage_file(folder, mooring_name=name, instrument="microcat", serial=serial, stage=3)``.
+``stage_path(folder, mooring_name=name, instrument="microcat", serial=serial, stage=3)``.
 The old order and the old keyword still work, with one ``DeprecationWarning``,
 until 0.8.0.
 
@@ -828,6 +828,8 @@ These names still work, with a ``DeprecationWarning``, until 0.8.0. The old
 output; the new ``resolve_hab`` returns meters (None for a hab that is not a
 number), and one ``latitude_text`` / ``longitude_text`` takes ``format=``
 (``"ddm"`` or ``"decimal"``) and ``decimals=`` where ``format_latlon`` took ``ndp=``.
+A function that returns a file's path ends ``_path``; ``stage_file`` and
+``product_file`` also keep their 0.6.2 calls.
 
 .. list-table::
    :header-rows: 1
@@ -852,6 +854,42 @@ number), and one ``latitude_text`` / ``longitude_text`` takes ``format=``
      - ``oceanarray.readers.read_nortek_csv`` (``path=`` for ``file_path=``)
    * - ``oceanarray.readers.nortek.load_nortek_csv``
      - ``oceanarray.readers.nortek.read_nortek_csv``
+   * - ``oceanarray.paths.stage_file``
+     - ``oceanarray.paths.stage_path``
+   * - ``oceanarray.paths.product_file``
+     - ``oceanarray.paths.product_path``
+   * - ``oceanarray.paths.stale_file``
+     - ``oceanarray.paths.stale_path``
+   * - ``oceanarray.pipeline.calibration.caldip_file``,
+       ``oceanarray.pipeline.calibration.dips.caldip_file``
+     - ``oceanarray.pipeline.calibration.caldip_path``,
+       ``oceanarray.pipeline.calibration.dips.caldip_path``
+
+``draw_grid_sigma``
+-------------------
+
+No report page draws it. The two are not equivalent. ``draw_grid_sigma`` read
+whatever ``sigma*`` fields a grid stored and drew a panel for each, so it could
+show ``sigma1``/``sigma3``/``sigma4`` (referenced to 1000/3000/4000 dbar) as well
+as a stored ``sigma0`` as the originator computed it. ``draw_grid_potential_density``
+instead computes σ from temperature and salinity on the grid, at one reference per
+call, and supports only ``reference="sigma0"`` and ``reference="sigma2"``; call it
+once per reference. So the replacement does not carry over a stored σ field or the
+σ1/σ3/σ4 references. oceanarray's own pipeline writes only σ0 and σ2, so no report
+output changes; this matters only for an imported grid that stored the other
+references. The helper could later be re-expanded to pass a stored σ field through
+unchanged and to compute the remaining references. ``draw_grid_sigma`` still works,
+with a ``DeprecationWarning``, until 0.8.0.
+
+.. list-table::
+   :header-rows: 1
+   :widths: 50 50
+
+   * - Old name
+     - Use instead
+   * - ``oceanarray.plotters.timeseries.draw_grid_sigma``
+     - ``oceanarray.plotters.timeseries.draw_grid_potential_density`` with
+       ``reference="sigma0"`` or ``reference="sigma2"``, one call per reference
 
 ``validate --fail-on-warnings``
 -------------------------------

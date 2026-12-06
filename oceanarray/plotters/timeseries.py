@@ -1,7 +1,7 @@
 """Tier-2 time-series and gridded-section figures for the report pages.
 
 Grid sections (pressure × time): :func:`draw_grid_hydro`,
-:func:`draw_grid_velocity_stacked`, :func:`draw_grid_sigma`, :func:`draw_grid_n2`,
+:func:`draw_grid_velocity_stacked`, :func:`draw_grid_n2`,
 :func:`draw_grid_timeseries`. Stack:
 :func:`draw_stack_timeseries`. Instrument: :func:`draw_analog_timeseries`.
 """
@@ -385,7 +385,12 @@ def draw_grid_sigma(
 
     Returns ``None`` when no sigma variables are present.
 
+    .. deprecated:: 0.7.0
+        Removed in 0.8.0. ``draw_grid_potential_density(ds, reference="sigma0")``
+        (or ``"sigma2"``) computes σ from T/S, one reference per call; unlike this
+        helper it does not pass a stored σ field through or draw σ1/σ3/σ4.
     """
+    _deprecated.warn("oceanarray.plotters.timeseries.draw_grid_sigma")
     import matplotlib.pyplot as plt
 
     sigma_vars = [

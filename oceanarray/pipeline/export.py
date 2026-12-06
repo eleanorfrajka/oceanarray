@@ -13,7 +13,7 @@ from oceanarray import _deprecated
 from oceanarray import mooring as _mooring
 from oceanarray.exceptions import MooringError
 from oceanarray.mooring.instruments import instrument_entries
-from oceanarray.paths import PathLike, Paths, product_file, safe_serial, stage_file
+from oceanarray.paths import PathLike, Paths, product_path, safe_serial, stage_path
 from oceanarray.pipeline.oceansites import (
     OceanSitesError,
     oceansites_filename,
@@ -59,7 +59,7 @@ def _export_instruments(
         if entry.get("skip"):
             continue
         serial = safe_serial(entry.get("serial"))
-        path = stage_file(
+        path = stage_path(
             folder,
             mooring_name=name,
             instrument=str(entry.get("instrument")),
@@ -89,10 +89,10 @@ def _export_grid(
 ) -> tuple[list[Path], list[str]]:
     """Export the mooring's grid, when it exists; return the file written or why not."""
     name = mooring_dict["name"]
-    grid_path = product_file(folder, mooring_name=name, product="grid")
+    grid_path = product_path(folder, mooring_name=name, product="grid")
     if not grid_path.exists():
         return [], []
-    stack_path = product_file(folder, mooring_name=name, product="stack")
+    stack_path = product_path(folder, mooring_name=name, product="stack")
     stack = xr.open_dataset(stack_path) if stack_path.exists() else None
     try:
         with xr.open_dataset(grid_path) as g:

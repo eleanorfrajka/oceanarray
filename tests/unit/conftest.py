@@ -66,7 +66,7 @@ def egm2_site(tmp_path_factory) -> Path:
         )
         oa.write(
             _quiet(oa.stack, data, cfg),
-            paths.product_file(root / name, mooring_name=name, product="stack"),
+            paths.product_path(root / name, mooring_name=name, product="stack"),
         )
     yamls = [str(root / n / f"{n}.mooring.yaml") for n in EGM2]
     args = build_parser().parse_args(

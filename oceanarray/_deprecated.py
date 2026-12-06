@@ -384,6 +384,19 @@ RENAMED: dict[str, str] = {
     "oceanarray.readers.nortek.load_nortek_csv": (
         "oceanarray.readers.nortek.read_nortek_csv (path= for file_path=)"
     ),
+    "oceanarray.paths.stage_file": "oceanarray.paths.stage_path",
+    "oceanarray.paths.product_file": "oceanarray.paths.product_path",
+    "oceanarray.paths.stale_file": "oceanarray.paths.stale_path",
+    "oceanarray.pipeline.calibration.caldip_file": (
+        "oceanarray.pipeline.calibration.caldip_path"
+    ),
+    "oceanarray.pipeline.calibration.dips.caldip_file": (
+        "oceanarray.pipeline.calibration.dips.caldip_path"
+    ),
+    "oceanarray.plotters.timeseries.draw_grid_sigma": (
+        "oceanarray.plotters.timeseries.draw_grid_potential_density "
+        "(reference='sigma0' or 'sigma2'), one call per reference"
+    ),
 }
 
 #: Old dotted name -> what to use instead, for names deprecated during 0.8.

@@ -1198,7 +1198,7 @@ def concat_moorings(
     )
     first_dir = Path(mooring_paths[0]).parent
     target_dir = Path(out_dir) if out_dir is not None else first_dir.parent / name
-    out_path = paths.product_file(target_dir, mooring_name=name, product="stackcat")
+    out_path = paths.product_path(target_dir, mooring_name=name, product="stackcat")
     # A deployment's own folder holds its mooring YAML and its stack; the site
     # stack goes elsewhere, so it can never replace a deployment's files.
     if any(target_dir.glob("*.mooring.yaml")):
@@ -1212,7 +1212,7 @@ def concat_moorings(
         stacks, sources, mooring_dicts = [], [], []
         for mooring_path in map(Path, mooring_paths):
             mooring_dict = _mooring.load(mooring_path)
-            stack_path = paths.product_file(
+            stack_path = paths.product_path(
                 mooring_path.parent, mooring_name=mooring_dict["name"], product="stack"
             )
             if not stack_path.exists():

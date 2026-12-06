@@ -282,10 +282,11 @@ def test_grid_figure_functions(grid_ds, fn_name):
 
 
 def test_grid_sigma_draws(grid_ds):
-    """The potential-density panels build without tripping the guard."""
+    """The deprecated potential-density panels warn and build without tripping the guard."""
     from oceanarray.plotters.timeseries import draw_grid_sigma
 
-    assert _plots.render_slot(draw_grid_sigma, grid_ds, optional=True) is not None
+    with pytest.warns(DeprecationWarning, match="draw_grid_potential_density"):
+        assert _plots.render_slot(draw_grid_sigma, grid_ds, optional=True) is not None
 
 
 def test_grid_n2_b64(grid_ds):

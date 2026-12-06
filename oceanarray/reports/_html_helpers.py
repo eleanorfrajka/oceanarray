@@ -407,7 +407,7 @@ def _stage_files(
     proc_dir: Path, instrument_type: str, mooring: str, serial: str
 ) -> dict[str, bool]:
     return {
-        f"stage{n}": paths.stage_file(
+        f"stage{n}": paths.stage_path(
             proc_dir,
             mooring_name=mooring,
             instrument=instrument_type,

@@ -98,7 +98,7 @@ def site(tmp_path_factory) -> Path:
         cfg = mooring.load(root / name / f"{name}.mooring.yaml")
         oa.write(
             _stack(cfg, root / name),
-            paths.product_file(root / name, mooring_name=name, product="stack"),
+            paths.product_path(root / name, mooring_name=name, product="stack"),
         )
     return root
 
@@ -109,7 +109,7 @@ def stacks(site) -> list[xr.Dataset]:
     out = []
     for n in _NAMES:
         with xr.open_dataset(
-            paths.product_file(site / n, mooring_name=n, product="stack"),
+            paths.product_path(site / n, mooring_name=n, product="stack"),
             engine="netcdf4",
         ) as ds:
             out.append(ds.load())
@@ -264,7 +264,7 @@ def test_a_stack_whose_people_were_not_cleaned_is_refused(site, tmp_path):
     assert stale.attrs["people_not_cleaned"]
     oa.write(
         stale,
-        paths.product_file(
+        paths.product_path(
             root / "egM2_2018", mooring_name="egM2_2018", product="stack"
         ),
         overwrite=True,
@@ -616,7 +616,7 @@ def test_a_waterdepth_source_reaches_the_stack_and_the_deployment_record(
     assert stack.attrs["waterdepth_source"] == text
     oa.write(
         stack,
-        paths.product_file(
+        paths.product_path(
             root / "egM2_2018", mooring_name="egM2_2018", product="stack"
         ),
         overwrite=True,

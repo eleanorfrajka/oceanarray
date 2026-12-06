@@ -174,7 +174,7 @@ def test_run_and_its_cli_obey_the_yaml(tmp_path):
     from oceanarray.cli import build_parser
 
     mooring_path = _tree(tmp_path, "stack:\n  dt_seconds: 1800\n")
-    stack_nc = paths.product_file(
+    stack_nc = paths.product_path(
         mooring_path.parent, mooring_name=_NAME, product="stack"
     )
 

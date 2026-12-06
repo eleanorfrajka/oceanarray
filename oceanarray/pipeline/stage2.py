@@ -650,7 +650,7 @@ def _stage2_files(
             log(f"SKIP {instr_type} {serial}: failed earlier in this run")
             n_excluded += 1
             continue
-        out_path = paths.stage_file(
+        out_path = paths.stage_path(
             mooring_dir,
             mooring_name=mooring["name"],
             instrument=instr_type,

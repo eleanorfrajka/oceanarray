@@ -849,7 +849,7 @@ def _stage1_file(
     output_dir = mooring_dir / raw.instrument_dir
     output_dir.mkdir(parents=True, exist_ok=True)
     clean = safe_serial(serial)
-    output_file = paths.stage_file(
+    output_file = paths.stage_path(
         mooring_dir,
         mooring_name=mooring["name"],
         instrument=raw.instrument_dir,

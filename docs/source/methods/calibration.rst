@@ -19,7 +19,7 @@ The interface
 
 - ``read_caldip_cast(path)`` — open and check one ``{cast}_caldip.nc`` (implemented);
 - ``instrument_record(cast, serial)`` — one instrument's per-stop record (implemented);
-- ``caldip_ends(block, caldip_dir=, yaml_dir=)``, ``caldip_file``, ``caldip_root`` — the file
+- ``caldip_ends(block, caldip_dir=, yaml_dir=)``, ``caldip_path``, ``caldip_root`` — the file
   for each end the YAML names (implemented);
 - ``assign_dip_role(cast_time, deployment_time, recovery_time)`` and ``cast_time(cast)`` —
   which end a cast is for an instrument (implemented);

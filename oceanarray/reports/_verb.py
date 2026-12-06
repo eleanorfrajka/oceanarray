@@ -418,7 +418,7 @@ def _resolve_name_and_dir(
     return str(mooring_dict["name"]), moor_dir or path.parent
 
 
-def _resolve_description_file(
+def _resolve_description_path(
     mooring: PathLike | Mapping[str, Any], moor_dir: Path, name: str
 ) -> Path:
     """Return the mooring YAML file: the path given, the one in the folder given, or ``<name>.mooring.yaml``."""
