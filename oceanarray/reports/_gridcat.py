@@ -32,7 +32,6 @@ from ._concat import (
     _deployment_rows,
     _deployment_windows,
     _description_links,
-    _drop_short,
     _masthead_facts,
     _nav,
 )
@@ -83,7 +82,6 @@ def _captions(
     angle: float | None,
     given: bool,
     positioned: bool,
-    left_out: dict[str, list[str]],
 ) -> dict[str, str]:
     """Return the page's captions: the shared intro, then one short caption per figure."""
     s0 = ", ".join(f"{v:g}" for v in params.SITE_SIGMA0_LEVELS)
@@ -94,19 +92,13 @@ def _captions(
     velocity = ["east_velocity", "north_velocity"]
     flags_ts = _captions_mod.flag_sentence(grid.attrs, hydro)
     flags_uv = _captions_mod.flag_sentence(grid.attrs, velocity)
-    short = [
-        f"{', '.join(names)} ({family})" for family, names in left_out.items() if names
-    ]
     fraction = _captions_mod.record_fraction_text()
     intro = (
         f"Shown as {words} means of the hourly grid ({site.display_steps_text()}); "
         "the bins restart at each deployment's start, so none spans two "
         "deployments and a step between deployments shows as a sharp edge. A bin "
         f"with data for less than {params.MIN_DISPLAY_BIN_FRACTION:.0%} of its time is "
-        f"left blank, and a deployment with values for less than {fraction} its "
-        "time is left out"
-        + (f" ({'; '.join(short)})" if short else " (none here)")
-        + ". "
+        "left blank. "
         "Grey bands are the turnarounds; a dotted line and a ▼ above the panel mark "
         "each deployment's start; grey lines are the pressures of the instruments "
         "measuring the variable shown (between them the grid is interpolated, so "
@@ -549,11 +541,10 @@ def generate_gridcat_page(
             stackcat = opened.load()
         out_path = out_dir / f"{name}_gridcat_report.html"
         names = _helpers.short_names([str(n) for n in grid["deployment_name"].values])
-        grid, left_out = _drop_short(grid, grid["deployment_index"].values, names)
         angle, given = _rotation(grid, rotate_to)
         figs, words = _figures(grid, stackcat, names, angle, given)
         captions = _captions(
-            grid, stackcat, words, angle, given, _position(grid) is not None, left_out
+            grid, stackcat, words, angle, given, _position(grid) is not None
         )
         deployment_rows = _deployment_rows(stackcat, stack_path, out_dir, report_dir)
         context = ConcatContext(

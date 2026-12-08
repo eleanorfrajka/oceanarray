@@ -70,23 +70,16 @@ log = logging.getLogger(__name__)
 
 #: The variables a short record is judged on, by figure family: a deployment with
 #: values at a depth for less than ``MIN_RECORD_FRACTION`` of its time there is
-#: left out of every figure of that family, and the captions name it.
+#: left out of the figures of that family in :data:`_FAMILY_PANELS`, and their
+#: captions name it. Every other figure shows every record.
 SHORT_RECORD_TEST: dict[str, str] = {
     "velocity": "east_velocity",
-    "hydrography": "temperature",
 }
 
-#: The panels of each family, for the left-out sentence.
+#: The panels each family's short records are left out of: the current roses, where
+#: a short record's directions would stand for the whole deployment.
 _FAMILY_PANELS: dict[str, tuple[str, ...]] = {
-    "velocity": ("vel_uvw", "roses", "direction_profile", "trajectories_aquadopp"),
-    "hydrography": (
-        "hydro_pts",
-        "ts_points",
-        "ts_by_deployment",
-        "ts_medians",
-        "ts_diagram",
-        "dissolved_oxygen",
-    ),
+    "velocity": ("roses",),
 }
 
 
@@ -248,11 +241,7 @@ def _page_captions(
             "Current speed at each current-meter depth, one box per deployment "
             "(median, middle 50 %, whiskers to 1.5 × that range); an ADCP, one line "
             "per deployment through its bins' medians, the middle 50 % shaded. "
-            "Deployments with "
-            f"velocity for less than {_captions.record_fraction_text()} their time "
-            "are left out ("
-            + (_captions._join(short["velocity"]) if short.get("velocity") else "none")
-            + f"). {flags['speed_profile']}"
+            f"{flags['speed_profile']}"
         ),
         "direction_profile": (
             "Current direction at each current-meter depth, one marker per "
@@ -915,9 +904,6 @@ def _report_view(ds: Any) -> Any:
 #: The variables left out with each family's short records.
 _FAMILY_VARIABLES: dict[str, frozenset[str]] = {
     "velocity": mask_flags.VELOCITY_GROUP,
-    "hydrography": frozenset(
-        {"temperature", "salinity", "conductivity", "pressure", "dissolved_oxygen"}
-    ),
 }
 
 
@@ -932,7 +918,7 @@ def _drop_short(  # noqa: C901
 
     A deployment whose values (by :data:`SHORT_RECORD_TEST`) cover less than
     :data:`~oceanarray.config.parameters.MIN_RECORD_FRACTION` of its time is left
-    out of every figure of that family.
+    out of the figures of that family in :data:`_FAMILY_PANELS`.
 
     Parameters
     ----------
@@ -1117,7 +1103,7 @@ def generate_concat_page(
         short = dict(zip(names, _helpers.short_names(names), strict=True))
         view = _report_view(ds)
         order = _depth_order(ds)
-        view, left_out = _drop_short(
+        rose_view, left_out = _drop_short(
             view,
             view["cell_deployment"].values,
             [short[n] for n in names],
@@ -1205,7 +1191,7 @@ def generate_concat_page(
             "roses": as_panel(
                 lambda: render_slot(
                     _current.draw_rose_outlines,
-                    view.isel(N_LEVELS=three[order]),
+                    rose_view.isel(N_LEVELS=three[order]),
                     optional=True,
                 )
             ),

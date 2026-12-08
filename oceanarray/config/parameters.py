@@ -173,9 +173,10 @@ QC_FLAG_VALUES_I8 = np.array(QC_FLAG_VALUES, dtype="int8")
 #: shown and gridded; 9 marks a missing value, so there is nothing to show.
 MASK_FLAGS: tuple[int, ...] = (4,)
 
-#: A record with values for less than this share of its time is left out of a
-#: site page's figures (a deployment at a depth, or a grid level in a deployment),
-#: and the caption names it.
+#: A record with values for less than this share of its time is left out of the
+#: Stack cat current roses (a deployment at a depth, named in the caption) and of
+#: the Grid cat median profiles (a grid level in a deployment). Every other site
+#: figure shows every record.
 MIN_RECORD_FRACTION: float = 0.5
 
 #: Share of the record a grid level must have filled to carry a spectrum, wavelet

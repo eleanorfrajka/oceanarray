@@ -324,21 +324,17 @@ def test_the_rotated_axis_points_along_the_mean_flow(flmb_site):
             _rotation(out, bad)
 
 
-def test_a_short_deployment_is_left_out_of_every_grid_level(flmb_site):
-    """FLMB 2016 with hydrography at 40 % of its steps: NaN at every pressure."""
-    from oceanarray.reports._concat import _drop_short
+def test_a_short_deployment_keeps_its_values_on_the_grid_page(flmb_site):
+    """FLMB 2016 with hydrography at 40 % of its steps: its values stay on the page."""
+    from oceanarray.reports._gridcat import _captions
 
     out = _quiet(grid, flmb_site, pmin=200, pmax=2600, dp=50)
     first = np.flatnonzero(out["deployment_index"].values == 0)
     for v in ("temperature", "salinity"):
         out[v][first[int(0.4 * first.size) :], :] = np.nan
-    shown, left_out = _drop_short(out, out["deployment_index"].values, ["2016", "2017"])
-    assert left_out == {"hydrography": ["2016"]}
-    later = out["deployment_index"].values == 1
-    for v in ("temperature", "salinity"):
-        assert np.isnan(shown[v].values[first]).all()
-        np.testing.assert_array_equal(shown[v].values[later], out[v].values[later])
-    assert np.isfinite(shown["east_velocity"].values[first]).any()
+    text = _captions(out, flmb_site, "daily", None, False, True)
+    assert "its time is left out" not in text["intro"]
+    assert "left blank. Grey bands" in text["intro"]
 
 
 def test_a_zero_grid_spacing_is_an_error_not_a_crash(egm2):
@@ -544,7 +540,7 @@ def test_a_given_angle_is_not_called_the_mean_flow(flmb_site):
     from oceanarray.reports._gridcat import _captions, _rotation, _velocity_titles
 
     gridded = _quiet(grid, flmb_site, pmin=200, pmax=2600, dp=50)
-    text = _captions(gridded, flmb_site, "daily", 210.0, True, True, {})
+    text = _captions(gridded, flmb_site, "daily", 210.0, True, True)
     assert "velocity toward 210° and across it (toward 300°)" in text["sections_uv"]
     assert "record-mean" not in text["sections_uv"]
     assert dict(_velocity_titles(210.0, True)) == {
@@ -554,7 +550,7 @@ def test_a_given_angle_is_not_called_the_mean_flow(flmb_site):
         "cross_direction": "Across (towards 300°)",
     }
     angle, _ = _rotation(gridded, None)
-    text = _captions(gridded, flmb_site, "daily", angle, False, True, {})
+    text = _captions(gridded, flmb_site, "daily", angle, False, True)
     assert (
         f"toward {angle:.0f}°, the direction of the record-mean flow"
         in (text["sections_uv"])

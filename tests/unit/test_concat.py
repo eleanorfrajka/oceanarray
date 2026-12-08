@@ -702,8 +702,8 @@ def test_depths_are_named_by_depth_and_told_apart_by_type(flmb_site):
     assert "2724 m" in view["serial"].values and "2724 m CM" in view["level_id"].values
 
 
-def test_a_short_record_is_left_out_of_every_figure_and_named(flmb_site):
-    """A deployment with velocity at a depth for less than half its time is dropped."""
+def test_a_short_record_is_left_out_of_the_roses_only(flmb_site):
+    """A deployment with velocity at a depth for less than half its time leaves the roses."""
     from oceanarray.reports._concat import _drop_short, _page_captions, _report_view
 
     view = _report_view(flmb_site)
@@ -713,21 +713,27 @@ def test_a_short_record_is_left_out_of_every_figure_and_named(flmb_site):
     cut = view.copy(deep=True)
     for v in ("east_velocity", "north_velocity"):
         cut[v][first[: int(0.6 * first.size)], j] = np.nan
+    for v in ("temperature",):
+        cut[v][first[: int(0.6 * first.size)], j] = np.nan
     dropped, left_out = _drop_short(
         cut, cut["cell_deployment"].values, ["2016", "2017"], cut["serial"].values
     )
     assert left_out == {"velocity": ["2016 at 2724 m"]}
     assert np.isnan(dropped["east_velocity"].values[first, j]).all()
-    assert np.isfinite(dropped["temperature"].values[first, j]).any()
-    captions = _page_captions(flmb_site, dropped, {}, left_out, False, [])
-    assert "(2016 at 2724 m)" in captions["speed_profile"]
-    assert "2016 at 2724 m" in captions["roses"]
-    assert "2016 at 2724 m" not in captions["ts_points"]
-    # Oxygen goes with the hydrography; turbidity keeps the deployment marks.
-    short = {"hydrography": ["2016 at 30 m"]}
-    captions = _page_captions(flmb_site, view, {}, short, False, [])
-    assert "half their deployment: 2016 at 30 m" in captions["dissolved_oxygen"]
-    assert "▼" in captions["dissolved_oxygen"] and "▼" in captions["turbidity"]
+    # Hydrography is not judged: a short temperature record stays.
+    np.testing.assert_array_equal(
+        dropped["temperature"].values[first, j], cut["temperature"].values[first, j]
+    )
+    captions = _page_captions(flmb_site, cut, {}, left_out, False, [])
+    assert "half their deployment: 2016 at 2724 m" in captions["roses"]
+    for pid in (
+        "speed_profile",
+        "vel_uvw",
+        "direction_profile",
+        "hydro_pts",
+        "ts_points",
+    ):
+        assert "2016 at 2724 m" not in captions.get(pid, "")
 
 
 def test_the_short_record_rule_is_worded_from_its_fraction(flmb_site, monkeypatch):
@@ -737,9 +743,8 @@ def test_the_short_record_rule_is_worded_from_its_fraction(flmb_site, monkeypatc
     monkeypatch.setattr(params, "MIN_RECORD_FRACTION", 0.3)
     short = {"velocity": ["2016 at 2724 m"]}
     captions = _page_captions(flmb_site, _report_view(flmb_site), {}, short, False, [])
-    assert "less than 30 % of their time" in captions["speed_profile"]
     assert "less than 30 % of their deployment" in captions["roses"]
-    assert "half" not in captions["speed_profile"] + captions["roses"]
+    assert "half" not in captions["roses"]
 
 
 def test_instruments_are_named_by_function_not_model(stacks, tmp_path):

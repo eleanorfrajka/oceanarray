@@ -95,7 +95,7 @@ def test_the_stack_cat_draws_direction_beside_speed(egm2_pages):
     )
     assert "draw_direction_profile_by_deployment" in stack_page
     # The captions name the rules the figures follow; no steadiness.
-    assert "velocity for less than half their time are left out" in stack_page
+    assert "velocity for less than half their time are left out" not in stack_page
     assert "mean speed" not in stack_page
     assert "▼ above the panel" in stack_page
 

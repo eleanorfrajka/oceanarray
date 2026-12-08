@@ -15,7 +15,6 @@ import pytest
 import xarray as xr
 
 from oceanarray.analysis import site
-from oceanarray.config import parameters as params
 from oceanarray.pipeline.concat import cell_deployment, concat
 from oceanarray.plotters import current, helpers, ts
 from oceanarray.plotters.primitives import pcolormesh_panel
@@ -75,22 +74,29 @@ def test_short_names_drop_the_shared_site_prefix():
 # Velocity by depth -----------------------------------------------------------
 
 
-def test_a_level_is_drawn_only_with_half_its_own_deployment_steps(flmb_site):
-    by = current._velocity_by_depth(flmb_site)
-    assert by is not None
-    cell_dep = flmb_site["cell_deployment"].values
-    for (_label, j), drawn in zip(by["groups"], by["cells"], strict=True):
-        for k, rows in drawn:
-            # Judged on the depth's own steps in that deployment, not the whole
-            # deployment window, so a depth sampled part of the time is not penalised.
-            own = int((cell_dep[:, j] == k).sum())
-            assert rows.sum() >= params.MIN_RECORD_FRACTION * own
+def test_a_short_record_is_drawn_at_its_depth(flmb_site):
+    """A deployment with velocity for a third of its time at a depth keeps its box."""
+    cut = flmb_site.copy(deep=True)
+    by = current._velocity_by_depth(cut)
+    (_label, j), drawn = by["groups"][0], by["cells"][0]
+    k, rows = drawn[0]
+    keep = np.flatnonzero(rows)[: max(3, rows.sum() // 3)]
+    for v in ("east_velocity", "north_velocity"):
+        values = cut[v].values
+        mask = (cut["cell_deployment"].values[:, j] == k) & ~np.isin(
+            np.arange(values.shape[0]), keep
+        )
+        values[mask, j] = np.nan
+    by = current._velocity_by_depth(cut)
+    assert k in [d for d, _ in by["cells"][0]]
 
 
-def test_no_level_is_drawn_when_none_has_enough_data(flmb_site, monkeypatch):
-    monkeypatch.setattr(params, "MIN_RECORD_FRACTION", 1.01)
-    assert current.draw_speed_profile_by_deployment(flmb_site) is None
-    assert current.draw_direction_profile_by_deployment(flmb_site) is None
+def test_no_level_is_drawn_without_velocity(flmb_site):
+    empty = flmb_site.copy(deep=True)
+    for v in ("east_velocity", "north_velocity"):
+        empty[v][:] = np.nan
+    assert current.draw_speed_profile_by_deployment(empty) is None
+    assert current.draw_direction_profile_by_deployment(empty) is None
 
 
 def test_the_direction_panel_is_centred_and_labelled_in_true_degrees(flmb_site):

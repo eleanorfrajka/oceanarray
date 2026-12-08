@@ -20,7 +20,6 @@ from matplotlib.collections import LineCollection
 
 from oceanarray import _deprecated, mask_flags, paths
 from oceanarray.config import labels
-from oceanarray.config import parameters as params
 from oceanarray.config.unit_tables import unit_label, warn_if_not_canonical
 from oceanarray.physics import flow_direction, speed_direction
 from oceanarray.pipeline import masking
@@ -2086,11 +2085,8 @@ def _velocity_by_depth(ds: xr.Dataset) -> dict | None:
         (spacing of side-by-side markers at the other depths, m) and ``cells``:
         for each group, the deployments drawn there as ``(k, rows)``, ``rows`` the
         boolean time mask of that deployment's finite velocity. A deployment is
-        drawn at a depth only when at least
-        :data:`~oceanarray.config.parameters.MIN_RECORD_FRACTION` of its own steps
-        at that depth have valid velocity, so a depth sampled for only part of a
-        deployment is judged on its own record, not the whole deployment window.
-        None when no depth has velocity.
+        drawn at a depth when it has at least three valid velocities there, however
+        short its record. None when no depth has velocity.
     """
     from oceanarray.plotters.helpers import short_names
 
@@ -2109,7 +2105,7 @@ def _velocity_by_depth(ds: xr.Dataset) -> dict | None:
             k = int(k)
             in_dep = cell_dep[:, j] == k
             rows = in_dep & np.isfinite(u[:, j]) & np.isfinite(v[:, j])
-            if rows.sum() >= max(3, params.MIN_RECORD_FRACTION * int(in_dep.sum())):
+            if rows.sum() >= 3:
                 drawn.append((k, rows))
         cells.append(drawn)
     group_depth = [float(depth[j]) for _, j in groups]
@@ -2172,11 +2168,8 @@ def draw_speed_profile_by_deployment(
     ADCP is drawn as a profile instead: per deployment, its bins' median speed
     against depth with the middle 50 % shaded; the depth axis is labelled at the
     other instruments only.
-    Values the ``mask_flags`` rule hides are left out, and a deployment's box is drawn at a
-    depth only when at least
-    :data:`~oceanarray.config.parameters.MIN_RECORD_FRACTION` of that depth's own
-    steps in the deployment have valid velocity (a depth sampled for only part of
-    the deployment is judged on its own record, not the whole window).
+    Values the ``mask_flags`` rule hides are left out; a deployment's box is drawn at a
+    depth however short its record there.
 
     Parameters
     ----------

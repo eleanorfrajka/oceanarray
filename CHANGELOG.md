@@ -7,6 +7,9 @@ All notable changes to oceanarray are documented here, one line per change. Upgr
 
 ## [Unreleased]
 
+### Changed
+- Stack cat figures and the Grid cat sections show every record; the current roses and the Grid cat median profiles still leave out short ones (#NNN).
+
 ---
 
 ## [0.7.0] — 2026-12-06
