@@ -54,6 +54,16 @@ class TestRecoveryTable:
         self._generate(proc_root_stage1_stage2, out)
         assert "SBE37" in out.read_text(encoding="utf-8")
 
+    def test_carries_the_shared_footer_and_keeps_its_provenance_note(
+        self, proc_root_stage1_stage2, tmp_path
+    ):
+        """The page uses the shared generated-by footer once and keeps the drift/trim note."""
+        out = tmp_path / f"{MOORING}_recovery_table.html"
+        self._generate(proc_root_stage1_stage2, out)
+        html = out.read_text(encoding="utf-8")
+        assert html.count('class="report-footer"') == 1
+        assert "uncorrected for drift" in html
+
     def test_skip_when_exists_and_not_force(self, proc_root_stage1_stage2, tmp_path):
         # Second call without force returns the existing path without regenerating.
         out = tmp_path / f"{MOORING}_recovery_table.html"

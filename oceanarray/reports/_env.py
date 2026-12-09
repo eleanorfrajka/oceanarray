@@ -45,6 +45,9 @@ _ENV = Environment(
 #: Package identity available to every template (masthead wordmark).
 _ENV.globals["package_name"] = params.PACKAGE_NAME
 _ENV.globals["package_docs_url"] = params.PACKAGE_DOCS_URL
+#: Default so the footer's ``{% if generated %}`` holds on a page that passes no
+#: timestamp (the array and site pages); a render that passes ``generated`` wins.
+_ENV.globals["generated"] = ""
 
 
 #: Package version for the footer, from ``oceanarray.__version__`` (the

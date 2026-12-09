@@ -248,7 +248,10 @@ def test_report_array_reads_the_mooring_yamls_in_yaml_dir(project, monkeypatch, 
         "--array",
     )
     assert code == 0
-    assert (project / "reports" / "OSNAP_array_report.html").is_file()
+    page = project / "reports" / "OSNAP_array_report.html"
+    assert page.is_file()
+    # The array page extends base.html, so it carries the generated-by footer once.
+    assert page.read_text(encoding="utf-8").count('class="report-footer"') == 1
     assert "mooring YAML not found" not in caplog.text
 
 

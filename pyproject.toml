@@ -123,7 +123,7 @@ oceanarray = [
 write_to = "oceanarray/_version.py"
 write_to_template = "__version__ = '{version}'"
 tag_regex = "^(?P<prefix>v)?(?P<version>[^\\+]+)(?P<suffix>.*)?$"
-version_scheme = "no-guess-dev"
+version_scheme = "guess-next-dev"
 local_scheme = "no-local-version"
 
 [tool.check-manifest]

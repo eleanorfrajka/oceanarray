@@ -980,6 +980,10 @@ The rest:
   ``out_path``, its folder ``out_dir``; a page switch is ``include_<page>``. Ordinary
   words are not abbreviated (``instrument_type``, ``latitude``), and the ``plot_ts_*``
   panels keep matplotlib's ``data=``.
+- **Local variables**: a loop index is ``ii``, ``jj``, ``kk``, ``nn``, ``mm`` (doubled, so it
+  is searchable where a single letter is not). ``ds`` is a Dataset. Any other short name is for a
+  short scope only: in a long function spell it out (a persistent ``r`` for a bin range reads as
+  ``bin_range``). A lone ``l``, ``O`` or ``I`` is a ``ruff`` E741 error.
 - **Plain values over classes.** A function returns plain values, a tuple, a dict
   or an xarray object. A class is only for data that comes with its own methods
   (``Paths``) or for an exception. A function that returns three or more named
